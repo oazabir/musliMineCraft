@@ -404,7 +404,8 @@ const LMT={
  dohaMia:{fn:dohaMia,p:()=>({hx:19,hz:20,h:26,top:26,ymin:0})},
  petra:{fn:petraTreasury,p:()=>({hx:19,hz:20,h:27,top:27,ymin:0})},
  kuwait:{fn:kuwaitTowers,p:()=>({hx:20,hz:15,h:31,top:31,y0:15,ymin:-1})},
- hegra:{fn:hegraTomb,p:()=>({hx:12,hz:15,h:24,top:24,ymin:0})}
+ hegra:{fn:hegraTomb,p:()=>({hx:12,hz:15,h:24,top:24,ymin:0})},
+ palace:{fn:ownersPalace,p:()=>({hx:46,hz:43,h:29,ymin:0})}
 };
 let lmId=0;
 function makeLm(type,v,o,x,z,fixed,id){
@@ -432,7 +433,7 @@ const FIXED=[['mosque',0,3,-108,-29],['mosque',1,2,-30,108],['mosque',2,0,-46,-1
  ['museum',0,0,-355,-365],['mosque',1,1,-390,-330],['village',0,0,-330,-410],
  /* Saudi Arabia to the west and south-west: oasis town, caravan stop and mosques. */
  ['haram',0,0,-520,245],['mosque',0,0,-520,165],['village',0,0,-620,310],['caravan',0,0,-485,390],['charbagh',0,0,-660,235],['landmarks',0,0,-35,-9],
- ...FEATURED_LMS.map(l=>[l.t,0,0,l.dx,l.dz])];
+ ...FEATURED_LMS.map(l=>[l.t,0,0,l.dx,l.dz]),['palace',0,0,-30,186]];
 const GATE_HUB={x:981.5,z:1013.5,step:4.76,nx:1,nz:0,y:16,count:4+FEATURED_LMS.length,tx:0,tz:1};
 const hubDist=(x,z)=>{const dx=x-GATE_HUB.x,dz=z-GATE_HUB.z,s=dx*GATE_HUB.tx+dz*GATE_HUB.tz,d=dx*GATE_HUB.nx+dz*GATE_HUB.nz;
  return Math.max(Math.abs(s)-(GATE_HUB.count-1)*GATE_HUB.step/2-3,Math.abs(d)-4,0)};
@@ -455,6 +456,7 @@ function lmCell(rx,rz){
    const ty=t<.26?'mosque':t<.4?'charbagh':t<.58?'village':t<.68?'caravan':t<.8?'orchard':t<.9?'vineyard':'flowers';
    l=makeLm(ty,v3<.34?1:v3<.67?2:3,o,x,z,false,100+rx*64+rz);
    if(l&&FEATURED_LMS.some(f=>Math.abs(x-SPAWN.x-f.dx)<l.ex+LMT[f.t].p(0).hx+22&&Math.abs(z-SPAWN.z-f.dz)<l.ez+LMT[f.t].p(0).hz+22))l=null;
+   if(l&&Math.abs(x-SPAWN.x+30)<l.ex+54&&Math.abs(z-SPAWN.z-186)<l.ez+51)l=null;
   }
  }
  lmMemo.set(k,l);return l;

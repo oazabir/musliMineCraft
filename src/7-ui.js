@@ -95,7 +95,7 @@ function mapTravel(p){
  if(!playing||!mapDialog.open)return;
  if(MG.on)leaveMachinePost();
  const g=p.gate;
- const arrived=g?teleport(g.x+g.nx*2.8,g.z+g.nz*2.8,Math.atan2(-g.nx,-g.nz),-.08,g.base+1):spawnPlayer();
+ const arrived=g?teleport(g.x+g.nx*2.8,g.z+g.nz*2.8,Math.atan2(-g.nx,-g.nz),-.08,g.base+1):p.arrival?teleport(...p.arrival):spawnPlayer();
  setMapOpen(false);toast(arrived?`Arrived at ${p.name}`:'Could not find a safe place nearby.');
 }
 for(let i=0;i<MAP_PLACES.length;i++){

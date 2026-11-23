@@ -30,6 +30,7 @@ const MAP_PLACES=[{name:'Abu Dhabi spawn',region:'Abu Dhabi, UAE',x:START.x,z:ST
  .map(([region,l],i)=>({name:PORT[i].name,region,x:l.x,z:l.z,gate:PORT[PORT[i].to]})),
  ...FEATURED_LMS.map(f=>{const l=lmOf(f.t),p=PORT.find(g=>g.name===f.name);return{name:f.name,region:f.region,x:l.x,z:l.z,gate:PORT[p.to]}})];
 /* the gate's marble pad (5 x 9, carved border) with the space above it cleared */
+{const l=lmOf('palace');MAP_PLACES.push({name:lmName(l),region:'Abu Dhabi, UAE',x:l.x,z:l.z,arrival:[l.x+.5,l.z+41.5,0,0,l.y0+1]})}
 function portalPad(x,z,m){for(const p of PORT){const dx=x+.5-p.x,dz=z+.5-p.z;if(Math.abs(dx*p.tx+dz*p.tz)<=2.6+m&&Math.abs(dx*p.nx+dz*p.nz)<=4.1+m)return p}return null}
 function genPortals(x0,z0){
  const hub=GATE_HUB,wallX=Math.floor(hub.x)-1;

@@ -2,6 +2,7 @@
 const MQ_NAME=['Grand Mosque','Blue Mosque','Turquoise Mosque','Green Mosque'];
 const LM_NAME={museum:'Museum of Islamic Heritage',charbagh:'Charbagh Garden',village:'Village',caravan:'Caravanserai',orchard:'Orchard',vineyard:'Vineyard',flowers:'Flower Garden',haram:'Masjid al-Haram and the Kaaba',landmarks:'Landmarks'};
 for(const f of FEATURED_LMS)LM_NAME[f.t]=f.name;
+LM_NAME.palace='The Owners House';
 const lmName=l=>l.t==='mosque'?(l.id<100?MQ_NAME[l.v]:'Mosque'):LM_NAME[l.t];
 let placeBase=null;
 function placesNear(x,z){

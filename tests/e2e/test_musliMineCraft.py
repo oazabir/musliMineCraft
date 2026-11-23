@@ -262,7 +262,7 @@ class Game:
         self.page.set_default_timeout(T(30000))
         self.errors, self.requests = [], []
         self.page.on("console", self._on_console)
-        self.page.on("pageerror", lambda e: self.errors.append(f"uncaught page error: {e}"))
+        self.page.on("pageerror", lambda e: self.errors.append(f"uncaught page error: {e.stack or e}"))
         self.page.on("request", lambda r: self.requests.append(r.url))
         if not touch:  # headless Chromium grabs a pointer lock that makes rendering crawl; the game has a no-lock fallback
             self.page.add_init_script(
@@ -3317,6 +3317,24 @@ class TestPrayer:
                               completed=True, kept=True, stars=0)
 
 
+class TestOwnersPalace:
+    def test_map_arrival_gold_sign_and_furnished_rooms(self, desktop):
+        g = desktop
+        g.page.keyboard.press("m")
+        g.page.get_by_role("button", name="Travel to The Owners House", exact=True).click()
+        result = g.ev("""(()=>{
+          const l=lmOf('palace'),b=(x,y,z)=>getB(l.x+x,l.y0+y,l.z+z);
+          return {
+            arrival:Math.hypot(player.x-l.x-.5,player.z-l.z-41.5)<2,
+            sign:[18,11].every(y=>b(40,y+4,29)===B.GOLD&&b(-40,y+4,29)===B.GOLD)
+              &&b(-40,18,29)===B.BLUE&&b(40,18,29)===B.GOLD,
+            entry:b(0,1,28)===B.AIR,
+            rooms:l.fn(l,-39,2,-26)===B.MARBLE&&l.fn(l,42,2,1)===B.SHELF&&l.fn(l,6,2,-20)===B.WOOD
+          };
+        })()""")
+        assert all(result.values()), result
+
+
 class TestPortals:
     def test_gates_around_the_start_and_a_gate_home_at_each_place(self, loaded):
         g = loaded
@@ -3394,7 +3412,7 @@ class TestPortals:
         g = desktop
         g.page.keyboard.press("m")
         g.page.get_by_role("dialog", name="World map").wait_for(state="visible")
-        assert g.ev("mapPins.length === MAP_PLACES.length && mapPins.length === 11")
+        assert g.ev("mapPins.length === MAP_PLACES.length && mapPins.length === 12")
         g.page.keyboard.press("Escape")
         g.page.get_by_role("dialog", name="World map").wait_for(state="hidden")
         g.page.get_by_role("button", name="Expand world map").click()

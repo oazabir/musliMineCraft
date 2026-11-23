@@ -901,6 +901,74 @@ add(Math.min(a,b),19,5,Math.max(a,b),19+step,6,7);
 }
 pk.push([-2,-3,24]);
 }
+const PALACE_FONT={A:'010101111101101',E:'111100110100111',F:'111100110100100',H:'101101111101101',M:'101111111101101',N:'101111111111101',O:'111101101101111',R:'110101110101101',S:'111100111001111',T:'111010010010010',U:'101101101101111',W:'101101111111101','&':'010101010101011'};
+const PALACE_LINES=['THE OWNERS HOUSE','OMAR & WAFEE & WAHEE'];
+function palaceLetter(line,x,y){
+const s=PALACE_LINES[line],pixel=Math.floor((x+40)*(s.length*4-1)/81),glyph=PALACE_FONT[s[Math.floor(pixel/4)]];
+return glyph&&pixel%4<3&&glyph[(4-y)*3+pixel%4]==='1';
+}
+function ownersPalace(l,x,y,z){
+const a=Math.abs(x);
+if(z===29&&a<=44&&y>=10&&y<=23){
+if(a<=40&&((y>=18&&y<=22&&palaceLetter(0,x,y-18))||(y>=11&&y<=15&&palaceLetter(1,x,y-11))))return B.GOLD;
+return y===10||y===23||a===44?B.GOLD:B.BLUE;
+}
+if(z>=29){
+if(y===0&&a<=46){
+if(a>=13&&a<=26&&z>=33&&z<=40)return a===13||a===26||z===33||z===40?B.ARCH:B.WATER;
+return a<=9?((x+z)%4===0?B.STAR:B.MARBLE):B.PATH;
+}
+if(y>=1&&y<=3&&(a===10||a===29)&&(z===34||z===40))return y===3?B.LANTERN:B.ARCH;
+return -1;
+}
+if(a>44||z<-30)return -1;
+if(y===0)return a===44||z===28?B.ARCH:a<=7&&z>=-6?B.CARPET:(x+z)%7===0?B.STAR:B.MARBLE;
+if(z===28&&a<=6&&y<=8)return B.AIR;
+if(y===12)return B.LIMEP;
+if(y>12){
+if(a===43||z===27||z===-29)return y===13||y===14&&(x+z)%2===0?B.ARCH:-1;
+if(y===29&&x===0&&z===-9)return B.GOLD;
+return dome(x,y-13,z+9,15,B.MARBLE,B.GOLD);
+}
+if(z===-30||z===28||a===44){
+if(y===1||y===11)return B.ARCH;
+if(y>=4&&y<=8&&Math.abs((z===-30||z===28?x:z)%8)>=2)return B.GLASS;
+return B.LIME;
+}
+if(y===10&&(a===14||a===29)&&z%8===0)return B.LANTERN;
+if(y<=9&&a===14&&z%14!==-7&&z%14!==7)return y<=8?B.ARCH:-1;
+if(a>14){
+if((z===-14||z===0||z===14)&&y<=9)return B.LIME;
+if(x<0){
+const b=(z+30)%14;
+if(a>=35&&a<=40&&b>=3&&b<=5){
+if(y===1)return B.WOOD;
+if(y===2)return a>=39?B.MARBLE:B.CARPET;
+if(y===3&&a===40)return B.ARCH;
+}
+if(a===42&&y<=3&&b>=8&&b<=10)return B.SHELF;
+if(a===37&&b===8&&y<=2)return y===2?B.LANTERN:B.WOOD;
+}else{
+if(a===42&&y<=4&&z%7!==0)return B.SHELF;
+if(a>=33&&a<=39&&z%14===4&&y<=2)return y===2?B.MARBLE:B.WOOD;
+if(a===38&&y===3&&z%14===4)return B.GOLD;
+}
+return -1;
+}
+if(z>=-23&&z<=-12){
+if(a>=4&&a<=8){if(y===2)return B.WOOD;if(y===1&&(a===4||a===8)&&z%3===0)return B.WOOD}
+if((a===2||a===10)&&z%3===0&&y===1)return B.CARPET;
+if(a===6&&z%4===0&&y===3)return B.GOLD;
+}
+if(z===-27&&a<=3&&y<=3)return y===3?B.GOLD:B.ARCH;
+if(a===0&&z%8===0&&y>=8)return y===8?B.LANTERN:B.GOLD;
+return -1;
+}
+function silOwnersPalace(l,add,pk,lod){
+add(-44,0,-30,44,12,28,2);add(-44,10,29,44,23,29,4);
+add(-40,18,29,40,22,29,3);domeRings(add,0,-9,15,13,2,lod?2:4);
+add(0,28,-9,0,29,-9,3);pk.push([0,-9,29]);
+}
 const G={om:0,hm:0};
 function raw(x,z){
 const wx=x+16*vnoise(x/70,z/70,21),wz=z+16*vnoise(x/70+9,z/70-4,22);
@@ -1291,7 +1359,8 @@ sail:{fn:burjAlArab,p:()=>({hx:16,hz:20,h:31,top:31,y0:15,ymin:-2})},
 dohaMia:{fn:dohaMia,p:()=>({hx:19,hz:20,h:26,top:26,ymin:0})},
 petra:{fn:petraTreasury,p:()=>({hx:19,hz:20,h:27,top:27,ymin:0})},
 kuwait:{fn:kuwaitTowers,p:()=>({hx:20,hz:15,h:31,top:31,y0:15,ymin:-1})},
-hegra:{fn:hegraTomb,p:()=>({hx:12,hz:15,h:24,top:24,ymin:0})}
+hegra:{fn:hegraTomb,p:()=>({hx:12,hz:15,h:24,top:24,ymin:0})},
+palace:{fn:ownersPalace,p:()=>({hx:46,hz:43,h:29,ymin:0})}
 };
 let lmId=0;
 function makeLm(type,v,o,x,z,fixed,id){
@@ -1316,7 +1385,7 @@ const FIXED=[['mosque',0,3,-108,-29],['mosque',1,2,-30,108],['mosque',2,0,-46,-1
 ['orchard',0,0,58,62],['vineyard',0,1,-48,62],['flowers',0,0,6,52],
 ['museum',0,0,-355,-365],['mosque',1,1,-390,-330],['village',0,0,-330,-410],
 ['haram',0,0,-520,245],['mosque',0,0,-520,165],['village',0,0,-620,310],['caravan',0,0,-485,390],['charbagh',0,0,-660,235],['landmarks',0,0,-35,-9],
-...FEATURED_LMS.map(l=>[l.t,0,0,l.dx,l.dz])];
+...FEATURED_LMS.map(l=>[l.t,0,0,l.dx,l.dz]),['palace',0,0,-30,186]];
 const GATE_HUB={x:981.5,z:1013.5,step:4.76,nx:1,nz:0,y:16,count:4+FEATURED_LMS.length,tx:0,tz:1};
 const hubDist=(x,z)=>{const dx=x-GATE_HUB.x,dz=z-GATE_HUB.z,s=dx*GATE_HUB.tx+dz*GATE_HUB.tz,d=dx*GATE_HUB.nx+dz*GATE_HUB.nz;
 return Math.max(Math.abs(s)-(GATE_HUB.count-1)*GATE_HUB.step/2-3,Math.abs(d)-4,0)};
@@ -1338,6 +1407,7 @@ const t=hash2(rx,rz,SEED+12),v3=hash2(rx,rz,SEED+15),o=Math.floor(hash2(rx,rz,SE
 const ty=t<.26?'mosque':t<.4?'charbagh':t<.58?'village':t<.68?'caravan':t<.8?'orchard':t<.9?'vineyard':'flowers';
 l=makeLm(ty,v3<.34?1:v3<.67?2:3,o,x,z,false,100+rx*64+rz);
 if(l&&FEATURED_LMS.some(f=>Math.abs(x-SPAWN.x-f.dx)<l.ex+LMT[f.t].p(0).hx+22&&Math.abs(z-SPAWN.z-f.dz)<l.ez+LMT[f.t].p(0).hz+22))l=null;
+if(l&&Math.abs(x-SPAWN.x+30)<l.ex+54&&Math.abs(z-SPAWN.z-186)<l.ez+51)l=null;
 }
 }
 lmMemo.set(k,l);return l;
@@ -1692,6 +1762,7 @@ A(-5,30,-11,5,30,-5,1);A(-3,30,-13,3,30,-3,1);A(-2,31,-10,2,31,-6,3);pk.push([0,
 const BMAT={10:2,11:4,23:5,12:6,14:3};
 const SILF={mosque:silMosque,charbagh:silCharbagh,village:silVillage,caravan:silCaravan,museum:silMuseum,
 burj:silBurjKhalifa,sail:silBurjAlArab,dohaMia:silDohaMia,petra:silPetraTreasury,kuwait:silKuwaitTowers,hegra:silHegraTomb};
+SILF.palace=silOwnersPalace;
 const isIslamic=l=>!!SILF[l.t];
 function lm2w(l,lx,lz,out){let dx,dz;switch(l.o){case 0:dx=lx;dz=lz;break;case 1:dx=-lz;dz=lx;break;case 2:dx=-lx;dz=-lz;break;default:dx=lz;dz=-lx}out[0]=l.x+dx;out[1]=l.z+dz}
 function silGeo(l,lod,boxes,peaks){
@@ -3908,6 +3979,7 @@ window.__prisonBoom=(x,z)=>gzBoom(x,gzImpactY(x,z),z);
 const MQ_NAME=['Grand Mosque','Blue Mosque','Turquoise Mosque','Green Mosque'];
 const LM_NAME={museum:'Museum of Islamic Heritage',charbagh:'Charbagh Garden',village:'Village',caravan:'Caravanserai',orchard:'Orchard',vineyard:'Vineyard',flowers:'Flower Garden',haram:'Masjid al-Haram and the Kaaba',landmarks:'Landmarks'};
 for(const f of FEATURED_LMS)LM_NAME[f.t]=f.name;
+LM_NAME.palace='The Owners House';
 const lmName=l=>l.t==='mosque'?(l.id<100?MQ_NAME[l.v]:'Mosque'):LM_NAME[l.t];
 let placeBase=null;
 function placesNear(x,z){
@@ -4040,6 +4112,7 @@ const MAP_PLACES=[{name:'Abu Dhabi spawn',region:'Abu Dhabi, UAE',x:START.x,z:ST
 ...[['Abu Dhabi, UAE',museumLm()],['Abu Dhabi, UAE',lmOf('mosque',0)],['Island',GZ],['Makkah, Saudi Arabia',lmOf('haram')]]
 .map(([region,l],i)=>({name:PORT[i].name,region,x:l.x,z:l.z,gate:PORT[PORT[i].to]})),
 ...FEATURED_LMS.map(f=>{const l=lmOf(f.t),p=PORT.find(g=>g.name===f.name);return{name:f.name,region:f.region,x:l.x,z:l.z,gate:PORT[p.to]}})];
+{const l=lmOf('palace');MAP_PLACES.push({name:lmName(l),region:'Abu Dhabi, UAE',x:l.x,z:l.z,arrival:[l.x+.5,l.z+41.5,0,0,l.y0+1]})}
 function portalPad(x,z,m){for(const p of PORT){const dx=x+.5-p.x,dz=z+.5-p.z;if(Math.abs(dx*p.tx+dz*p.tz)<=2.6+m&&Math.abs(dx*p.nx+dz*p.nz)<=4.1+m)return p}return null}
 function genPortals(x0,z0){
 const hub=GATE_HUB,wallX=Math.floor(hub.x)-1;
@@ -5622,7 +5695,7 @@ function mapTravel(p){
 if(!playing||!mapDialog.open)return;
 if(MG.on)leaveMachinePost();
 const g=p.gate;
-const arrived=g?teleport(g.x+g.nx*2.8,g.z+g.nz*2.8,Math.atan2(-g.nx,-g.nz),-.08,g.base+1):spawnPlayer();
+const arrived=g?teleport(g.x+g.nx*2.8,g.z+g.nz*2.8,Math.atan2(-g.nx,-g.nz),-.08,g.base+1):p.arrival?teleport(...p.arrival):spawnPlayer();
 setMapOpen(false);toast(arrived?`Arrived at ${p.name}`:'Could not find a safe place nearby.');
 }
 for(let i=0;i<MAP_PLACES.length;i++){
