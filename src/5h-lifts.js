@@ -188,7 +188,7 @@ function heliAction(){
   Object.assign(player,{x:exit[0],y:exit[1],z:exit[2],ground:true,hold:false});queueSave();
  }else{
   HELI.on=true;HELI.landing=false;player.yaw=HELI.yaw;player.pitch=0;heliSeat();
-  toast(touchMode?'Use the joystick and Jump to fly. Tap Land to descend.':'WASD to fly, Space to climb, Shift to descend, F to land.');
+  toast(touchMode?'Use the joystick and Jump to fly. Tap Land to descend.':'Arrows turn · WASD move · Q climbs · E descends · F lands');
  }
  input.keys.clear();input.jx=input.jy=0;input.jump=false;
  return true;
@@ -204,11 +204,13 @@ function heliExitSpot(){
  return null;
 }
 function heliStep(dt){
- const keys=input.keys,up=input.jump||keys.has(' ')||keys.has('pageup');
- const down=keys.has('shift')||keys.has('pagedown')||HELI.landing;
+ const keys=input.keys,up=input.jump||keys.has('q');
+ const down=keys.has('e')||HELI.landing;
  const forward=clamp(input.jy+Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown')),-1,1);
- const side=clamp(input.jx+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),-1,1);
- const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
+ const side=clamp(input.jx+Number(keys.has('d'))-Number(keys.has('a')),-1,1);
+ const turn=(Number(keys.has('arrowleft'))-Number(keys.has('arrowright')))*1.6*dt;
+ HELI.yaw+=turn;player.yaw+=turn;
+ const sy=Math.sin(HELI.yaw),cy=Math.cos(HELI.yaw);
  const move=(x,y,z)=>{
   if(y<WL+1||y>680||collides(x,y,z))return false;
   Object.assign(HELI,{x,y,z});return true;
@@ -217,22 +219,10 @@ function heliStep(dt){
  const dy=up?8:down?-7:0;
  if(dy&&!move(HELI.x,HELI.y+dy*dt,HELI.z)&&dy<0)move(HELI.x,Math.floor(HELI.y),HELI.z);
  if(!HELI.landing)move(HELI.x+(-sy*forward+cy*side)*15*dt,HELI.y,HELI.z+(-cy*forward-sy*side)*15*dt);
- HELI.yaw=player.yaw;heliSeat();
+ heliSeat();
 }
 function heliHud(){
  const b=$('heliChip');
  b.hidden=!HELI.on&&!heliNear();
  if(!b.hidden)b.textContent=HELI.on?(HELI.landing?'Landing · F':heliExitSpot()?'Exit helicopter · F':'Land · F'):'Fly helicopter · F';
-}
-function heliDraw(){
- if(Math.hypot(HELI.x-player.x,HELI.z-player.z)>farFog||botN+720>botGeo.length/7)return;
- const b=HELI,white=[.93,.94,.93],blue=[.09,.40,.65],dark=[.13,.17,.20];
- if(!b.on){part(b,0,.82,0,.69,.60,1.23,white);part(b,0,1.00,-.80,.62,.38,.43,blue)}
- part(b,0,.47,0,.74,.17,1.22,blue);
- part(b,0,.83,1.53,.16,.16,1.17,white);
- part(b,0,1.14,2.48,.11,.45,.29,blue);
- for(const side of [-1,1])part(b,side*.67,.11,0,.08,.08,1.26,dark);
- const rotor={...b,yaw:b.yaw+(b.on?performance.now()*.018:0)};
- part(rotor,0,1.72,0,2.0,.055,.095,dark);
- part(rotor,0,1.72,0,.095,.055,2.0,dark);
 }

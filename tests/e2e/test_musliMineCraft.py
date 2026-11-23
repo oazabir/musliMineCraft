@@ -3220,11 +3220,20 @@ class TestTowerElevators:
           Object.assign(player,{x,y,z:z+2,vx:0,vy:0,vz:0,hold:false,ground:true});})()""")
         g.page.keyboard.press("f")
         assert g.ev("HELI.on")
-        g.page.keyboard.down("Space")
+        assert g.ev("HELI_MODEL_DATA.length===3 && heliMeshes.every(m=>m.indices.length>0)")
+        assert g.ev("(()=>{const yaw=HELI.yaw;look(20,8);heliStep(0);return HELI.yaw===yaw&&player.yaw!==yaw})()")
+        assert g.ev("(()=>{const yaw=HELI.yaw,x=HELI.x,z=HELI.z;input.keys.add('arrowleft');heliStep(.05);input.keys.clear();return HELI.yaw>yaw&&HELI.x===x&&HELI.z===z})()")
+        g.page.keyboard.down("q")
         try:
             g.wait("HELI.y>HELI_HOME[1]+2", "the helicopter to climb")
         finally:
-            g.page.keyboard.up("Space")
+            g.page.keyboard.up("q")
+        height=g.ev("HELI.y")
+        g.page.keyboard.down("e")
+        try:
+            g.wait(f"HELI.y < {height}-.3", "the helicopter to descend with E")
+        finally:
+            g.page.keyboard.up("e")
         g.page.keyboard.press("f")
         g.wait("HELI.y===HELI_HOME[1]", "the helicopter to land on the pad")
         g.page.keyboard.press("f")

@@ -459,7 +459,7 @@ function fillBotGeo(){
  }
  netDraw();
  haramDraw();
- gzDraw();machinePostDraw();liftDraw();heliDraw();
+ gzDraw();machinePostDraw();liftDraw();
 }
 function botPick(o,d){
  let best=null,bt=1e9;

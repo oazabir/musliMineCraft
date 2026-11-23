@@ -320,7 +320,7 @@ function render(time){
  gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.disableVertexAttribArray(2);
  drawUpperTowers();
  if(botN){botObj.b=botBuf;botObj.n=botN;gl.bindBuffer(gl.ARRAY_BUFFER,botBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,botGeo.subarray(0,botN*7));drawColor(botObj,gl.TRIANGLES,1,1)}
- portalDraw(time);drawLandmarkPhotos();
+ heliDraw(time);portalDraw(time);drawLandmarkPhotos();
  gl.enable(gl.BLEND);
  const pulse=.75+.25*Math.sin(time*.003);
  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);

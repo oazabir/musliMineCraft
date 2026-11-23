@@ -415,6 +415,7 @@ window.addEventListener('keydown',e=>{
  if(LIFT_RIDE)return;
  /* the console owns the keyboard while it is open: every letter must reach its input, so no bindings run */
  if(CON.on){if(k==='escape'){e.preventDefault();conOpen(false)}return}
+ if(HELI.on&&!curModal&&['q','e','arrowleft','arrowright'].includes(k)){e.preventDefault();input.keys.add(k);return}
  if(k==='e'||k==='escape'&&$('blockInventory')&&curModal){
   if(!e.repeat){
    if(curModal&&$('blockInventory')){if(k==='escape')wantLock=false;closeModal()}else if(k==='e')openInventory();
@@ -423,7 +424,6 @@ window.addEventListener('keydown',e=>{
  }
  if(curModal&&$('blockInventory'))return;
  if(k==='f'&&!e.repeat&&(heliAction()||liftPanel())){e.preventDefault();return}
- if(HELI.on&&['shift','pageup','pagedown'].includes(k)){e.preventDefault();input.keys.add(k);return}
  if(k==='/'&&!e.repeat&&!curModal&&!mapDialog.open&&!LIFT_CABIN){conOpen(true);e.preventDefault();return}
  if(k==='m'&&!e.repeat&&playing&&!curModal&&!LIFT_CABIN&&!HELI.on){setMapOpen(!mapDialog.open);return}
  if(mapDialog.open)return;
