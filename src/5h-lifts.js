@@ -187,7 +187,7 @@ function heliAction(){
   HELI.on=HELI.landing=false;
   Object.assign(player,{x:exit[0],y:exit[1],z:exit[2],ground:true,hold:false});queueSave();
  }else{
-  HELI.on=true;HELI.landing=false;player.yaw=HELI.yaw;player.pitch=0;heliSeat();
+  HELI.on=true;HELI.landing=false;player.yaw=HELI.yaw+Math.PI;player.pitch=-.19;heliSeat();
   toast(touchMode?'Use the joystick and Jump to fly. Tap Land to descend.':'Arrows turn · WASD move · Q climbs · E descends · F lands');
  }
  input.keys.clear();input.jx=input.jy=0;input.jump=false;
@@ -218,7 +218,7 @@ function heliStep(dt){
  if(up)HELI.landing=false;
  const dy=up?8:down?-7:0;
  if(dy&&!move(HELI.x,HELI.y+dy*dt,HELI.z)&&dy<0)move(HELI.x,Math.floor(HELI.y),HELI.z);
- if(!HELI.landing)move(HELI.x+(-sy*forward+cy*side)*15*dt,HELI.y,HELI.z+(-cy*forward-sy*side)*15*dt);
+ if(!HELI.landing)move(HELI.x+(sy*forward-cy*side)*15*dt,HELI.y,HELI.z+(cy*forward+sy*side)*15*dt);
  heliSeat();
 }
 function heliHud(){

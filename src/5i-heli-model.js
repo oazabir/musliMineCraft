@@ -9,8 +9,8 @@ function heliDraw(now){
   const data=new Float32Array(heliBytes(verts)),indices=new Uint16Array(heliBytes(idx));
   return{pivot,data,indices,out:new Float32Array(data.length/6*7),vb:null,ib:null};
  });
- const cy=Math.cos(yaw),sy=Math.sin(yaw),scale=.56;
- for(let partId=on?1:0;partId<heliMeshes.length;partId++){
+ const cy=-Math.cos(yaw),sy=-Math.sin(yaw),scale=.56;
+ for(let partId=0;partId<heliMeshes.length;partId++){
   const m=heliMeshes[partId],angle=on?now*(partId===2?.039:.018):0,c=Math.cos(angle),s=Math.sin(angle);
   const [px,py,pz]=m.pivot;
   for(let i=0,o=0;i<m.data.length;i+=6,o+=7){

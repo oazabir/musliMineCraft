@@ -3229,6 +3229,15 @@ class TestTowerElevators:
         finally:
             g.page.keyboard.up("q")
         height=g.ev("HELI.y")
+        assert g.ev("""(()=>{
+          const saved={...HELI};HELI.yaw=0;
+          const ok=[['w',0,1],['s',0,-1],['a',1,0],['d',-1,0]].every(([key,dx,dz])=>{
+            HELI.x=saved.x;HELI.z=saved.z;input.keys.add(key);heliStep(.05);input.keys.clear();
+            return (HELI.x-saved.x)*dx+(HELI.z-saved.z)*dz>.5;
+          });
+          Object.assign(HELI,saved);heliSeat();updateCamera();
+          return ok&&(cam.e[0]-HELI.x)*Math.sin(HELI.yaw)+(cam.e[2]-HELI.z)*Math.cos(HELI.yaw)<0;
+        })()""")
         g.page.keyboard.down("e")
         try:
             g.wait(f"HELI.y < {height}-.3", "the helicopter to descend with E")

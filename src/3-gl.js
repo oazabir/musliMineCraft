@@ -81,6 +81,15 @@ function updateCamera(){
  const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw),sp=Math.sin(player.pitch),cp=Math.cos(player.pitch);
  const e=cam.e,w=cam.fw,r=cam.rt,u=cam.up;
  e[0]=player.x;e[1]=player.y+1.62-player.stepOff;e[2]=player.z;
+ if(HELI.on){
+  const dx=-Math.sin(HELI.yaw)*7,dz=-Math.cos(HELI.yaw)*7;
+  e[1]=HELI.y+2.8;
+  for(let t=.125;t<=1;t+=.125){
+   const x=HELI.x+dx*t,z=HELI.z+dz*t;
+   if(solidAt(Math.floor(x),Math.floor(e[1]),Math.floor(z)))break;
+   e[0]=x;e[2]=z;
+  }
+ }
  w[0]=-sy*cp;w[1]=sp;w[2]=-cy*cp;r[0]=cy;r[1]=0;r[2]=-sy;u[0]=sy*sp;u[1]=cp;u[2]=cy*sp;
  cam.ty=Math.tan(fovY/2);cam.tx=cam.ty*aspect;
  VIEW[0]=r[0];VIEW[1]=u[0];VIEW[2]=-w[0];VIEW[3]=0;VIEW[4]=r[1];VIEW[5]=u[1];VIEW[6]=-w[1];VIEW[7]=0;
