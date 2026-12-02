@@ -384,7 +384,7 @@ function photoBoardTexture(p){
  g.drawImage(im,(512-w)/2,(282-h)/2,w,h);
  g.fillStyle='#241b12';g.textAlign='center';g.font='bold 19px sans-serif';g.fillText(label,256,305,496);
  const credit=license==='Public domain'?license:'CC '+license.split('/').filter(Boolean).slice(-2).join(' ').toUpperCase();
- g.font='13px sans-serif';g.fillText(author+' Â· '+credit+' Â· Resized',256,325,496);
+ g.font='13px sans-serif';g.fillText(author+' · '+credit+' · Resized',256,325,496);
  p.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,p.tex);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);

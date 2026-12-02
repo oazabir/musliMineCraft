@@ -1799,7 +1799,7 @@ class TestDismantle:
         _wait_bots(g, 6)
         g.ev("window.__ev=[];const o=botTag;")
         seen = g.ev("""(()=>{let s=false;for(let k=0;k<400&&!s;k++){__stepBots(5);for(const b of bots)if(b.on&&botTag(b).indexOf('tidying up')>0)s=true}return s})()""")
-        assert seen, "Expected some bot to show '<name> Ãƒâ€šÃ‚Â· tidying up' within 2000 s of game time"
+        assert seen, "Expected some bot to show '<name> · tidying up' within 2000 s of game time"
 
     def test_tidying_removes_blocks_top_down_slowly(self, started):
         g = started
@@ -2228,7 +2228,8 @@ class TestSaveResume:
         g = game(PHONE, prog={"v": 4, "stars": 6, "mission": 2, "sum": {"stars": 6, "mission": 3, "blocks": 12, "rank": "Apprentice"}})
         g.goto(); g.ready()
         assert g.ev("document.querySelector('[data-a=play]').textContent") == "Continue"
-        assert "6 stars" in g.ev("document.getElementById('wsum').textContent")
+        assert g.ev("document.getElementById('wsum').textContent") == "6 stars · Mission 3 · 12 blocks built"
+        assert g.ev("document.getElementById('wbadge').textContent") == "Apprentice · 6 stars"
         g.page.click("[data-a=play]")
         g.wait("playing", "playing", observe="playing")
         assert not g.ev("!!curModal"), "Expected no mission intro card on resume"
@@ -3303,7 +3304,7 @@ class TestTowerElevators:
                     throw Error('Expected the open door to clear the landing');
                 liftClick(ray,null);
             })()""")
-            control = g.page.locator("#liftControls").get_by_role("button", name=stop["name"].split(" Â· ")[0], exact=False)
+            control = g.page.locator("#liftControls").get_by_role("button", name=stop["name"].split(" · ")[0], exact=False)
             control.click()
             g.wait(f"!LIFT_RIDE&&Math.hypot(player.x-{stop['x']},player.y-{stop['y']},player.z-{stop['z']})<.05"
                    f"&&!collides(player.x,player.y,player.z)&&solidAt({int(stop['x'])},{stop['y']-1},{int(stop['z'])})",
@@ -3318,7 +3319,7 @@ class TestPrayer:
           if(!moveToNearestMasjid())return {arrived:false};
           prayerStep(1);showPrayer();
           const warning=prayerHud.classList.contains('urgent');
-          const progress=prayerBar.value;
+          const progress=prayerBar.value,text=prayerStatus.textContent;
           prayerStep(10);
           player.vx=1;prayerStep(1);
           player.vx=0;prayerStep(29);
@@ -3329,8 +3330,9 @@ class TestPrayer:
           const kept=S.stars===1&&S.prayer.waqt===1;
           placeSafe(START.x+.5,START.z+.5);
           prayerStep(600);
-          return {arrived:!!currentMasjid(),warning,progress,reset,completed,kept,stars:S.stars};
+          return {arrived:!!currentMasjid(),warning,progress,reset,completed,kept,stars:S.stars,text};
         })()""")
+        assert result.pop("text") == "Fajr \u00b7 2:00 \u00b7 Praying \u2014 stand still"
         assert result == dict(arrived=True, warning=True, progress=1, reset=True,
                               completed=True, kept=True, stars=0)
 

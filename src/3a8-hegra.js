@@ -1,4 +1,4 @@
-/* Hegra: the partly carved faÃ§ade of the Tomb of Lihyan son of Kuza. */
+/* Hegra: the partly carved façade of the Tomb of Lihyan son of Kuza. */
 const HEGRA_ROCK=[
  [-10,-11,9,6,3],[-9,-11,8,5,9],[-9,-10,8,5,15],
  [-8,-9,8,5,20],[-8,-8,8,5,22],[-7,-7,8,4,24]

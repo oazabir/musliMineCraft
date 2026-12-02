@@ -177,7 +177,7 @@ function startScreen(){
  $('wready').querySelector('[data-a=play]').textContent=has?'Continue':'Play';
  $('wready').querySelector('[data-a=reset]').style.display=has?'block':'none';
  const su=$('wsum'),bd=$('wbadge');
- if(has&&sm){su.style.display='block';su.textContent=sm.stars+' stars ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Mission '+sm.mission+' ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· '+sm.blocks+' blocks built';bd.style.display='block';bd.textContent=(sm.rank||rankOf(sm.stars))+' ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· '+sm.stars+' stars'}
+ if(has&&sm){su.style.display='block';su.textContent=sm.stars+' stars · Mission '+sm.mission+' · '+sm.blocks+' blocks built';bd.style.display='block';bd.textContent=(sm.rank||rankOf(sm.stars))+' · '+sm.stars+' stars'}
  else{su.style.display='none';bd.style.display='none'}
  W.on=true;if(RAD<6)RAD=6;
  worldsList();
@@ -592,8 +592,8 @@ function showPrayer(){
  prayerHud.hidden=!playing;
  if(!playing)return;
  const p=S.prayer,left=Math.ceil(WAQT_SECONDS-p.time),warn=!p.done&&left<=120;
- const text=WAQT_NAMES[p.waqt]+' Â· '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+
-  (p.done?' Â· Prayer complete':prayerHold>0?' Â· Praying â€” stand still':warn?' Â· Pray in a masjid or lose 1 point':' Â· Pray in a masjid');
+ const text=WAQT_NAMES[p.waqt]+' · '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+
+  (p.done?' · Prayer complete':prayerHold>0?' · Praying — stand still':warn?' · Pray in a masjid or lose 1 point':' · Pray in a masjid');
  if(prayerStatus.textContent!==text)prayerStatus.textContent=text;
  prayerHud.classList.toggle('urgent',warn);prayerBar.hidden=prayerHold<=0;
  if(prayerHold>0)prayerBar.value=prayerHold;
