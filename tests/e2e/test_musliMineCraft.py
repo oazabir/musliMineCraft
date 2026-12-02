@@ -3267,6 +3267,22 @@ class TestTowerElevators:
         })()""")
         assert r["over"] == 0 and r["lo"] < 1.1 and r["hi"] >= 480 and r["wall"], f"Expected one tower from ground to summit, observed {r}"
 
+    def test_burj_al_arab_is_one_sail_on_an_island_in_the_sea_with_a_causeway(self, started):
+        """The hotel's body never overhangs the level below, its one mesh runs from the island to the mast, sea surrounds
+        the island, and a road runs from the island across the water to dry land."""
+        r = started.ev("""(()=>{const l=lmOf('sail'),m=upperTowerMeshes.find(o=>o.l.t==='sail'),at=[0,0];let over=0,lo=1e9,hi=-1e9;
+          for(let y=1;y<ARAB_SKY_HEIGHT;y++)for(let z=-21;z<=12;z++)for(let x=-18;x<=18;x++)if(arabIn(x,y+1,z)&&!arabIn(x,y,z))over++;
+          for(let i=1;i<m.data.length;i+=7){lo=Math.min(lo,m.data[i]);hi=Math.max(hi,m.data[i])}
+          const w=(x,z)=>{lm2w(l,x,z,at);return raw(at[0],at[1])};
+          const sea=[[24,0],[-24,0],[0,-26],[16,22],[-16,22],[20,-20]].every(([x,z])=>w(x,z)<WL),road=[];
+          for(let z=15;z<=42;z++)road.push(l.fn(l,0,0,z)===B.PATH&&l.fn(l,0,1,z)<=0);
+          return {over,lo:lo-l.y0,hi:hi-l.y0,sea,road:road.every(Boolean),wet:w(0,25)<WL,dry:w(0,42)>=WL+2,
+            island:l.fn(l,0,0,0)>0&&l.fn(l,10,0,0)>0,mesh:m.n};
+        })()""")
+        assert r["over"] == 0 and r["lo"] < 1.1 and r["hi"] >= 112, f"Expected one sail from the island to the mast, observed {r}"
+        assert r["sea"] and r["island"], f"Expected an island ringed by sea, observed {r}"
+        assert r["road"] and r["wet"] and r["dry"], f"Expected a causeway from the island over the sea to dry land, observed {r}"
+
     def test_upper_tower_blocks_are_solid(self, started):
         assert started.ev("""(()=>['burj','sail'].every(type=>{
           const {l,levels}=upperTowerBlocks.find(t=>t.l.t===type);

@@ -171,8 +171,8 @@ function liftDraw(){
 }
 /* The helicopter starts on the Burj Al Arab helipad. */
 const HELI=(()=>{
- const l=lmOf('sail'),at=[];lm2w(l,0,-13,at);
- return{x:at[0]+.5,y:l.y0+23,z:at[1]+.5,yaw:Math.PI,on:false,landing:false};
+ const l=lmOf('sail'),at=[];lm2w(l,0,-12,at);
+ return{x:at[0]+.5,y:l.y0+ARAB_PAD+1,z:at[1]+.5,yaw:Math.PI-l.o*Math.PI/2,on:false,landing:false};
 })();
 const HELI_HOME=[HELI.x,HELI.y,HELI.z];
 function heliNear(){

@@ -8,6 +8,8 @@ const START={x:1025,z:1024},PLOT_X=1042.5,PLOT_Z=1024.5;
 const PLOT={x0:1026,x1:1059,z0:1014,z1:1034}, PLOT_Y=15;
 /* the Open Air Prison: a sandy strip island east of spawn, ringed by a water channel (see 5d-prison.js) */
 const GZ={x:1199,z:1024,hx:10,hz:24,r:6,moat:10};
+/* the Burj Al Arab lagoon: island to isl, open sea to sea, a beach to shore, then the desert again by end */
+const LAGOON={x:1214,z:944,isl:15,sea:32,shore:38,end:52};
 const DAY_SECONDS=600, BREAK_SECONDS=1200, REACH=6, SEED=20240611;
 const $=id=>document.getElementById(id);
 const inb=(x,y,z)=>x>=0&&x<WX&&z>=0&&z<WZ&&y>=0&&y<H;

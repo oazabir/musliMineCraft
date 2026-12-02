@@ -19,6 +19,12 @@ function raw(x,z){
   const isl=WL+2.2+.9*vnoise(x/9,z/9,72),g=gd<1?lerp(isl,WL-1,sstep(-4,1,gd)):lerp(WL-1,WL-4,sstep(1,3,gd)),k=sstep(GZ.moat,GZ.moat+14,gd);
   h=lerp(g,h,k);om2*=k;hm2*=k;
  }
+ const ad=Math.hypot(x-LAGOON.x,z-LAGOON.z)+2*(vnoise(x/9,z/9,73)-.5);
+ if(ad<LAGOON.end){
+  /* the Burj Al Arab island, a ring of sea, a beach and a flat shore at the causeway's height */
+  const L=LAGOON,g=ad<L.sea?lerp(WL+1,WL-4,sstep(L.isl,L.isl+3,ad)):lerp(WL-4,15.4,sstep(L.sea,L.shore,ad)),k=sstep(L.shore+2,L.end,ad);
+  h=lerp(g,h,k);om2*=k;hm2*=k;
+ }
  G.om=om2;G.hm=hm2;return h;
 }
 /* --- shared small builders --- */
@@ -400,7 +406,7 @@ const LMT={
  ,haram:{fn:haram,p:()=>({hx:96,hz:75,h:47,top:47,ymin:0})},
  landmarks:{fn:()=>-1,p:()=>({hx:15,hz:26,h:8,y0:16,ymin:0})},
  burj:{fn:burjKhalifa,p:()=>({hx:23,hz:27,h:63,top:63,y0:15,ymin:0})},
- sail:{fn:burjAlArab,p:()=>({hx:16,hz:20,h:31,top:31,y0:15,ymin:-2})},
+ sail:{fn:burjAlArab,p:()=>({hx:18,hz:42,h:63,top:63,y0:15,ymin:-2})},
  dohaMia:{fn:dohaMia,p:()=>({hx:19,hz:20,h:26,top:26,ymin:0})},
  petra:{fn:petraTreasury,p:()=>({hx:19,hz:20,h:27,top:27,ymin:0})},
  kuwait:{fn:kuwaitTowers,p:()=>({hx:20,hz:15,h:31,top:31,y0:15,ymin:-1})},
@@ -420,7 +426,7 @@ function makeLm(type,v,o,x,z,fixed,id){
 /* Abu Dhabi's central district, then smaller landmark clusters across the Gulf. */
 const FEATURED_LMS=[
  {t:'burj',name:'Burj Khalifa',region:'Dubai, UAE',dx:85,dz:-116},
- {t:'sail',name:'Burj Al Arab',region:'Dubai, UAE',dx:190,dz:-80},
+ {t:'sail',name:'Burj Al Arab',region:'Dubai, UAE',dx:LAGOON.x-SPAWN.x,dz:LAGOON.z-SPAWN.z,o:2},
  {t:'dohaMia',name:'Museum of Islamic Art',region:'Doha, Qatar',dx:-275,dz:-405},
  {t:'petra',name:'The Treasury at Petra',region:'Petra, Jordan',dx:-745,dz:-155},
  {t:'kuwait',name:'Kuwait Towers',region:'Kuwait City, Kuwait',dx:-525,dz:-615},
@@ -432,7 +438,7 @@ const FIXED=[['mosque',0,3,-108,-29],['mosque',1,2,-30,108],['mosque',2,0,-46,-1
  ['museum',0,0,-355,-365],['mosque',1,1,-390,-330],['village',0,0,-330,-410],
  /* Saudi Arabia to the west and south-west: oasis town, caravan stop and mosques. */
  ['haram',0,0,-520,245],['mosque',0,0,-520,165],['village',0,0,-620,310],['caravan',0,0,-485,390],['charbagh',0,0,-660,235],['landmarks',0,0,-35,-9],
- ...FEATURED_LMS.map(l=>[l.t,0,0,l.dx,l.dz])];
+ ...FEATURED_LMS.map(l=>[l.t,0,l.o||0,l.dx,l.dz])];
 const GATE_HUB={x:981.5,z:1013.5,step:4.76,nx:1,nz:0,y:16,count:4+FEATURED_LMS.length,tx:0,tz:1};
 const hubDist=(x,z)=>{const dx=x-GATE_HUB.x,dz=z-GATE_HUB.z,s=dx*GATE_HUB.tx+dz*GATE_HUB.tz,d=dx*GATE_HUB.nx+dz*GATE_HUB.nz;
  return Math.max(Math.abs(s)-(GATE_HUB.count-1)*GATE_HUB.step/2-3,Math.abs(d)-4,0)};
@@ -472,6 +478,8 @@ function colInfo(x,z){
  for(let i=0;i<chunkLms.length;i++){const l=chunkLms[i];let dx,dz;
   if(l.t==='landmarks'){const vx=x-l.x,vz=z-l.z,s=vx*GATE_HUB.tx+vz*GATE_HUB.tz,d=vx*GATE_HUB.nx+vz*GATE_HUB.nz;dx=Math.abs(s)-24;dz=d< -8?-8-d:d>4?d-4:0}
   else{dx=Math.abs(x-l.x)-l.ex;dz=Math.abs(z-l.z)-l.ez}
+  /* the Burj Al Arab keeps raw()'s lagoon round its island; it is not levelled */
+  if(l.t==='sail'){if(dx<=0&&dz<=0)fl=1;continue}
   const d=Math.hypot(Math.max(dx,0),Math.max(dz,0));const apron=l.id<100&&l.t!=='landmarks'?3:0,grade=apron?16:8;
   if(d<grade){h=lerp(l.y0,h,smooth(clamp((d-apron)/(grade-apron),0,1)));if(dx<=0&&dz<=0)fl=1}}
  const dp=Math.hypot(Math.max(PLOT.x0-x,0,x-PLOT.x1),Math.max(PLOT.z0-z,0,z-PLOT.z1));

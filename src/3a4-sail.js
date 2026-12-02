@@ -1,123 +1,109 @@
-/* Burj Al Arab: curving causeway, open atrium, scenic lift and two cantilevers. */
-const ARAB_SKY_HEIGHT=112;
+/* Burj Al Arab: one white sail on its own island in a lagoon (shaped in raw()), joined to the shore by a straight causeway.
+   Plan: a V of two glass wings from the mast at the back (+Z is the causeway side), closed at the front by the curved fabric sail.
+   arabCell gives every cell: the blocks use it up to l.h, the exterior mesh uses all of it. */
+const ARAB_SKY_HEIGHT=112,ARAB_BODY=96,ARAB_TOP=63,ARAB_PAD=58,ARAB_LOUNGE=54,ARAB_ATRIUM=16;
 const ARAB_LIFT={shaft:[1,5],summit:ARAB_SKY_HEIGHT,stops:[
  {name:'Atrium lobby',x:0,y:1,z:5,yaw:Math.PI},
- {name:'Skyview lounge',x:0,y:20,z:5,yaw:Math.PI},
- {name:'Helipad level',x:0,y:23,z:5,yaw:0},
+ {name:'Skyview lounge',x:0,y:ARAB_LOUNGE+1,z:5,yaw:Math.PI},
+ {name:'Helipad level',x:0,y:ARAB_PAD+1,z:5,yaw:0},
  {name:'Mast summit',x:0,y:ARAB_SKY_HEIGHT,z:5,yaw:0}
 ]};
-const BAA_W=[8,8,9,9,9,9,9,9,9,9,9,9,9,8,8,8,7,7,6,6,5,5,4,4,3,2,1];
-const BAA_EDGE=[-8,-9,-10,-11,-11,-12,-12,-12,-12,-12,-12,-11,-11,-11,-10,-10,-9,-8,-8,-7,-6,-5,-4,-3,-1,1,3];
-function burjArabLiftBlock(x,y,z){
- if(y<1)return -1;
- if(x===1&&z===5)return 0;
- if(y>25)return -1;
- if(x===0&&z===5){
-  if(y===19||y===22)return B.MARBLE;
-  if(ARAB_LIFT.stops.some(s=>y===s.y||y===s.y+1))return 0;
-  return y%4===0?B.GOLD:B.GLASS;
- }
- if((x===2&&z===5)||(x===1&&(z===4||z===6)))return y%4===0?B.MARBLE:B.GLASS;
- return -1;
+/* the sail's leading edge: 12 blocks in front of the mast at the foot, curving back to meet it at the top */
+const arabFront=y=>6-18*Math.sqrt(Math.max(0,1-Math.pow(y/ARAB_BODY,1.6)));
+const arabMast=(x,z)=>x>=-1&&x<=2&&z>=4&&z<=6;
+function arabIn(x,y,z){
+ if(y<1)return false;
+ if(y>ARAB_BODY)return y<ARAB_SKY_HEIGHT-1&&(x===0||x===1)&&z===5;
+ if(arabMast(x,z))return true;
+ const zf=arabFront(y),W=Math.max(1.5,10.5*(1-Math.pow(y/ARAB_BODY,1.5))),b=Math.min(3,(6-zf)*.3);
+ if(z>6||z<zf+b*(x/W)*(x/W))return false;
+ return Math.abs(x)<=W*(6-z)/(6-zf)+.5;
 }
-function burjAlArab(l,x,y,z){
- const ax=Math.abs(x),bridgeCenter=Math.max(0,Math.floor((z-9)*(z-9)/29)),bax=Math.abs(x-bridgeCenter);
- const bridge=z>=9&&bax<=3,island=x*x*144+z*z*225<=32400,terrace=z<=-12&&z>=-18&&ax<=Math.min(9,z+25);
+/* white mast and fabric front; the two side wings are blue glass behind white X-braced trusses */
+function arabMat(x,y,z){
+ if(arabMast(x,z))return y%4===0?B.LIMEP:B.MARBLE;
+ if(y>ARAB_BODY-2)return B.MARBLE;
+ if(!arabIn(x,y,z-1))return y%6===0?B.LIMEP:B.MARBLE;
+ if(((z+y)%9+9)%9===0||((z-y)%9+9)%9===0)return B.MARBLE;
+ return (y>>1)%3===0?B.BLUE:B.GLASS;
+}
+const arabLounge=(x,y,z)=>z>=6&&z<=12&&Math.abs(x)<=4&&y>=ARAB_LOUNGE&&y<=ARAB_LOUNGE+3;
+function arabCell(x,y,z){
+ const ax=Math.abs(x),isl=x*x/256+z*z/196<=1,road=z>=12&&ax<=3&&!isl,terrace=z<=-13&&z>=-20&&ax<=Math.min(9,z+27);
  if(y<=0){
-  if(bridge)return y===0?(bax===3?B.ARCH:B.PATH):bax===2&&z%5===0?B.STONE:B.WATER;
+  if(road)return y===0?(ax===3?B.ARCH:B.PATH):ax<=2&&z%6===0?B.STONE:-1;
   if(terrace){if(y<0)return B.SANDSTONE;
-   if(z>=-17&&z<=-14&&ax>=3&&ax<=7)return z===-17||z===-14||ax===3||ax===7?B.TURQ:B.WATER;
-   return z===-18?B.ARCH:B.PATH}
-  if(!island){if(ax>=15||z>=19||z<=-19)return -1;return y>=-1?B.WATER:B.SAND;}
+   if(z>=-19&&z<=-15&&ax>=3&&ax<=7)return z===-19||z===-15||ax===3||ax===7?B.TURQ:B.WATER;
+   return z===-20?B.ARCH:B.PATH}
+  if(!isl)return -1;
   if(y<0)return B.SANDSTONE;
+  if(x*x/256+z*z/196>.82)return B.ARCH;
   if(x*x+z*z<=4)return B.WATER;
   if(x*x+z*z<=10)return B.TURQ;
   if(z>=4&&ax<=2)return ax===2?B.GOLD:B.PATH;
   return ((x+z)&3)===0?B.LIMEP:B.MARBLE;
  }
+ if(x===1&&z===5&&y<=ARAB_TOP)return B.AIR;
  if(ax<=1&&z>=6&&z<=12&&y<=3)return B.AIR;
- const lift=burjArabLiftBlock(x,y,z);if(lift>=0)return lift;
- if(bridge&&bax===3&&z>12&&z<20&&y===1)return z%4===0?B.LANTERN:B.LATTICE;
- if(terrace&&z===-18&&ax%4===0&&y===1)return B.LANTERN;
- const pad=z+13,padR=x*x+pad*pad;
- if(y===22&&padR<=20){
+ if(arabLounge(x,y,z)){
+  if(y===ARAB_LOUNGE||y===ARAB_LOUNGE+3)return ax===4||z===12?B.MARBLE:B.LIMEP;
+  if(ax===4||z===12)return x%3===0&&ax!==0?B.LIME:B.GLASS;
+  if(y===ARAB_LOUNGE+1&&ax===2&&(z===8||z===10))return B.SHELF;
+  if(y===ARAB_LOUNGE+1&&ax===3&&z%2)return B.CARPET;
+  return B.AIR;
+ }
+ const pad=z+12,padR=x*x+pad*pad;
+ if(y===ARAB_PAD&&padR<=20){
   if(padR>=15)return B.GOLD;
   return ax===1&&Math.abs(pad)<=1||ax===0&&pad===0?B.MARBLE:B.GREEN;
  }
- if(z>=-11&&z<=4&&ax<=1&&y>=21&&y<=24){
-  if(y===22||y===21&&z>=-9&&z%3===0)return B.MARBLE;
-  if(y===23&&ax===1&&padR>20)return B.GLASS;
-  if(y>=23)return 0;
+ if(z>=-7&&z<=4&&ax<=1&&y>=ARAB_PAD&&y<=ARAB_PAD+2){
+  if(y===ARAB_PAD)return B.MARBLE;
+  return y===ARAB_PAD+1&&ax===1?B.GLASS:B.AIR;
  }
- if(z>=6&&z<=12&&ax<=4&&y>=19&&y<=22){
-  if(y===19||y===22)return ax===4||z===12?B.MARBLE:B.LIMEP;
-  if(ax===4||z===12)return x%3===0&&ax!==0?B.LIME:B.GLASS;
-  if(y===20&&ax===2&&(z===8||z===10))return B.SHELF;
-  if(y===20&&ax===3&&z%2)return B.CARPET;
-  return 0;
+ if(arabIn(x,y,z)){
+  const edge=!arabIn(x+1,y,z)||!arabIn(x-1,y,z)||!arabIn(x,y,z+1)||!arabIn(x,y,z-1);
+  if(edge)return arabMat(x,y,z);
+  if(x===0&&z===5&&y<=ARAB_PAD+2){
+   if(y===ARAB_LOUNGE||y===ARAB_LOUNGE+3)return B.MARBLE;
+   if(ARAB_LIFT.stops.some(s=>y===s.y||y===s.y+1))return B.AIR;
+   return y%4===0?B.GOLD:B.GLASS;
+  }
+  if((x===1&&(z===4||z===6)||x===2&&z===5)&&y<=ARAB_PAD+2)return y%4===0?B.MARBLE:B.GLASS;
+  if(y<=ARAB_ATRIUM)return B.AIR;
+  if(y===ARAB_ATRIUM+1)return x%3===0&&z%3===0?B.LANTERN:B.LIMEP;
+  return B.STONE;
  }
- if(y>=28)return ax===0&&z===5?(y===31?B.LANTERN:B.MARBLE):-1;
- if(y<=5&&z>=4&&z<=10&&ax<=4){
-  if(y===5&&z>=8)return ax===4||z===10?B.MARBLE:B.LIMEP;
-  if(ax===4&&z>=7&&z<=9)return y===4?B.LANTERN:y===1?B.BLUE:y<=3?B.GLASS:B.ARCH;
-  if(ax===3&&z>=7&&z<=9&&y===1)return B.BLUE;
-  if(y<=4&&ax<=2)return 0;
+ /* the entrance porch over the end of the causeway */
+ if(z>=7&&z<=11&&ax<=4&&y<=4){
+  if(y===4)return ax===4||z===11?B.MARBLE:B.LIMEP;
+  if(ax===4&&z>=8&&z<=10)return y===3?B.LANTERN:B.GLASS;
+  return B.AIR;
  }
- if(z>=4&&z<=7&&ax<=1)return x===0&&z===7&&y<26&&y%5!==0?B.GLASS:B.MARBLE;
- if(ax===3&&z===2&&y<=17)return y%5===0?B.LANTERN:B.GOLD;
- const width=BAA_W[y-1],edge=BAA_EDGE[y-1];
- if(ax>width||z<edge||z>6)return -1;
- const sail=edge+Math.floor(ax*ax/(width*2));
- if(z===sail){
-  if(y%5===0||ax===width||ax===0||(ax+y)%9===0)return B.MARBLE;
-  return (x+y)%3===0?B.TURQ:B.BLUE;
- }
- if(z<sail)return -1;
- const wing=Math.max(2,Math.round(width*(6-z)/(6-edge)));
- if(ax===wing){
-  if(y%5===0)return B.MARBLE;
-  if(y%5===1||z%6===0)return B.BLUE;
-  return z%6===1?B.TURQ:B.GLASS;
- }
- if(ax===wing+1&&ax<=width&&(y%6<2||Math.abs(z-(5-y*.55))<1))return B.MARBLE;
- if(ax>2&&ax<wing&&y%4===0&&z<3)return B.ARCH;
- if(ax===wing-1&&ax>2&&y%4===1&&y>2&&z<3)return y%8===1?B.TURQ:B.GLASS;
- if(y===26&&ax<=wing&&z>=sail)return B.MARBLE;
+ /* a white strut under the helipad */
+ if(x===0&&y>=50&&y<ARAB_PAD&&z===43-y)return B.MARBLE;
+ if(road&&y<=4)return y===1&&ax===3?(z%4===0?B.LANTERN:B.LATTICE):B.AIR;
+ if(terrace&&z===-20&&ax%4===0&&y===1)return B.LANTERN;
  return -1;
 }
+function burjAlArab(l,x,y,z){return arabCell(x,y,z)}
+const ARAB_SHELL={type:'sail',x0:-18,x1:18,z0:-21,z1:12,top:ARAB_SKY_HEIGHT-1,
+ cell:(x,y,z)=>{
+  if(y>ARAB_TOP)return arabIn(x,y,z)?arabMat(x,y,z):-1;
+  const c=arabCell(x,y,z);
+  if(c===B.LATTICE||c===B.LANTERN&&!arabIn(x,y,z))return -1;
+  return c===0&&!arabIn(x,y,z)&&!arabLounge(x,y,z)?-1:c;
+ },
+ col:{[B.MARBLE]:[.95,.96,.96],[B.LIMEP]:[.84,.86,.88],[B.GLASS]:[.33,.52,.70],[B.BLUE]:[.22,.38,.60],[B.STONE]:[.70,.72,.74],
+  [B.GOLD]:[.86,.68,.30],[B.GREEN]:[.22,.55,.40],[B.LIME]:[.90,.88,.82],[B.ARCH]:[.88,.85,.78]},
+ extra:box=>summitDeck(box,ARAB_LIFT.shaft,ARAB_LIFT.summit)};
 function silBurjAlArab(l,add,pk,lod){
- add(-13,0,-9,13,0,9,1);add(-9,0,-18,9,0,-10,1);
- add(-3,0,8,3,0,14,1);add(-2,0,15,5,0,17,1);add(0,0,18,7,0,20,1);
- const step=lod?5:3;
- for(let y=1;y<=27;y+=step){
-  const end=Math.min(27,y+step-1),at=(y+end-2)>>1,w=BAA_W[at],edge=BAA_EDGE[at];
-  add(-w,y,edge,w,end,edge,2);add(-w,y,edge+1,w,end,3,4);
+ add(-16,0,-14,16,0,14,1);add(-9,0,-20,9,0,-13,1);add(-3,0,12,3,0,42,1);
+ const step=lod?16:8;
+ for(let y=1;y<=ARAB_BODY;y+=step){
+  const end=Math.min(ARAB_BODY,y+step-1),zf=Math.ceil(arabFront(end)),w=Math.max(1,Math.floor(10.5*(1-Math.pow(end/ARAB_BODY,1.5))*.6));
+  add(-w,y,zf,w,end,3,4);add(-1,y,zf,1,end,zf,2);
  }
- add(-1,1,4,2,27,7,2);add(0,28,5,0,31,5,2);
- add(-3,22,-16,3,22,-10,2);add(-1,22,-12,1,22,-5,2);
- add(-4,19,6,4,22,12,4);pk.push([0,5,31]);
-}
-
-function arabUpper(q,box){
- const white=[.92,.94,.92],steel=[.67,.77,.80],blue=[.12,.34,.66],glass=[.30,.58,.77];
- box(-1,24,4,2,96,7,white);
- box(0,96,5,1,ARAB_SKY_HEIGHT,6,white);
- for(let y=20;y<97;y++){
-  const t=(y-20)/77,width=Math.max(1,Math.round(9*(1-.88*t**1.45)));
-  const front=Math.round(-11+16*t**2.2);
-  for(let x=-width;x<=width;x++){
-   const z=Math.min(5,front+Math.floor(x*x/Math.max(2,width*2)));
-   const frame=Math.abs(x)===width||x===0||y%5===0;
-   box(x,y,z,x+1,y+1,z+1,frame?white:(x+y)%3===0?glass:blue);
-  }
-  for(const side of [-1,1])for(let z=front+1;z<5;z++){
-   const x=side*Math.max(1,Math.round(width*(5-z)/Math.max(1,5-front)));
-   const brace=(z+y)%9===0||(z-y)%9===0;
-   box(x,y,z,x+1,y+1,z+1,brace?white:y%5===0?steel:(z%3===0?glass:blue));
-  }
- }
- box(-1,72,5,2,74,12,steel);
- box(-5,74,10,5,75,16,[.23,.53,.40]);
- for(const x of [-5,4])box(x,75,10,x+1,76,16,white);
- for(let x=-3;x<=3;x+=2)box(x,75,15,x+1,76,16,white);
+ add(-1,1,4,2,ARAB_BODY,6,2);add(0,ARAB_BODY,5,1,ARAB_SKY_HEIGHT-2,5,2);
+ pk.push([0,5,63]);
 }

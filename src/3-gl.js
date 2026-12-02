@@ -290,7 +290,7 @@ function towerShell(spec){
   const t=prev;prev=cur;cur=next;next=t;
  }
  if(spec.extra)spec.extra(box);
- return{l,levels,cull:true,data:new Float32Array(verts),b:null,n:verts.length/7};
+ return{l,levels,data:new Float32Array(verts),b:null,n:verts.length/7};
 }
 /* the summit deck round a lift shaft: floor at y-1, a rail ring at y (matches summitSolid) */
 function summitDeck(box,[x,z],y){
@@ -301,45 +301,18 @@ function summitDeck(box,[x,z],y){
   box(x+a,y+.88,z-3,x+a+1,y+1,z+4,trim);box(x-2,y+.88,z+a,x+3,y+1,z+a+1,trim);
  }
 }
-function towerBoxes(type,build){
- const l=lmOf(type),verts=[],at=[0,0],levels=[];
- const quad=(a,b,c,d,col,shade=1)=>{
-  for(const v of [a,b,c,a,c,d]){
-   lm2w(l,v[0],v[2],at);
-   verts.push(at[0]+.5,l.y0+v[1],at[1]+.5,col[0]*shade,col[1]*shade,col[2]*shade,1);
-  }
- };
- const box=(x,y,z,X,Y,Z,c)=>{
-  quad([x,Y,z],[X,Y,z],[X,Y,Z],[x,Y,Z],c);
-  quad([x,y,z],[X,y,z],[X,Y,z],[x,Y,z],c,.78);
-  quad([X,y,z],[X,y,Z],[X,Y,Z],[X,Y,z],c,.89);
-  quad([X,y,Z],[x,y,Z],[x,Y,Z],[X,Y,Z],c,.95);
-  quad([x,y,Z],[x,y,z],[x,Y,z],[x,Y,Z],c,.72);
-  quad([x,y,Z],[X,y,Z],[X,y,z],[x,y,z],c,.60);
- };
- build(quad,(x,y,z,X,Y,Z,c)=>{
-  box(x-.5,y,z-.5,X-.5,Y,Z-.5,c);
-  const a=[],b=[];lm2w(l,x+.5,z+.5,a);lm2w(l,X-.5,Z-.5,b);
-  const cells=[Math.floor(Math.min(a[0],b[0])),Math.floor(Math.min(a[1],b[1])),Math.floor(Math.max(a[0],b[0])),Math.floor(Math.max(a[1],b[1]))];
-  for(let h=y;h<Y;h++)(levels[h]??=[]).push(cells);
- });
- summitDeck((x,y,z,X,Y,Z,c)=>box(x-.5,y,z-.5,X-.5,Y,Z-.5,c),ARAB_LIFT.shaft,ARAB_LIFT.summit);
- return{l,levels,data:new Float32Array(verts),b:null,n:verts.length/7};
-}
 function drawUpperTowers(){
- if(!upperTowerMeshes)upperTowerMeshes=[towerShell(BURJ_SHELL),towerBoxes('sail',arabUpper)];
+ if(!upperTowerMeshes)upperTowerMeshes=[towerShell(BURJ_SHELL),towerShell(ARAB_SHELL)];
  upperTowerBlocks=upperTowerMeshes;
- gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);
+ gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);gl.enable(gl.CULL_FACE);
  for(const o of upperTowerMeshes){
   if(Math.hypot(o.l.x-cam.e[0],o.l.z-cam.e[2])>570)continue;
   if(!o.b||!gl.isBuffer(o.b)){
    o.b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,o.b);gl.bufferData(gl.ARRAY_BUFFER,o.data,gl.STATIC_DRAW);
   }
-  if(o.cull)gl.enable(gl.CULL_FACE);
   drawColor(o,gl.TRIANGLES,1,.30);
-  gl.disable(gl.CULL_FACE);
  }
- gl.disable(gl.POLYGON_OFFSET_FILL);
+ gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.CULL_FACE);
 }
 function render(time){
  updateCamera();
