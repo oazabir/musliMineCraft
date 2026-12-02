@@ -61,6 +61,16 @@ GAME_URL=https://... pytest -k Startup   # test a deployed build
 - Push to `main` triggers `pages.yml` (deploy) and `e2e.yml`. Pages source is "GitHub Actions". Verify the live URL after a push.
 - Never force-push `main`. Never commit secrets, `node_modules`, venvs, `test-results/`.
 
+## Changelog
+- Every new feature or change appends an entry to the end of `CHANGELOG.md`, in the same commit as the change. Never rewrite old entries; add a new one that refers back.
+- Entry shape (copy the last entry):
+  - `## YYYY-MM-DD: <short title>` (commit subject or close to it)
+  - `Keywords:` comma-separated, lower-case grep words: feature/place names, part files (`3a4-sail`), key functions/consts (`arabCell`, `LAGOON`), test names, user-visible terms. Be generous; they are how the next agent finds this context (`grep -n -i 'keywords:.*lagoon' CHANGELOG.md`).
+  - `Context:` why: the request or bug, what was wrong, constraints found.
+  - `Change:` what was done and where, decisions and trade-offs, tests added.
+  - `Future:` known gaps, follow-ups, ideas, things to watch.
+- Before changing an area, grep `CHANGELOG.md` for its keywords to pick up past context.
+
 ## Do
 - Read the owning part and its neighbours before changing it. Reuse existing helpers.
 - Run build + checks + the relevant test group before committing.
