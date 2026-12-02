@@ -2992,15 +2992,50 @@ def _fill_hut(g):
 
 
 class TestOpenAirPrison:
-    def test_the_prison_is_an_island_ringed_by_water_and_free_of_landmarks(self, loaded):
+    def test_the_prison_is_walled_on_its_land_sides_with_open_sea_to_the_east(self, loaded):
+        """Like Gaza: walls on the three land sides (running into the sea), one gate in the south wall, open water on the other side."""
         g = loaded
-        r = g.ev("""(()=>{const ring=[];for(let a=0;a<6.28;a+=.4){let k=0;while(k<80&&gzD(GZ.x+Math.sin(a)*k,GZ.z+Math.cos(a)*k)<5)k+=.5;
-          const x=Math.floor(GZ.x+Math.sin(a)*k),z=Math.floor(GZ.z+Math.cos(a)*k);ring.push(groundTop(x,z))}
-          gatherLms(GZ.x-60,GZ.z-60,GZ.x+60,GZ.z+60);
-          return{mid:groundTop(GZ.x,GZ.z),ring,lms:chunkLms.filter(l=>Math.abs(l.x-GZ.x)<l.ex+GZ.hx+GZ.moat&&Math.abs(l.z-GZ.z)<l.ez+GZ.hz+GZ.moat).length,WL}})()""")
-        assert r["mid"] > r["WL"], f"Expected dry land in the middle of the Open Air Prison, observed top {r['mid']}"
-        assert all(t < r["WL"] for t in r["ring"]), f"Expected water all around the island, observed tops {r['ring']} (water level {r['WL']})"
-        assert r["lms"] == 0, "No landmark may overlap the island or its channel"
+        r = g.ev("""(()=>{const W=GZ_WALL,sea=[],strip=[],gaps=[];
+          for(let z=GZ.z-GZ.hz+2;z<=GZ.z+GZ.hz-2;z+=3){sea.push(groundTop(GZ.x+GZ.hx+12,z));strip.push(groundTop(GZ.x,z))}
+          for(let x=W.w;x<=W.e;x++)for(const z of[W.n,W.s])if(gzWall(x,z)!==1)gaps.push([x,z,gzWall(x,z)]);
+          for(let z=W.n;z<=W.s;z++)if(gzWall(W.w,z)!==1)gaps.push([W.w,z,gzWall(W.w,z)]);
+          gatherLms(GZ.x-60,GZ.z-60,GZ.x+90,GZ.z+90);
+          return{sea,strip,gaps,ends:[groundTop(W.e,W.n),groundTop(W.e,W.s)],land:[groundTop(W.w-4,GZ.z),groundTop(GZ.x,W.n-4),groundTop(GZ.x,W.s+4)],
+           gate:groundTop(RAFAH.x,RAFAH.z),inside:groundTop(RAFAH.x,RAFAH.z-2),outside:groundTop(RAFAH.x,RAFAH.z+2),rafah:[RAFAH.x,RAFAH.z],
+           lms:chunkLms.filter(l=>gzD(l.x,l.z)<l.ex+l.ez+GZ.clr||gzSea(l.x,l.z)<l.ex+l.ez).length,WL}})()""")
+        wl = r["WL"]
+        assert all(t > wl for t in r["strip"]), f"Expected dry land along the strip, observed tops {r['strip']} (water level {wl})"
+        assert all(t < wl for t in r["sea"]), f"Expected open sea east of the strip, observed tops {r['sea']} (water level {wl})"
+        assert all(t > wl for t in r["land"]), f"Expected mainland desert beyond the west, north and south walls, observed {r['land']}"
+        assert all(t < wl for t in r["ends"]), f"The north and south walls must run into the sea, observed ground {r['ends']}"
+        x, z = r["rafah"]
+        assert r["gaps"] == [[x - 1, z, 2], [x, z, 2], [x + 1, z, 2]], f"Expected one 3-wide gate (the Rafah Crossing) in the south wall, observed gaps {r['gaps']}"
+        assert r["inside"] == r["gate"] == r["outside"], f"The way through the gate must be level, observed {[r['inside'], r['gate'], r['outside']]}"
+        assert r["lms"] == 0, "No landmark may stand in the Open Air Prison or its sea"
+
+    def test_the_rafah_crossing_gate_is_open_and_named_on_the_wall(self, started):
+        g = started
+        _to_prison(g)
+        g.ev("__tp(RAFAH.x+.5,RAFAH.z+6.5,0,.1,true)")
+        g.settle(timeout=30000)
+        r = g.ev("""(()=>{const W=GZ_WALL,t=groundTop(RAFAH.x,RAFAH.z),col=(x,z)=>{const o=[];for(let y=t+1;y<=W.y+1;y++)o.push(getB(x,y,z));return o};
+          return{t,wy:W.y,gate:col(RAFAH.x,RAFAH.z),wall:col(RAFAH.x+3,RAFAH.z),west:col(W.w,GZ.z),stone:B.STONE,sign:B.SIGN}})()""")
+        n = r["wy"] - r["t"]
+        assert r["gate"][:4] == [0, 0, 0, 0], f"The gate must be open four blocks high, observed {r['gate']}"
+        assert r["gate"][4:n] == [r["stone"]] * (n - 4) and r["gate"][n] == r["sign"], f"Expected a lintel with the name board on top, observed {r['gate']}"
+        for side in ("wall", "west"):
+            assert r[side][:n] == [r["stone"]] * n, f"Expected a solid {side} of grey concrete, observed {r[side]}"
+        g.wait("[...document.querySelectorAll('.ntag.sign')].some(e=>e.offsetParent&&e.textContent.includes('Rafah Crossing'))",
+               "the Rafah Crossing name over the gate", observe="[...document.querySelectorAll('.ntag.sign')].map(e=>e.textContent)", timeout=10000)
+
+    def test_a_board_by_the_arrival_gate_asks_for_shelters_and_there_is_no_city_photo(self, started):
+        g = started
+        _to_prison(g)
+        g.settle(timeout=30000)
+        r = g.ev("(()=>{const s=gzSignList().find(o=>o.k==='shelter');return{top:getB(s.x,s.top+2,s.z)===B.SIGN,post:getB(s.x,s.top+1,s.z)===B.WOOD,in:gzD(s.x+.5,s.z+.5)<0,pad:!!portalPad(s.x,s.z,0),photo:!!LANDMARK_PHOTOS['Open Air Prison']}})()")
+        assert r == {"top": True, "post": True, "in": True, "pad": False, "photo": False}, f"Expected a signpost inside the strip, off the gate pad, and no photo board, observed {r}"
+        g.wait("[...document.querySelectorAll('.ntag.sign')].some(e=>e.offsetParent&&/Build shelters with a strong roof/.test(e.textContent)&&/Drones are coming/.test(e.textContent))",
+               "the shelter board's text on arrival", observe="[...document.querySelectorAll('.ntag.sign')].map(e=>e.textContent)", timeout=10000)
 
     def test_first_visit_shows_the_card_and_24_people_run_inside_the_island(self, started):
         g = started
@@ -3060,6 +3095,8 @@ class TestOpenAirPrison:
         g.ev("__prisonRaid()")
         g.ev("__prisonStep(.01)")
         assert g.ev("__prison().planes") == 5, "A drone wave sends five drones at a time"
+        zs = sorted(g.ev("gzPlanes.map(a=>a.z*a.dir)"))
+        assert all(b - a >= 10 for a, b in zip(zs, zs[1:])), f"The drones of a wave must come one after another, not wing to wing, observed {zs}"
         g.ev("(()=>{for(let k=0;k<1200;k++){__prisonStep(.1);const s=__prison();if(s.raidN===1&&!s.raid)return}})()")
         s = g.ev("__prison()")
         assert s["raidN"] == 1 and not s["raid"], f"Expected the raid to finish, observed {s}"
@@ -3086,7 +3123,7 @@ class TestOpenAirPrison:
         g = started
         _to_prison(g)
         r = g.ev("""(()=>{const b=bots.find(o=>o.on)||getBot(0);let bad=0,n=0;
-          for(let k=0;k<60;k++){b.x=GZ.x+.5;b.z=GZ.z+.5;b.y=groundTop(GZ.x,GZ.z)+1;b.site=null;if(planSite(b)){n++;if(gzD(b.site.x,b.site.z)<GZ.moat+3)bad++}}
+          for(let k=0;k<60;k++){b.x=GZ.x+.5;b.z=GZ.z+.5;b.y=groundTop(GZ.x,GZ.z)+1;b.site=null;if(planSite(b)){n++;if(gzD(b.site.x,b.site.z)<GZ.clr+3)bad++}}
           b.site=null;b.st=BS.WANDER;return{bad,n}})()""")
         assert r["bad"] == 0, f"A builder planned a site in the Open Air Prison: {r}"
 

@@ -6,8 +6,10 @@ const OX=971, OZ=973, SPAWN={x:1024,z:1024}, LAKE={x:1011,z:1021};
 const SPAWN_YAW=1.3, SPAWN_PITCH=.1;
 const START={x:1025,z:1024},PLOT_X=1042.5,PLOT_Z=1024.5;
 const PLOT={x0:1026,x1:1059,z0:1014,z1:1034}, PLOT_Y=15;
-/* the Open Air Prison: a sandy strip island east of spawn, ringed by a water channel (see 5d-prison.js) */
-const GZ={x:1199,z:1024,hx:10,hz:24,r:6,moat:10};
+/* the Open Air Prison: a sandy strip east of spawn, walled on its three land sides with one gate (the Rafah
+   Crossing, in the south wall) and open sea to the east (see 5d-prison.js); clr = the margin kept clear round it */
+const GZ={x:1199,z:1024,hx:10,hz:24,clr:10};
+const GZ_SEA={x:1219,z:1036,r:40},GZ_WALL={w:GZ.x-GZ.hx-2,n:GZ.z-GZ.hz-2,s:GZ.z+GZ.hz+1,e:GZ.x+GZ.hx+3,y:WL+8},RAFAH={x:GZ.x-4,z:GZ.z+GZ.hz+1};
 /* the Burj Al Arab lagoon: island to isl, open sea to sea, a beach to shore, then the desert again by end */
 const LAGOON={x:1214,z:944,isl:15,sea:32,shore:38,end:52};
 const DAY_SECONDS=600, BREAK_SECONDS=1200, REACH=6, SEED=20240611;
@@ -22,9 +24,17 @@ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 function hash2(x,y,s){let h=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(s|0,1274126177)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
 function vnoise(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),u=smooth(x-xi),v=smooth(y-yi);
  return lerp(lerp(hash2(xi,yi,s),hash2(xi+1,yi,s),u),lerp(hash2(xi,yi+1,s),hash2(xi+1,yi+1,s),u),v)}
-/* signed distance to the Open Air Prison shoreline (negative on the island), with a slightly ragged coast */
-function gzD(x,z){const qx=Math.abs(x-GZ.x)-(GZ.hx-GZ.r),qz=Math.abs(z-GZ.z)-(GZ.hz-GZ.r);
- return Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-GZ.r+1.4*(vnoise(x/7,z/7,71)-.5)}
+/* signed distance to the edge of the Open Air Prison (negative inside): straight walled land sides, a ragged sea coast */
+const gzCoast=(x,z)=>GZ.x+GZ.hx+1.4*(vnoise(x/7,z/7,71)-.5);
+function gzD(x,z){const qx=Math.max(GZ.x-GZ.hx-x,x-gzCoast(x,z)),qz=Math.abs(z-GZ.z)-GZ.hz;
+ return Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)}
+/* signed distance to the open sea east of it (negative in the water): the strip's coast, then a round bay
+   (kept clear of the Burj Al Arab's return gate to the north-east) */
+const gzSea=(x,z)=>Math.max(gzCoast(x,z)-x,Math.hypot(x-GZ_SEA.x,z-GZ_SEA.z)-GZ_SEA.r);
+/* the wall round the land sides, running into the sea at both ends: 0 none, 1 wall, 2 the Rafah Crossing gate */
+function gzWall(x,z){const W=GZ_WALL;
+ if(z===W.s&&Math.abs(x-RAFAH.x)<=1)return 2;
+ return(x===W.w&&z>=W.n&&z<=W.s)||((z===W.n||z===W.s)&&x>=W.w&&x<=W.e)?1:0}
 function mulberry(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];

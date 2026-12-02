@@ -25,18 +25,22 @@ function signCell(gx,gz){
  for(let t=0;t<3&&!s;t++){
   const x=gx*SG+6+Math.floor(hash2(gx,gz,SEED+90+t)*(SG-12)),z=gz*SG+6+Math.floor(hash2(gx,gz,SEED+93+t)*(SG-12));
   const top=groundTop(x,z);
-  if(top<=WL+1||CI.fl||CI.hm>.3||nearPlot(x,z,5)||inAvenue(x,z)||gzD(x,z)<GZ.moat+3||portalPad(x,z,3)||Math.hypot(x-START.x,z-START.z)<12)continue;
+  if(top<=WL+1||CI.fl||CI.hm>.3||nearPlot(x,z,5)||inAvenue(x,z)||gzD(x,z)<GZ.clr+3||gzSea(x,z)<4||portalPad(x,z,3)||Math.hypot(x-START.x,z-START.z)<12)continue;
   let ok=true;for(let dx=-1;dx<=1&&ok;dx++)for(let dz=-1;dz<=1;dz++)if(Math.abs(groundTop(x+dx,z+dz)-top)>1){ok=false;break}
   if(ok)s={x,z,top,k,b:3};
  }
  signMemo.set(k,s);return s;
 }
+/* Open Air Prison boards with their own text (t, one line per \n), outside the one-per-cell signposts:
+   the Rafah Crossing name on the wall above the gate, and a shelter board straight ahead of the arrival gate */
+let gzSigns=null;
+const gzSignList=()=>gzSigns||(gzSigns=[{x:RAFAH.x,z:RAFAH.z,top:GZ_WALL.y,k:'rafah',b:1,pl:[],t:'Rafah Crossing'},
+ {x:GZ.x+2,z:GZ.z+GZ.hz-15,top:groundTop(GZ.x+2,GZ.z+GZ.hz-15),k:'shelter',b:2,pl:[],t:'Drones are coming!\nBuild shelters with a strong roof\nto keep the people safe'}]);
+function putSign(s,x0,z0){if(!s||s.x<x0||s.x>=x0+16||s.z<z0||s.z>=z0+16)return;for(let y=1;y<s.b;y++)put(s.x,s.top+y,s.z,B.WOOD);put(s.x,s.top+s.b,s.z,B.SIGN)}
 /* called at the end of genChunk (chunkLms is not needed any more there) */
 function genSigns(x0,z0){
- for(let gz=Math.floor(z0/SG);gz<=Math.floor((z0+15)/SG);gz++)for(let gx=Math.floor(x0/SG);gx<=Math.floor((x0+15)/SG);gx++){
-  const s=signCell(gx,gz);if(!s||s.x<x0||s.x>=x0+16||s.z<z0||s.z>=z0+16)continue;
-  for(let y=1;y<s.b;y++)put(s.x,s.top+y,s.z,B.WOOD);put(s.x,s.top+s.b,s.z,B.SIGN);
- }
+ for(let gz=Math.floor(z0/SG);gz<=Math.floor((z0+15)/SG);gz++)for(let gx=Math.floor(x0/SG);gx<=Math.floor((x0+15)/SG);gx++)putSign(signCell(gx,gz),x0,z0);
+ if(x0<GZ_WALL.e+1&&x0+16>GZ_WALL.w&&z0<GZ_WALL.s+1&&z0+16>GZ_WALL.n)for(const s of gzSignList())putSign(s,x0,z0);
 }
 let signEls=null,signT=0,signNear=[],ctlTop=1e4;
 function updateSigns(dt){
@@ -47,8 +51,10 @@ function updateSigns(dt){
   /* labels stay above the touch buttons (Place / Jump) */
   {const m=$('btnMode').getBoundingClientRect();ctlTop=touchMode&&m.height?m.top:vh}
   const gx=Math.floor(player.x/SG),gz=Math.floor(player.z/SG);
-  for(let a=gx-1;a<=gx+1;a++)for(let b=gz-1;b<=gz+1;b++){const s=signCell(a,b);if(!s)continue;const d=Math.hypot(s.x+.5-player.x,s.z+.5-player.z);
-   if(d<18&&chunkAt(s.x>>4,s.z>>4)&&getB(s.x,s.top+s.b,s.z)===B.SIGN){if(!s.pl)s.pl=placesNear(s.x,s.z);signNear.push({s,d})}}
+  const near=s=>{if(!s)return;const d=Math.hypot(s.x+.5-player.x,s.z+.5-player.z);
+   if(d<18&&chunkAt(s.x>>4,s.z>>4)&&getB(s.x,s.top+s.b,s.z)===B.SIGN){if(!s.pl)s.pl=placesNear(s.x,s.z);signNear.push({s,d})}};
+  for(let a=gx-1;a<=gx+1;a++)for(let b=gz-1;b<=gz+1;b++)near(signCell(a,b));
+  if(GZS.on)for(const s of gzSignList())near(s);
   signNear.sort((p,q)=>p.d-q.d);
  }
  const fx=-Math.sin(player.yaw),fz=-Math.cos(player.yaw),rx=Math.cos(player.yaw),rz=-Math.sin(player.yaw);
@@ -59,7 +65,7 @@ function updateSigns(dt){
     if(x>-80&&x<vw+80&&y>-60&&y<vh){show=true;
      if(!E.shown){E.shown=true;E.d.style.display='block';E.w=0}
      const key=s.k+':'+s.pl.map(q=>Math.round(Math.hypot(q.x-player.x,q.z-player.z)/5)).join(',');
-     if(key!==E.key){E.key=key;E.d.innerHTML='<span>'+s.pl.map(q=>`<em><i>\u2191</i>${q.n} \u00b7 ${Math.round(Math.hypot(q.x-player.x,q.z-player.z))} m</em>`).join('')+'</span>';E.w=0;E.ar=E.d.querySelectorAll('i')}
+     if(key!==E.key){E.key=key;E.d.innerHTML='<span>'+(s.t?s.t.split('\n').map(l=>`<em>${l}</em>`).join(''):'')+s.pl.map(q=>`<em><i>\u2191</i>${q.n} \u00b7 ${Math.round(Math.hypot(q.x-player.x,q.z-player.z))} m</em>`).join('')+'</span>';E.w=0;E.ar=E.d.querySelectorAll('i')}
      /* measured while shown, so the first frame is already placed inside the screen */
      if(!E.w){E.w=E.d.offsetWidth;E.h=E.d.offsetHeight}
      s.pl.forEach((q,j)=>{const dx=q.x-player.x,dz=q.z-player.z;E.ar[j].style.transform=`rotate(${Math.atan2(dx*rx+dz*rz,dx*fx+dz*fz)*57.2958|0}deg)`});
@@ -79,7 +85,7 @@ const inType=t=>{gatherLms(player.x-1,player.z-1,player.x+1,player.z+1);return c
 const QUESTS=[
  {n:'Mosque Visit',d:'Fly to the Grand Mosque and step inside.',to:()=>[941.5,995.5,Math.PI/2,-.05],done:()=>inType('mosque')},
  {n:'Museum Visit',d:'Fly to the Museum of Islamic Heritage and walk in through its doors.',to:()=>landNear(lmOf('museum')),done:()=>mFloor>=0},
- {n:'Save the Muslims from Drone Attacks in the Open Air Prison',d:'Fly to the Open Air Prison, build a shelter with a roof and keep 5 people safe in a drone attack.',to:()=>[GZ.x+.5,GZ.z+GZ.hz-4.5,0,-.15],done:()=>!!(S.gz.ms&1)},
+ {n:'Save the Muslims from Drone Attacks in the Open Air Prison',d:'Fly to the Open Air Prison, build a shelter with a roof and keep 5 people safe in a drone attack.',to:()=>[GZ.x+3.5,GZ.z+GZ.hz-8.5,0,-.15],done:()=>!!(S.gz.ms&1)},
  {n:'Garden Walk',d:'Walk among the four water channels of the Charbagh Garden.',to:()=>landNear(lmOf('charbagh')),done:()=>inType('charbagh')},
  {n:'Lake Swim',d:'Take a swim in the lake near the start.',to:()=>[LAKE.x+.5,LAKE.z+15.5,0,-.2],done:()=>player.water&&Math.hypot(player.x-LAKE.x,player.z-LAKE.z)<30},
  {n:'Caravanserai Visit',d:'Visit the caravanserai, the inn where desert travellers rested.',to:()=>landNear(lmOf('caravan')),done:()=>inType('caravan')}];
