@@ -3258,11 +3258,14 @@ class TestTowerElevators:
         g.page.keyboard.press("f")
         assert g.ev("!HELI.on&&!collides(player.x,player.y,player.z)")
 
-    def test_tower_bases_pick_up_the_upper_facade_palette(self, loaded):
-        assert loaded.ev("""(()=>{const burj=lmOf('burj'),sail=lmOf('sail');
-          return burj.fn(burj,-6,2,5)===B.BLUE&&burj.fn(burj,-6,4,5)===B.LIMEP
-            &&sail.fn(sail,4,2,-8)===B.TURQ;
+    def test_burj_khalifa_is_one_tapering_tower_from_the_ground_to_the_spire(self, started):
+        """No level of the tower sticks out past the level below it, and its one mesh runs from the plaza to the summit."""
+        r = started.ev("""(()=>{const l=lmOf('burj'),m=upperTowerMeshes.find(o=>o.l.t==='burj');let over=0,lo=1e9,hi=-1e9;
+          for(let y=1;y<BURJ_SKY_HEIGHT;y++)for(let z=-27;z<=27;z++)for(let x=-23;x<=23;x++)if(burjIn(x,y+1,z)&&!burjIn(x,y,z))over++;
+          for(let i=1;i<m.data.length;i+=7){lo=Math.min(lo,m.data[i]);hi=Math.max(hi,m.data[i])}
+          return {over,lo:lo-l.y0,hi:hi-l.y0,wall:l.fn(l,0,10,-8)===burjMat(0,10,-8)&&l.fn(l,3,10,0)===B.STONE};
         })()""")
+        assert r["over"] == 0 and r["lo"] < 1.1 and r["hi"] >= 480 and r["wall"], f"Expected one tower from ground to summit, observed {r}"
 
     def test_upper_tower_blocks_are_solid(self, started):
         assert started.ev("""(()=>['burj','sail'].every(type=>{
@@ -3280,7 +3283,7 @@ class TestTowerElevators:
     def test_take_elevator_and_return_to_the_lobby(self, desktop, type_):
         g = desktop
         if type_ == "burj":
-            assert g.ev("(()=>{const l=lmOf('burj');return l.h===63&&l.hx===19&&l.hz===21&&l.y0+l.h<H-1})()")
+            assert g.ev("(()=>{const l=lmOf('burj');return l.h===63&&l.hx===23&&l.hz===27&&l.y0+l.h<H-1})()")
         stops = g.ev("""(type)=>{
           const e=LIFT_SITES.find(e=>e.type===type),p=e.stops[0];
           forceLoad(Math.floor(p.x/16),Math.floor(p.z/16),2);

@@ -399,7 +399,7 @@ const LMT={
  flowers:{fn:flowers,p:()=>({hx:10,hz:10,h:5,ymin:-1})}
  ,haram:{fn:haram,p:()=>({hx:96,hz:75,h:47,top:47,ymin:0})},
  landmarks:{fn:()=>-1,p:()=>({hx:15,hz:26,h:8,y0:16,ymin:0})},
- burj:{fn:burjKhalifa,p:()=>({hx:19,hz:21,h:63,top:63,y0:15,ymin:0})},
+ burj:{fn:burjKhalifa,p:()=>({hx:23,hz:27,h:63,top:63,y0:15,ymin:0})},
  sail:{fn:burjAlArab,p:()=>({hx:16,hz:20,h:31,top:31,y0:15,ymin:-2})},
  dohaMia:{fn:dohaMia,p:()=>({hx:19,hz:20,h:26,top:26,ymin:0})},
  petra:{fn:petraTreasury,p:()=>({hx:19,hz:20,h:27,top:27,ymin:0})},
@@ -419,7 +419,7 @@ function makeLm(type,v,o,x,z,fixed,id){
 }
 /* Abu Dhabi's central district, then smaller landmark clusters across the Gulf. */
 const FEATURED_LMS=[
- {t:'burj',name:'Burj Khalifa',region:'Dubai, UAE',dx:85,dz:-110},
+ {t:'burj',name:'Burj Khalifa',region:'Dubai, UAE',dx:85,dz:-116},
  {t:'sail',name:'Burj Al Arab',region:'Dubai, UAE',dx:190,dz:-80},
  {t:'dohaMia',name:'Museum of Islamic Art',region:'Doha, Qatar',dx:-275,dz:-405},
  {t:'petra',name:'The Treasury at Petra',region:'Petra, Jordan',dx:-745,dz:-155},
