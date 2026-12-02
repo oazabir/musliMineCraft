@@ -126,9 +126,9 @@ function blockSlot(id,n){
  const open=S.unlocked.includes(id)||S.tmp.includes(id),b=document.createElement('button');
  b.type='button';b.className='slot'+(open?'':' locked')+(id===S.sel?' sel':'');
  b.setAttribute('aria-label',DEFS[id].name+(open?'':' (locked)'));b.title=DEFS[id].name;
- const c=document.createElement('canvas');c.width=c.height=16;
+ const c=document.createElement('canvas');c.width=c.height=ATS;
  const t=DEFS[id].t[2],g=c.getContext('2d');g.imageSmoothingEnabled=false;
- g.drawImage(atlasCanvas,(t&7)*16,(t>>3)*16,16,16,0,0,16,16);b.appendChild(c);
+ g.drawImage(atlasCanvas,(t&7)*ATS,(t>>3)*ATS,ATS,ATS,0,0,ATS,ATS);b.appendChild(c);
  if(n!==undefined)b.insertAdjacentHTML('beforeend',`<span class="no">${n+1}</span>`);
  if(!open)b.insertAdjacentHTML('beforeend','<svg class="i lk"><use href="#lock"/></svg>');
  return b;
