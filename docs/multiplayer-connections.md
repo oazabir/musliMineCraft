@@ -63,5 +63,6 @@ console also says which Wi-Fi the two devices must share when the friend cannot 
 
 ## Not a network problem
 
-In landscape on the vivo (720x360), the join card's buttons sit below the visible screen, so a finger
-cannot press Join. The connection itself is unaffected.
+In landscape on the vivo (720x360 CSS, 280 px visible under the browser bar) the join card's buttons used to
+sit below the visible screen, so a finger could not press Join. The card is now compact and top-aligned on a
+short landscape screen, so Join stays inside the part a finger can reach.

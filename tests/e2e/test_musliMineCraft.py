@@ -3565,6 +3565,22 @@ class TestConsoleWorldsLobby:
         assert "/share" in g.modal_text(), f"Expected the card to say how a host shares, observed {g.modal_text()!r}"
         g.close_modal("no")
 
+    def test_the_join_card_fits_a_landscape_phone_screen(self, game):
+        """A landscape phone is 720x360 CSS with its browser bar over the bottom 80 px, so a finger can only reach
+        the top 280: the join card has to fit there, or its Join button can never be pressed."""
+        g = game(("phone-landscape-720x280", 720, 280, True))
+        g.start(play=False)
+        g.page.click("[data-a=lobby]")
+        g.modal_ready()
+        box = g.ev("(()=>{const b=document.querySelector('[data-a=go]'),r=b.getBoundingClientRect();"
+                   "return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,w:innerWidth,h:innerHeight}})()")
+        assert box["w"] == 720 and box["h"] == 280, f"Test set-up: expected a 720x280 screen, observed {box}"
+        assert box["top"] >= 0 and box["bottom"] <= box["h"], \
+            f"Expected the Join button inside the part of the screen a finger can reach, observed {box}"
+        assert box["left"] >= 0 and box["right"] <= box["w"], \
+            f"Expected the Join button inside the screen width, observed {box}"
+        g.close_modal("no")
+
     def test_share_asks_you_to_enter_your_world_first(self, loaded):
         """On the start screen /share explains that a world must be open first."""
         g = loaded
@@ -3947,6 +3963,46 @@ class TestLobbyResilience:
         assert not g.ev("curModal") and g.ev("playing"), "Expected the guest to carry on after reconnecting"
         assert g.ev("__netSent().some(m=>m.t==='sync')"), "Expected the guest to ask for the edits it missed"
 
+    def test_a_block_built_while_the_line_is_down_reaches_the_host_when_it_is_back(self, started):
+        """A closed line is not a lost block: the guest keeps the edit and sends it as soon as the line is open again."""
+        g = started
+        g.ev("__netSim('guest')")
+        g.ev("__netFeed({t:'hi',i:'g1'})")
+        g.wait("__net().guest && playing", "the guest to stand in the host world", observe="__net()")
+        gold = g.ev("B.GOLD")
+        g.ev("NET.sent=[];NET.q=[]")
+        g.ev("NET.peers[0].dc={readyState:'closed'}")
+        g.ev("setBlock(1030,24,1032,B.GOLD,0)")
+        g.wait("__net().q===1", "the block to wait in the queue while the line is down", timeout=5000,
+               observe="[__net().q,NET.sent]")
+        assert not g.ev("__netSent().some(m=>m.t==='b')"), \
+            f"Expected nothing sent on a closed line, observed {g.ev('__netSent()')[-2:]}"
+        g.ev("__netTick(0.07);__netTick(0.07)")
+        assert g.ev("__net().q") == 1, f"Expected the block to stay queued, observed {g.ev('__net()')}"
+        g.ev("NET.peers[0].dc={readyState:'open'}")
+        g.ev("__netTick(0.07)")
+        sent = g.ev("__netSent().filter(m=>m.t==='b')")
+        flat = [e for m in sent for e in m["l"]]
+        assert [1030, 24, 1032, gold] in flat, f"Expected the kept block to travel once the line was back, observed {flat[:4]!r}"
+        g.wait("__net().q===0", "the queue to empty after the kept block went out", timeout=5000,
+               observe="[__net().q,__netSent()]")
+
+    def test_a_long_queue_keeps_every_block_and_sends_them_all(self, started):
+        """A burst of building is never cut off at 600 edits: every block is kept, then sent once the line is back."""
+        g = started
+        g.freeze_bots()   # a builder's own edit would be queued too, and this test counts one burst
+        g.ev("__netSim('host')")
+        g.ev("NET.sent=[];NET.q=[]")
+        g.ev("NET.peers[0].dc={readyState:'closed'}")
+        n = g.ev("(()=>{for(let i=0;i<700;i++)setBlock(1030,24,1032,(i%2)?B.GOLD:B.MARBLE,0);return NET.q.length})()")
+        assert n == 700, f"Expected all 700 blocks to be kept, observed {n} kept"
+        assert g.ev("__net().q") == 700, f"Expected 700 edits in the queue, observed {g.ev('__net()')}"
+        g.ev("NET.peers[0].dc={readyState:'open'}")
+        g.wait("__net().q===0", "the whole queue to drain once the line was back", timeout=20000,
+               observe="[__net().q,__netSent().length]")
+        sent = g.ev("__netSent().filter(m=>m.t==='b').reduce((n,m)=>n+m.l.filter(e=>e[0]===1030&&e[1]===24&&e[2]===1032).length,0)")
+        assert sent == 700, f"Expected every one of the 700 blocks to travel, observed {sent}"
+
     def test_a_dead_connection_reports_the_connection_not_a_cancelled_game(self, started):
         """When the channel stays down past the grace period the guest is told what happened, honestly."""
         g = self._guest(started)
@@ -4082,7 +4138,12 @@ class TestLobbyResilience:
         txt = g.modal_text()
         assert "Could not connect to the host" in txt, f"Expected the failed-connect card, observed {txt[:160]!r}"
         assert "cancelled" not in txt.lower(), f"Expected no cancelled wording, observed {txt[:160]!r}"
-        assert "same Wi-Fi" in txt, f"Expected the card to name the network the two devices must share, observed {txt[:200]!r}"
+        assert "same Wi-Fi" in txt, f"Expected the card to name the network the two devices can share, observed {txt[:200]!r}"
+        assert "have to be on the same Wi-Fi" not in txt, \
+            f"Expected the card to stop saying both devices must share one Wi-Fi now that two home networks connect, observed {txt[:240]!r}"
+        assert "two home networks" in txt, f"Expected the card to name two home networks, observed {txt[:240]!r}"
+        assert "mobile data" in txt and "hotspot" in txt, \
+            f"Expected the card to say mobile data needs a relay and to suggest a hotspot, observed {txt[:300]!r}"
         assert "Line none" in txt, f"Expected the card to report the state of the line, observed {txt[:240]!r}"
 
     def test_a_phone_code_keeps_its_network_address_when_it_is_full_of_local_ones(self, started):
