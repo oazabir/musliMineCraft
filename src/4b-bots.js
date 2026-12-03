@@ -301,7 +301,7 @@ function botTick(b,dt){
    if(blk){b.np=.5;if(b.t>6){b.t=0;b.skip.push(c);b.ci++}return}
   }
   b.t=0;
-  setBlock(c[0],c[1],c[2],c[3],1);b.arm=1;b.np=(1+Math.random()*.5)*.8;b.ci++;
+  setBlock(c[0],c[1],c[2],c[3],1);b.arm=1;{const bd=Math.hypot(b.x-player.x,b.z-player.z),bn=performance.now();if(bd<30&&bn-buildT>140){buildT=bn;sfx.build(1-bd/32)}}b.np=(1+Math.random()*.5)*.8;b.ci++;
  }else{
   b.cele-=dt;b.leg=0;
   if(b.cele<=0){b.st=BS.WANDER;b.t=0;b.legsDone=1;b.idle=.5}

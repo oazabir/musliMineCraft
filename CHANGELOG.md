@@ -50,3 +50,9 @@ Keywords: landing, raid.mp4, raid-poster.jpg, video, drone attack, open air pris
 Context: The landing page's drone-attack clip and poster were recorded before the walls and still showed the old island in a water channel (flagged as Future in the entry "Join the Open Air Prison to the mainland...").
 Change: New 12 s, 1600x900, 24 fps clip (`landing/assets/raid.mp4`, H.264 crf 33, about 1.4 MB, no audio) and poster (`raid-poster.jpg`, a frame from the clip); cache-busting `?v=14` in `landing/index.html`. Recorded frame by frame (software GL is too slow for real time): Playwright against the local build, HUD hidden, graphics on high, a roofed shelter built so people run into it, the real-time `gzTick` replaced by a no-op and the sim stepped 1/24 s per frame, a slow camera move from the south-west showing the walls, gate, sea, drones and bombs. The script was a throwaway in the session scratchpad (not in the repo); to redo it, follow the same steps.
 Future: The hero video (`hero.mp4`, `hero-poster.jpg`) was not re-checked and may still show the island.
+
+## 2026-12-03: Water can be removed; softer build sounds
+Keywords: water, break, cast, plants===2, sfx.place, sfx.build, PENTA, bot build sound, 4-play, 7-ui
+Context: `cast` skipped `B.WATER`, so Break could never target water; the place/bot-build sounds were harsh square blips (bots made no build sound at all).
+Change: `cast(...,plants===2)` also hits water; `act` break mode and the break-mode highlight pass 2. `sfx.place` is now a soft pentatonic wooden tok; new `sfx.build` (quiet, distance-faded, throttled 140 ms) plays when a bot within 30 blocks places a block.
+Future: removing water leaves a hole (no flow); no e2e test added for it yet.

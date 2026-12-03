@@ -2463,7 +2463,7 @@ let t=0;castN[0]=castN[1]=castN[2]=0;
 while(t<=max){
 if(inb(x,y,z)){
 const b=getB(x,y,z);
-if(b&&b!==B.WATER&&(plants||DEFS[b].kind!=='x')){castR.x=x;castR.y=y;castR.z=z;castR.b=b;castR.ghost=false;castR.t=t;return castR}
+if(b&&(b!==B.WATER||plants===2)&&(plants||DEFS[b].kind!=='x')){castR.x=x;castR.y=y;castR.z=z;castR.b=b;castR.ghost=false;castR.t=t;return castR}
 if(selBlock){const k=gkey(x,y,z);if(ghostMap.get(k)===selBlock||(joinMap.get(k)===selBlock)){castR.x=x;castR.y=y;castR.z=z;castR.b=0;castR.ghost=true;castR.t=t;return castR}}
 }else if(y<0||y>=H&&d[1]>=0)return null;
 castN[0]=castN[1]=castN[2]=0;
@@ -2771,7 +2771,7 @@ let blk=false;for(const o of bots)if(o!==b&&o.on&&bodyHit(o,c[0],c[1],c[2]))blk=
 if(blk){b.np=.5;if(b.t>6){b.t=0;b.skip.push(c);b.ci++}return}
 }
 b.t=0;
-setBlock(c[0],c[1],c[2],c[3],1);b.arm=1;b.np=(1+Math.random()*.5)*.8;b.ci++;
+setBlock(c[0],c[1],c[2],c[3],1);b.arm=1;{const bd=Math.hypot(b.x-player.x,b.z-player.z),bn=performance.now();if(bd<30&&bn-buildT>140){buildT=bn;sfx.build(1-bd/32)}}b.np=(1+Math.random()*.5)*.8;b.ci++;
 }else{
 b.cele-=dt;b.leg=0;
 if(b.cele<=0){b.st=BS.WANDER;b.t=0;b.legsDone=1;b.idle=.5}
@@ -3074,8 +3074,11 @@ g.gain.setValueAtTime(vol||.12,t);g.gain.exponentialRampToValueAtTime(.001,t+dur
 o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+dur+.02);
 }catch(e){}
 }
+const PENTA=[262,294,330,392,440,523];let pentaI=0,buildT=0;
 const sfx={
-place:()=>blip(330,.09,'square',.08,0,520),brk:()=>blip(200,.12,'sawtooth',.07,0,90),
+place:()=>{const f=PENTA[pentaI++%PENTA.length];blip(f*.5,.07,'triangle',.1,0,f*.35);blip(f,.22,'sine',.07,.01);blip(f*2,.12,'sine',.025,.01)},
+build:v=>{const f=PENTA[(pentaI++*3)%PENTA.length]*2;blip(f,.18,'sine',.05*v,0);blip(f*1.5,.1,'sine',.015*v,.02)},
+brk:()=>blip(200,.12,'sawtooth',.07,0,90),
 wrong:()=>blip(220,.25,'sine',.1,0,160),
 right:()=>[523,659,784].forEach((f,i)=>blip(f,.18,'triangle',.12,i*.09)),
 brkLow:()=>blip(190,.08,'sawtooth',.025,0,100),splash:()=>blip(420,.22,'sine',.05,0,120),chime:()=>[784,1047,1568].forEach((f,i)=>blip(f,.3,'sine',.1,i*.08)),
@@ -6029,7 +6032,7 @@ function act(px,py,button){
 if(!playing||curModal||mapDialog.open||FLY||TP||LIFT_RIDE)return;
 if(MG.on){if(button===2)leaveMachinePost();return}
 const r=playerRay(px,py),mode=button===0?'break':button===2?'place':S.mode;
-const hit=cast(r.o,r.d,REACH,mode==='place'?S.sel:0,mode==='break'),bp=botPick(r.o,r.d);
+const hit=cast(r.o,r.d,REACH,mode==='place'?S.sel:0,mode==='break'?2:false),bp=botPick(r.o,r.d);
 if(liftClick(r,hit)||LIFT_CABIN)return;
 if(button===2&&hit&&!hit.ghost&&machinePostBlock(hit.x,hit.y,hit.z)){enterMachinePost();return}
 const xp=exPick(r.o,r.d);
@@ -6292,7 +6295,7 @@ if(playing&&!curModal&&!mapDialog.open){
 let r=null;
 if(locked())r=playerRay();
 else if(aim&&now-aimTime<(touchMode?600:5000))r=playerRay(aim[0],aim[1]);
-if(r){const h=cast(r.o,r.d,REACH,0,true);if(h)hitView=h}
+if(r){const h=cast(r.o,r.d,REACH,0,S.mode==='break'?2:true);if(h)hitView=h}
 }
 $('cross').classList.toggle('on',playing&&locked());
 render(now);adapt(dt);

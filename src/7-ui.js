@@ -358,7 +358,7 @@ function act(px,py,button){
  if(!playing||curModal||mapDialog.open||FLY||TP||LIFT_RIDE)return;
  if(MG.on){if(button===2)leaveMachinePost();return}
  const r=playerRay(px,py),mode=button===0?'break':button===2?'place':S.mode;
- const hit=cast(r.o,r.d,REACH,mode==='place'?S.sel:0,mode==='break'),bp=botPick(r.o,r.d);
+ const hit=cast(r.o,r.d,REACH,mode==='place'?S.sel:0,mode==='break'?2:false),bp=botPick(r.o,r.d);
  if(liftClick(r,hit)||LIFT_CABIN)return;
  if(button===2&&hit&&!hit.ghost&&machinePostBlock(hit.x,hit.y,hit.z)){enterMachinePost();return}
  const xp=exPick(r.o,r.d);
@@ -629,7 +629,7 @@ function frame(now){
   let r=null;
   if(locked())r=playerRay();
   else if(aim&&now-aimTime<(touchMode?600:5000))r=playerRay(aim[0],aim[1]);
-  if(r){const h=cast(r.o,r.d,REACH,0,true);if(h)hitView=h}
+  if(r){const h=cast(r.o,r.d,REACH,0,S.mode==='break'?2:true);if(h)hitView=h}
  }
  $('cross').classList.toggle('on',playing&&locked());
  render(now);adapt(dt);

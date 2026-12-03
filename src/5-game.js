@@ -36,8 +36,11 @@ function blip(f,dur,type,vol,delay,slide){
   o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+dur+.02);
  }catch(e){}
 }
+const PENTA=[262,294,330,392,440,523];let pentaI=0,buildT=0;
 const sfx={
- place:()=>blip(330,.09,'square',.08,0,520),brk:()=>blip(200,.12,'sawtooth',.07,0,90),
+ place:()=>{const f=PENTA[pentaI++%PENTA.length];blip(f*.5,.07,'triangle',.1,0,f*.35);blip(f,.22,'sine',.07,.01);blip(f*2,.12,'sine',.025,.01)},
+ build:v=>{const f=PENTA[(pentaI++*3)%PENTA.length]*2;blip(f,.18,'sine',.05*v,0);blip(f*1.5,.1,'sine',.015*v,.02)},
+ brk:()=>blip(200,.12,'sawtooth',.07,0,90),
  wrong:()=>blip(220,.25,'sine',.1,0,160),
  right:()=>[523,659,784].forEach((f,i)=>blip(f,.18,'triangle',.12,i*.09)),
  brkLow:()=>blip(190,.08,'sawtooth',.025,0,100),splash:()=>blip(420,.22,'sine',.05,0,120),chime:()=>[784,1047,1568].forEach((f,i)=>blip(f,.3,'sine',.1,i*.08)),
