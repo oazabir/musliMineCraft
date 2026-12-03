@@ -665,6 +665,22 @@ class TestControls:
         g.tap_until(lambda: [mx, my], "getB(a[0],a[1],a[2])===0", f"the block at {cell} to be removed by a tap in Break mode",
                     arg=cell, observe="getB(a[0],a[1],a[2])")
 
+    def test_water_can_be_removed_in_break_mode(self, started):
+        """Break aims at water too: a tap removes the water block, not the ground behind it."""
+        g = started
+        _flat_spot(g)
+        mx, my = g.w / 2, g.h / 2
+        cell = g.ev("(a)=>__e2e.target(a[0],a[1])", [mx, my])
+        assert cell, "Test set-up: expected the screen centre to point at the ground, but nothing was hit"
+        g.ev("(c)=>setBlock(c[0],c[1],c[2],B.WATER,0)", cell)  # a puddle in the cell the player is aiming at
+        assert g.ev("(c)=>getB(c[0],c[1],c[2])", cell) == g.ev("B.WATER"), f"Test set-up: no water at {cell}"
+        g.page.click("#btnMode")
+        assert g.ev("S.mode") == "break"
+        seen = g.ev("(a)=>{const r=playerRay(a[0],a[1]),h=cast(r.o,r.d,REACH,0,2);return h?[h.x,h.y,h.z,h.b]:null}", [mx, my])
+        assert seen == cell + [g.ev("B.WATER")], f"Expected Break to aim at the water at {cell}, but the ray hit {seen}"
+        g.tap_until(lambda: [mx, my], "getB(a[0],a[1],a[2])===0", f"the water at {cell} to be removed by a tap in Break mode",
+                    arg=cell, observe="getB(a[0],a[1],a[2])")
+
     def test_wasd_keys_move_the_player_and_space_jumps_on_desktop(self, desktop):
         """On a desktop, W moves forward, S back, A/D sidestep, and Space makes the player jump."""
         g = desktop

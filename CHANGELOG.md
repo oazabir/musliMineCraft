@@ -75,3 +75,9 @@ Context: `/endstream` sent `{t:'end'}` and closed the line while blocks built a 
 Change: `netFlush` sends the queue to each friend from its own cursor in `NET_EDIT` batches, and `netEnd` calls it before the farewell; a line that will not take a batch keeps what it cannot hear. Tests: every queued block travels before `{t:'end'}`; a friend joining mid-game starts at the end of the queue, gets the queued block in the world snapshot and is not sent it a second time.
 Future: `/leave` on the host still goes through `netEnd`, so it flushes too. A guest's own queue at its leave is still dropped.
 
+
+## 2026-12-03: Give water removal its e2e test
+Keywords: water, break, cast, plants===2, issue 21, e2e, test_water_can_be_removed_in_break_mode, 4-play, 7-ui, dist
+Context: The entry "Water can be removed; softer build sounds" changed `cast` but shipped without a test (its own Future note said so), so a later change could quietly make water unbreakable again. Issue #21 "Water cannot be removed" was still open.
+Change: New test `test_water_can_be_removed_in_break_mode` puts water in the cell the player is aiming at, switches to Break and taps it: it checks that the Break ray targets that water block and that the tap leaves air there. It fails on the old `cast` (which skipped `B.WATER`) and passes with the current one. `dist` rebuilt.
+Future: A removed water block leaves a hole (no flow), and water on the y=0 floor layer stays unbreakable like the floor itself.
