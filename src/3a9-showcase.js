@@ -3,7 +3,7 @@
 const SHOW_HW=14,SHOW_HX=16,SHOW_TOP=51;
 /* [slab y, floor name, what the floor's sign lists] — you stand on slab+1 and the next slab is the ceiling */
 const SHOW_FLOORS=[
- [0,'Car showroom','Sports car \u00b7 family car \u00b7 electric bike'],
+ [0,'Car showroom','Eight cars \u00b7 electric bike \u00b7 charging post'],
  [8,'Garage and charging','Parking bays \u00b7 charging post \u00b7 spare wheels'],
  [16,'Offices','Desks \u00b7 computers \u00b7 big screen'],
  [24,'Living floor','Sofa \u00b7 TV \u00b7 fridge \u00b7 kitchen'],
@@ -16,6 +16,35 @@ const showHalf=y=>y<=32?SHOW_HW:y<=40?12:10;
 const showSlab=y=>y>=0&&y<=48&&y%8===0;
 const showMod4=v=>((v%4)+4)%4;
 const SHOW_LIFT={shaft:[0,0],summit:SHOW_TOP,stops:SHOW_FLOORS.map((f,i)=>({name:f[1]+' \u00b7 Level '+(i+1),x:0,y:f[0]+1,z:2,yaw:Math.PI}))};
+/* a car on the showroom floor: three wide, five long, dark tyres at the corners, a coloured body and a
+   glass cabin over the middle. alongX parks it across the hall instead of nose in. */
+function showCar(x,y,z,cx,cz,alongX,col){
+ const dx=x-cx,dz=z-cz,w=alongX?dz:dx,l=alongX?dx:dz;
+ if(w<-1||w>1||l<-2||l>2)return 0;
+ if(y===1)return Math.abs(w)===1&&Math.abs(l)===2?B.STONE:col;
+ return y===2&&(Math.abs(w)===1&&Math.abs(l)===1?col:B.GLASS)||0;
+}
+/* what hangs from a floor's ceiling: k is the cell's height on its floor, so k=7 touches the slab.
+   Every floor carries a festoon of gold bulbs on a lattice cable, and each floor hangs its own toys. */
+function showHang(f,k,x,z){
+ const ax=Math.abs(x),az=Math.abs(z);
+ if(k===7&&(ax===0||az===0))return(x+z)%4===0?B.GOLD:B.LATTICE;
+ if(f===0){
+  /* a chandelier in each quarter of the hall */
+  if(ax===7&&az===7)return k===7?B.LATTICE:k===6?B.GOLD:k===5?B.LANTERN:0;
+  /* a model aeroplane hangs by a string, nose to the door */
+  if(k===7&&ax===0&&az===10)return B.LATTICE;
+  if(k===6&&(ax===0&&az>=8&&az<=12||az===10&&ax>=1&&ax<=3))return ax===0?B.BLUE:B.GOLD;
+  /* baskets of leaves by the glass */
+  if(ax===12&&az===3||ax===3&&az===12)return k===7?B.LATTICE:k===6?B.LEAVES:0;
+ }
+ if(f===1&&ax===9&&az===3)return k===7?B.LATTICE:k===6?B.STONE:0;
+ if(f===2&&(x===6||x===-6)&&az===11&&k>=5)return B.CARPET;
+ if(f===3&&x===-5&&z===4)return k===7?B.LATTICE:k===6?B.GOLD:k===5?B.LANTERN:0;
+ if(f===4&&ax===0&&az===7&&k===6)return B.STAR;
+ if(f===5&&x===-6&&z===6)return k===7?B.LATTICE:k===6?B.STAR:0;
+ return 0;
+}
 function showcaseCell(x,y,z){
  const ax=Math.abs(x),az=Math.abs(z);
  if(y<0)return -1;
@@ -50,12 +79,16 @@ function showcaseCell(x,y,z){
  }
  const k=y-f*8;
  if(f===0){
-  /* the electric sports car */
-  if(k===1&&x>=-10&&x<=-8&&z>=-6&&z<=-2)return (x===-10||x===-8)&&(z===-6||z===-2)?B.STONE:B.BLUE;
-  if(k===2&&x===-9&&z>=-5&&z<=-3)return B.GLASS;
-  /* the family car */
-  if(k===1&&x>=4&&x<=6&&z>=-6&&z<=-3)return (x===4||x===6)&&(z===-6||z===-3)?B.STONE:B.GREEN;
-  if(k===2&&x===5&&z>=-5&&z<=-4)return B.GLASS;
+  /* eight cars: the sports car and the family car nose in at the front, four down the sides and two
+     parked across the back */
+  let c=showCar(x,y,z,-9,-4,0,B.BLUE);if(c)return c;
+  c=showCar(x,y,z,5,-4,0,B.GREEN);if(c)return c;
+  c=showCar(x,y,z,-11,-9,0,B.GOLD);if(c)return c;
+  c=showCar(x,y,z,11,-9,0,B.STAR);if(c)return c;
+  c=showCar(x,y,z,-11,8,0,B.CARPET);if(c)return c;
+  c=showCar(x,y,z,11,8,0,B.MARBLE);if(c)return c;
+  c=showCar(x,y,z,-7,11,1,B.BLUE);if(c)return c;
+  c=showCar(x,y,z,7,11,1,B.GREEN);if(c)return c;
   /* the electric bike and a charging post */
   if(k===1&&x===10&&z===-4)return B.WOOD;
   if(k===2&&x===10&&z===-4)return B.LATTICE;
@@ -102,6 +135,7 @@ function showcaseCell(x,y,z){
   if((k===1||k===2)&&x===-7&&z===7)return B.GREEN;
   if(k===3&&x===-7&&z===7)return B.GOLD;
  }
+ const hang=showHang(f,k,x,z);if(hang)return hang;
  return B.AIR;
 }
 function showcaseTower(l,lx,y,lz){return showcaseCell(lx,y,lz)}

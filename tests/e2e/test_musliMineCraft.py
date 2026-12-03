@@ -1731,6 +1731,26 @@ class TestShowcase:
             if r["i"] < 6:
                 assert r["items"] >= 6, f"Floor {r['i'] + 1} shows only {r['items']} modern item blocks"
 
+    def test_the_showroom_parks_eight_cars_and_the_ceilings_hang_with_toys(self, started):
+        """The ground floor holds a ring of cars, and every ceiling hangs with festoons, chandeliers and toys."""
+        g = started
+        g.freeze_bots()
+        r = g.ev("""(()=>{const l=fixedList().find(l=>l.t==='showcase');forceLoad(l.x>>4,l.z>>4,3);
+            const at=(x,y,z)=>getB(l.x+x,l.y0+y,l.z+z);
+            const cars=[[-9,-4,0],[5,-4,0],[-11,-9,0],[11,-9,0],[-11,8,0],[11,8,0],[-7,11,1],[7,11,1]];
+            const bad=cars.filter(([x,z,ax])=>{
+              const tx=x+(ax?2:1),tz=z+(ax?1:2);
+              return !at(x,1,z)||at(x,1,z)===B.GLASS||at(x,1,z)===B.STONE||at(x,2,z)!==B.GLASS||at(tx,1,tz)!==B.STONE;
+            }).map(c=>c.join());
+            return{bad,festoon:[at(4,7,0),at(5,7,0)],chandelier:[at(7,7,7),at(7,6,7),at(7,5,7)],
+              plane:[at(0,6,10),at(2,6,10),at(0,7,10)],lands:[at(0,38,7),at(-6,46,6)]}})()""")
+        gold, lattice, lantern, star, blue = g.ev("[B.GOLD,B.LATTICE,B.LANTERN,B.STAR,B.BLUE]")
+        assert not r["bad"], f"Expected a coloured body, glass cabin and dark tyres at every car, wrong at {r['bad']}"
+        assert r["festoon"] == [gold, lattice], f"Expected a gold bulb and lattice cable on the ceiling line, observed {r['festoon']}"
+        assert r["chandelier"] == [lattice, gold, lantern], f"Expected a lattice, gold and lantern chandelier, observed {r['chandelier']}"
+        assert r["plane"] == [blue, gold, lattice], f"Expected the blue fuselage, gold wings and string, observed {r['plane']}"
+        assert r["lands"] == [star, star], f"Expected the mirror ball and the kite on other floors, observed {r['lands']}"
+
     def test_the_showcase_lift_carries_the_player_from_the_showroom_to_the_helipad(self, started):
         """The glass lift works: boarding in the showroom and riding up leaves the player on the roof."""
         g = started
