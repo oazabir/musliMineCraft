@@ -158,7 +158,7 @@ docs/screenshots/     screenshots used in this README
 ## Known limitations
 
 - Tested in headless Chromium with SwiftShader (software WebGL) only. It has not yet been tested on real low-end Android hardware.
-- The lobby has no server, so the two codes have to be carried by hand (a chat message, a note, a QR reader): the invite code goes to the guest, the reply code comes back to the host. A lobby across two different networks also needs the public STUN server to be reachable. Both players need the same version of the game, because a code only describes the browser that made it.
+- The lobby has no server, so the two codes have to be carried by hand (a chat message, a note, a QR reader): the invite code goes to the guest, the reply code comes back to the host. A lobby across two different networks also needs the public STUN server to be reachable. Both players need the same version of the game, because a code only describes the browser that made it. Which networks can play together, which should and which cannot is in [`docs/multiplayer-connections.md`](docs/multiplayer-connections.md).
 - In a lobby the host is the real world: guests can move, build and see each other, but missions, builders and the Open Air Prison stay on the host's device. A guest goes back to its own world when the host ends the stream. Other players are drawn between packets, so they walk smoothly instead of jumping about.
 - Museum photos are hot-linked and may fail to load. The drawings always work.
 - The Claude artifact preview blocks remote images, so photos do not show there.
