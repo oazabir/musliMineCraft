@@ -550,9 +550,23 @@ function netWho(){
   conLog(NET.players.size+' other player'+(NET.players.size===1?'':'s')+' here'+(names.length?': '+names.join(', '):'')+'.');
  }
 }
+/* /endstream closes the line, so the blocks still queued leave first: each friend is caught up from its own
+   cursor in the usual batches, and a line that will not take one keeps what it cannot hear */
+function netFlush(){
+ for(const p of NET.peers){
+  let at=p.at||0;
+  while(at<NET.q.length){
+   const batch=NET.q.slice(at,at+NET_EDIT);
+   if(!batch.length||!p.send({t:'b',l:batch}))break;
+   at+=batch.length;
+  }
+ }
+}
 function netEnd(){
  if(!NET.on){conLog('No lobby is open.');return}
  const host=NET.role==='host';
+ /* nothing built a moment before the lobby closes is thrown away: it leaves before the farewell */
+ if(host)netFlush();
  for(const p of NET.peers)p.send({t:'end'});
  netClose();
  if(host){conLog('Lobby closed. Your world is saved on this device and you can keep playing alone.');toast('Lobby closed. You are playing alone.')}

@@ -4003,6 +4003,53 @@ class TestLobbyResilience:
         sent = g.ev("__netSent().filter(m=>m.t==='b').reduce((n,m)=>n+m.l.filter(e=>e[0]===1030&&e[1]===24&&e[2]===1032).length,0)")
         assert sent == 700, f"Expected every one of the 700 blocks to travel, observed {sent}"
 
+    def test_a_friend_joining_mid_game_starts_from_the_end_of_the_queue(self, started):
+        """A friend who joins while blocks are still queued is sent the world snapshot, which already holds
+        them, so the queue is not sent to that friend again: a second copy of a block would be dropped and
+        the friend would sit behind edits its own world already has."""
+        g = started
+        g.ev("__netSim('host')")
+        g.ev("NET.sent=[];NET.q=[]")
+        g.ev("NET.peers[0].dc={readyState:'closed'}")
+        g.ev("setBlock(1030,24,1032,B.GOLD,0)")
+        g.ev("__netTick(0.07)")
+        assert g.ev("__net().q") == 1, f"Expected the block to wait while the line is down, observed {g.ev('__net()')}"
+        g.ev("netDropPeer(NET.peers[0]);NET.sent=[]")
+        at = g.ev("(()=>{const p={id:'g2',lane:1,at:0,send(o){NET.sent.push(o);return true},close(){}};"
+                   "netHostPeerJoin(p);return p.at})()")
+        assert at == g.ev("__net().q") == 1, f"Expected the new friend to start at the end of the queue, observed {at}"
+        sent = g.ev("__netSent()")
+        # the world snapshot is the packed edit list, so compare it with the live edits instead of decoding it
+        held = g.ev("(()=>{const all=new Map();for(const mp of[bedits,edits])for(const[k,m]of mp){let a=all.get(k);"
+                    "if(!a){a=[];all.set(k,a)}for(const[li,b]of m)a.push(li*64+b)}"
+                    "const wl=NET.sent.filter(m=>m.t==='wl').flatMap(m=>m.e);"
+                    "return all.size>0&&[...all].every(([k,a])=>a.every(p=>wl.some(e=>e[0]===k&&e[1].includes(p))))})()")
+        assert held, f"Expected the world snapshot to hold every queued block, observed {sent[:2]!r}"
+        assert not [m for m in sent if m.get("t") == "b"], \
+            f"Expected no block to be sent again to the new friend, observed {sent[-3:]!r}"
+        g.ev("NET.peers[0].dc={readyState:'open'};__netTick(0.07)")
+        assert g.ev("__net().q") == 0, f"Expected the queue to empty after the friend joined, observed {g.ev('__net()')}"
+
+    def test_the_host_sends_every_queued_block_before_it_closes_the_lobby(self, started):
+        """`/endstream` is not a thrown-away block: every block still queued leaves before the farewell, so a
+        friend keeps what was built a moment before the lobby closed."""
+        g = started
+        g.ev("__netSim('host')")
+        g.ev("NET.sent=[];NET.q=[]")
+        g.ev("NET.peers[0].dc={readyState:'closed'}")
+        want = g.ev("(()=>{const a=[];for(let i=0;i<3;i++){const b=(i%2)?B.GOLD:B.MARBLE;"
+                    "a.push([1030,24,1032+i,b]);setBlock(1030,24,1032+i,b,0)}return a})()")
+        assert g.ev("__net().q") == 3, f"Expected three blocks to wait while the line is down, observed {g.ev('__net()')}"
+        g.ev("NET.peers[0].dc={readyState:'open'}")
+        g.ev("__cmd('/endstream')")
+        assert not g.ev("__net().on"), f"Expected the lobby to close, observed {g.ev('__net()')}"
+        sent = g.ev("__netSent()")
+        kinds = [m.get("t") for m in sent]
+        assert "end" in kinds, f"Expected the farewell to be sent, observed {kinds[-4:]!r}"
+        flat = [e for m in sent[:kinds.index("end")] if m.get("t") == "b" for e in m["l"]]
+        for e in want:
+            assert e in flat, f"Expected {e!r} to leave before the farewell, observed {flat[:4]!r}"
+
     def test_a_dead_connection_reports_the_connection_not_a_cancelled_game(self, started):
         """When the channel stays down past the grace period the guest is told what happened, honestly."""
         g = self._guest(started)
