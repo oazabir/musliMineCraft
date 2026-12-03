@@ -898,6 +898,114 @@ add(Math.min(a,b),19,5,Math.max(a,b),19+step,6,7);
 }
 pk.push([-2,-3,24]);
 }
+/* Showcase Tower: six labelled floors of modern things a child can build, a glass lift up the middle and a
+rooftop helipad. Local cells run -16..16; y=0 is the marble plinth, y=48 the roof slab, y=51 the top of the rails. */
+const SHOW_HW=14,SHOW_HX=16,SHOW_TOP=51;
+const SHOW_FLOORS=[
+[0,'Car showroom','Sports car \u00b7 family car \u00b7 electric bike'],
+[8,'Garage and charging','Parking bays \u00b7 charging post \u00b7 spare wheels'],
+[16,'Offices','Desks \u00b7 computers \u00b7 big screen'],
+[24,'Living floor','Sofa \u00b7 TV \u00b7 fridge \u00b7 kitchen'],
+[32,'Games room','Big screen \u00b7 consoles \u00b7 arcade'],
+[40,'Clean energy','Solar panels \u00b7 wind turbine \u00b7 batteries'],
+[48,'Helipad','Rooftop \u00b7 helipad \u00b7 views over the city']
+];
+const showHalf=y=>y<=32?SHOW_HW:y<=40?12:10;
+const showSlab=y=>y>=0&&y<=48&&y%8===0;
+const showMod4=v=>((v%4)+4)%4;
+const SHOW_LIFT={shaft:[0,0],summit:SHOW_TOP,stops:SHOW_FLOORS.map((f,i)=>({name:f[1]+' \u00b7 Level '+(i+1),x:0,y:f[0]+1,z:2,yaw:Math.PI}))};
+function showcaseCell(x,y,z){
+const ax=Math.abs(x),az=Math.abs(z);
+if(y<0)return -1;
+if(y===0){
+if(ax>SHOW_HX||az>SHOW_HX)return -1;
+return ax<=2||az<=2?B.PATH:(ax+az)%2?B.LIME:B.MARBLE;
+}
+if(y>SHOW_TOP||ax>SHOW_HX||az>SHOW_HX)return -1;
+const hw=showHalf(y),f=y>>3;
+if(ax>hw||az>hw)return -1;
+if(ax===0&&az===0)return B.AIR;
+if(y>48){
+if(ax===hw||az===hw)return y<=50?B.LIMEP:y===51&&ax===hw&&az===hw?B.GOLD:-1;
+return B.AIR;
+}
+if(showSlab(y)){
+if(y===8&&(x===-11||x===-5||x===1||x===7)&&z>=-11&&z<=-2)return B.PATH;
+if(y===48&&((x===-2||x===2)&&z>=4&&z<=8||z===6&&x>=-2&&x<=2))return B.GOLD;
+if(y===48&&Math.max(ax,az)===7)return B.LIMEP;
+return ax===hw||az===hw?B.LIMEP:B.MARBLE;
+}
+if(ax<=1&&az<=1)return ax===0&&az===1?B.AIR:B.LIMEP;
+if(ax===hw||az===hw){
+if(f===0&&(ax<=2&&az===hw||az<=2&&ax===hw)&&y>=1&&y<=4)return B.AIR;
+if(y%8===7)return B.LIMEP;
+return az===hw&&showMod4(x)===0||ax===hw&&showMod4(z)===0?B.LIMEP:B.GLASS;
+}
+const k=y-f*8;
+if(f===0){
+if(k===1&&x>=-10&&x<=-8&&z>=-6&&z<=-2)return (x===-10||x===-8)&&(z===-6||z===-2)?B.STONE:B.BLUE;
+if(k===2&&x===-9&&z>=-5&&z<=-3)return B.GLASS;
+if(k===1&&x>=4&&x<=6&&z>=-6&&z<=-3)return (x===4||x===6)&&(z===-6||z===-3)?B.STONE:B.GREEN;
+if(k===2&&x===5&&z>=-5&&z<=-4)return B.GLASS;
+if(k===1&&x===10&&z===-4)return B.WOOD;
+if(k===2&&x===10&&z===-4)return B.LATTICE;
+if(k===1&&x===-12&&z===-6)return B.GOLD;
+if(k===2&&x===-12&&z===-6)return B.LANTERN;
+}
+if(f===1){
+if(k===1&&x>=-11&&x<=-9&&z>=-11&&z<=-8)return B.BLUE;
+if(k===1&&x>=-5&&x<=-3&&z>=-11&&z<=-8)return B.GREEN;
+if(k===1&&x===7&&z===-8)return B.GOLD;
+if(k===2&&x===7&&z===-8)return B.LANTERN;
+if(k===1&&x===11&&z===3)return B.STONE;
+if(k===1&&x===12&&z===3)return B.STONE;
+}
+if(f===2){
+const desk=(dx,dz)=>x>=dx&&x<=dx+2&&z>=dz&&z<=dz+1;
+if(k===1&&(desk(-9,-7)||desk(6,-7)||desk(-9,5)||desk(6,5)))return B.WOOD;
+if(k===2&&(x===-8||x===7)&&(z===-7||z===5))return B.GLASS;
+if(y>=19&&y<=21&&z===-13&&x>=-4&&x<=4)return B.BLUE;
+if(y===18&&z===-13&&x>=-5&&x<=5)return B.GOLD;
+}
+if(f===3){
+if(k===1&&x>=-7&&x<=-3&&z>=3&&z<=4)return B.CARPET;
+if(k===2&&x>=-7&&x<=-3&&z===5)return B.CARPET;
+if(y>=26&&y<=28&&x===-13&&z>=-2&&z<=2)return B.BLUE;
+if((y===25||y===29)&&x===-13&&z>=-3&&z<=3)return B.GOLD;
+if((k===1||k===2)&&x===12&&z===2)return B.LIMEP;
+if(k===2&&x===12&&z===3)return B.GOLD;
+if(k===1&&x>=6&&x<=11&&z===7)return B.MARBLE;
+if(k===2&&x===8&&z===7)return B.LANTERN;
+}
+if(f===4){
+if(y>=35&&y<=37&&z===-11&&x>=-5&&x<=5)return B.BLUE;
+if(y===34&&z===-11&&x>=-6&&x<=6)return B.GOLD;
+if(k===1&&x>=-2&&x<=2&&z===-7)return B.SHELF;
+if(k===2&&x>=-2&&x<=2&&z===-7)return B.GOLD;
+if(k<=3&&(x===-9||x===9)&&z===-2)return k===3?B.STAR:B.BLUE;
+}
+if(f===5){
+if((k===1||k===2)&&z>=-8&&z<=-4&&(x===-8||x===-4||x===0||x===4||x===8))return k===1?B.STAR:B.GLASS;
+if(k<=4&&x===6&&z===6)return B.LIMEP;
+if(k===5&&(Math.abs(x-6)===1&&z===6||x===6&&Math.abs(z-6)===1))return B.LATTICE;
+if(k===5&&x===6&&z===6)return B.GOLD;
+if((k===1||k===2)&&x===-7&&z===7)return B.GREEN;
+if(k===3&&x===-7&&z===7)return B.GOLD;
+}
+return B.AIR;
+}
+function showcaseTower(l,lx,y,lz){return showcaseCell(lx,y,lz)}
+function silShowcase(l,add,pk){
+add(-SHOW_HX,0,-SHOW_HX,SHOW_HX,1,SHOW_HX,2);
+add(-SHOW_HW,1,-SHOW_HW,SHOW_HW,9,SHOW_HW,4);
+add(-SHOW_HW,9,-SHOW_HW,SHOW_HW,17,SHOW_HW,4);
+add(-SHOW_HW,17,-SHOW_HW,SHOW_HW,25,SHOW_HW,2);
+add(-SHOW_HW,25,-SHOW_HW,SHOW_HW,33,SHOW_HW,4);
+add(-12,33,-12,12,41,12,4);
+add(-12,41,-12,12,49,12,2);
+add(-10,41,-10,10,49,10,4);
+pk.push([0,0,SHOW_TOP]);
+}
 const G={om:0,hm:0};
 function raw(x,z){
 const wx=x+16*vnoise(x/70,z/70,21),wz=z+16*vnoise(x/70+9,z/70-4,22);
@@ -1296,7 +1404,8 @@ sail:{fn:burjAlArab,p:()=>({hx:18,hz:42,h:63,top:63,y0:15,ymin:-2})},
 dohaMia:{fn:dohaMia,p:()=>({hx:19,hz:20,h:26,top:26,ymin:0})},
 petra:{fn:petraTreasury,p:()=>({hx:19,hz:20,h:27,top:27,ymin:0})},
 kuwait:{fn:kuwaitTowers,p:()=>({hx:20,hz:15,h:31,top:31,y0:15,ymin:-1})},
-hegra:{fn:hegraTomb,p:()=>({hx:12,hz:15,h:24,top:24,ymin:0})}
+hegra:{fn:hegraTomb,p:()=>({hx:12,hz:15,h:24,top:24,ymin:0})},
+showcase:{fn:showcaseTower,p:()=>({hx:SHOW_HX,hz:SHOW_HX,h:SHOW_TOP,top:SHOW_TOP,y0:15,ymin:0})}
 };
 let lmId=0;
 function makeLm(type,v,o,x,z,fixed,id){
@@ -1315,7 +1424,8 @@ const FEATURED_LMS=[
 {t:'dohaMia',name:'Museum of Islamic Art',region:'Doha, Qatar',dx:-275,dz:-405},
 {t:'petra',name:'The Treasury at Petra',region:'Petra, Jordan',dx:-745,dz:-155},
 {t:'kuwait',name:'Kuwait Towers',region:'Kuwait City, Kuwait',dx:-525,dz:-615},
-{t:'hegra',name:'Hegra',region:'AlUla, Saudi Arabia',dx:-390,dz:135}
+{t:'hegra',name:'Hegra',region:'AlUla, Saudi Arabia',dx:-390,dz:135},
+{t:'showcase',name:'Showcase Tower',region:'Abu Dhabi, UAE',dx:-102,dz:-104}
 ];
 const FIXED=[['mosque',0,3,-108,-29],['mosque',1,2,-30,108],['mosque',2,0,-46,-100],['mosque',3,2,59,95],['museum',0,0,10,-93],['charbagh',0,0,-91,43],['village',0,0,118,21],['caravan',0,0,97,-68],
 ['orchard',0,0,58,62],['vineyard',0,1,-48,62],['flowers',0,0,6,52],
@@ -1698,7 +1808,7 @@ A(-5,30,-11,5,30,-5,1);A(-3,30,-13,3,30,-3,1);A(-2,31,-10,2,31,-6,3);pk.push([0,
 }
 const BMAT={10:2,11:4,23:5,12:6,14:3};
 const SILF={mosque:silMosque,charbagh:silCharbagh,village:silVillage,caravan:silCaravan,museum:silMuseum,
-burj:silBurjKhalifa,sail:silBurjAlArab,dohaMia:silDohaMia,petra:silPetraTreasury,kuwait:silKuwaitTowers,hegra:silHegraTomb};
+burj:silBurjKhalifa,sail:silBurjAlArab,dohaMia:silDohaMia,petra:silPetraTreasury,kuwait:silKuwaitTowers,hegra:silHegraTomb,showcase:silShowcase};
 const isIslamic=l=>!!SILF[l.t];
 function lm2w(l,lx,lz,out){let dx,dz;switch(l.o){case 0:dx=lx;dz=lz;break;case 1:dx=-lz;dz=lx;break;case 2:dx=-lx;dz=-lz;break;default:dx=lz;dz=-lx}out[0]=l.x+dx;out[1]=l.z+dz}
 function silGeo(l,lod,boxes,peaks){
@@ -3993,9 +4103,17 @@ let gzSigns=null;
 const gzSignList=()=>gzSigns||(gzSigns=[{x:RAFAH.x,z:RAFAH.z,top:GZ_WALL.y,k:'rafah',b:1,pl:[],t:'Rafah Crossing'},
 {x:GZ.x+2,z:GZ.z+GZ.hz-15,top:groundTop(GZ.x+2,GZ.z+GZ.hz-15),k:'shelter',b:2,pl:[],t:'Drones are coming!\nBuild shelters with a strong roof\nto keep the people safe'}]);
 function putSign(s,x0,z0){if(!s||s.x<x0||s.x>=x0+16||s.z<z0||s.z>=z0+16)return;for(let y=1;y<s.b;y++)put(s.x,s.top+y,s.z,B.WOOD);put(s.x,s.top+s.b,s.z,B.SIGN)}
+let showSigns=null;
+const showSignList=()=>showSigns||(showSigns=(()=>{
+const l=lmOf('showcase'),out=[];if(!l)return out;
+const w=[0,0];lm2w(l,0,5,w);
+SHOW_FLOORS.forEach((f,i)=>out.push({x:w[0],z:w[1],top:l.y0+f[0],k:'show'+i,b:2,t:f[1]+'\n'+f[2],pl:[]}));
+return out;
+})());
 function genSigns(x0,z0){
 for(let gz=Math.floor(z0/SG);gz<=Math.floor((z0+15)/SG);gz++)for(let gx=Math.floor(x0/SG);gx<=Math.floor((x0+15)/SG);gx++)putSign(signCell(gx,gz),x0,z0);
 if(x0<GZ_WALL.e+1&&x0+16>GZ_WALL.w&&z0<GZ_WALL.s+1&&z0+16>GZ_WALL.n)for(const s of gzSignList())putSign(s,x0,z0);
+for(const s of showSignList())putSign(s,x0,z0);
 }
 let signEls=null,signT=0,signNear=[],ctlTop=1e4;
 function updateSigns(dt){
@@ -4005,10 +4123,11 @@ signT-=dt;
 if(on&&signT<=0){signT=.5;signNear.length=0;
 {const m=$('btnMode').getBoundingClientRect();ctlTop=touchMode&&m.height?m.top:vh}
 const gx=Math.floor(player.x/SG),gz=Math.floor(player.z/SG);
-const near=s=>{if(!s)return;const d=Math.hypot(s.x+.5-player.x,s.z+.5-player.z);
+const near=s=>{if(!s)return;const d=Math.hypot(s.x+.5-player.x,s.z+.5-player.z,s.top+s.b-player.y);
 if(d<18&&chunkAt(s.x>>4,s.z>>4)&&getB(s.x,s.top+s.b,s.z)===B.SIGN){if(!s.pl)s.pl=placesNear(s.x,s.z);signNear.push({s,d})}};
 for(let a=gx-1;a<=gx+1;a++)for(let b=gz-1;b<=gz+1;b++)near(signCell(a,b));
 if(GZS.on)for(const s of gzSignList())near(s);
+for(const s of showSignList())near(s);
 signNear.sort((p,q)=>p.d-q.d);
 }
 const fx=-Math.sin(player.yaw),fz=-Math.cos(player.yaw),rx=Math.cos(player.yaw),rz=-Math.sin(player.yaw);
@@ -4512,7 +4631,7 @@ part(b,0,v,.42,.12,.09,.24,MG_BLACK,p,v);
 part(b,0,1.19,.04,.055,.18,.07,MG_BLACK,p,v);
 part(b,0,1.67,-.1,.045,.05,.07,MG_BLACK,p,v);
 }
-const LIFT_SITES=[['burj',BURJ_LIFT],['sail',ARAB_LIFT],['kuwait',KUWAIT_LIFT]].map(([type,model])=>{
+const LIFT_SITES=[['burj',BURJ_LIFT],['sail',ARAB_LIFT],['kuwait',KUWAIT_LIFT],['showcase',SHOW_LIFT]].map(([type,model])=>{
 const l=lmOf(type),xz=(x,z)=>{const p=[0,0];lm2w(l,x,z,p);return{x:p[0]+.5,z:p[1]+.5}};
 return{name:lmName(l),type,shaft:xz(...model.shaft),stops:model.stops.map(p=>({...p,...xz(p.x,p.z),y:l.y0+p.y,yaw:p.yaw-l.o*Math.PI/2}))};
 });

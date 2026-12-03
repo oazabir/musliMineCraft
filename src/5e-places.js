@@ -37,10 +37,19 @@ let gzSigns=null;
 const gzSignList=()=>gzSigns||(gzSigns=[{x:RAFAH.x,z:RAFAH.z,top:GZ_WALL.y,k:'rafah',b:1,pl:[],t:'Rafah Crossing'},
  {x:GZ.x+2,z:GZ.z+GZ.hz-15,top:groundTop(GZ.x+2,GZ.z+GZ.hz-15),k:'shelter',b:2,pl:[],t:'Drones are coming!\nBuild shelters with a strong roof\nto keep the people safe'}]);
 function putSign(s,x0,z0){if(!s||s.x<x0||s.x>=x0+16||s.z<z0||s.z>=z0+16)return;for(let y=1;y<s.b;y++)put(s.x,s.top+y,s.z,B.WOOD);put(s.x,s.top+s.b,s.z,B.SIGN)}
+/* one board per Showcase Tower floor, beside the lift landing */
+let showSigns=null;
+const showSignList=()=>showSigns||(showSigns=(()=>{
+ const l=lmOf('showcase'),out=[];if(!l)return out;
+ const w=[0,0];lm2w(l,0,5,w);
+ SHOW_FLOORS.forEach((f,i)=>out.push({x:w[0],z:w[1],top:l.y0+f[0],k:'show'+i,b:2,t:f[1]+'\n'+f[2],pl:[]}));
+ return out;
+})());
 /* called at the end of genChunk (chunkLms is not needed any more there) */
 function genSigns(x0,z0){
  for(let gz=Math.floor(z0/SG);gz<=Math.floor((z0+15)/SG);gz++)for(let gx=Math.floor(x0/SG);gx<=Math.floor((x0+15)/SG);gx++)putSign(signCell(gx,gz),x0,z0);
  if(x0<GZ_WALL.e+1&&x0+16>GZ_WALL.w&&z0<GZ_WALL.s+1&&z0+16>GZ_WALL.n)for(const s of gzSignList())putSign(s,x0,z0);
+ for(const s of showSignList())putSign(s,x0,z0);
 }
 let signEls=null,signT=0,signNear=[],ctlTop=1e4;
 function updateSigns(dt){
@@ -51,10 +60,11 @@ function updateSigns(dt){
   /* labels stay above the touch buttons (Place / Jump) */
   {const m=$('btnMode').getBoundingClientRect();ctlTop=touchMode&&m.height?m.top:vh}
   const gx=Math.floor(player.x/SG),gz=Math.floor(player.z/SG);
-  const near=s=>{if(!s)return;const d=Math.hypot(s.x+.5-player.x,s.z+.5-player.z);
+  const near=s=>{if(!s)return;const d=Math.hypot(s.x+.5-player.x,s.z+.5-player.z,s.top+s.b-player.y);
    if(d<18&&chunkAt(s.x>>4,s.z>>4)&&getB(s.x,s.top+s.b,s.z)===B.SIGN){if(!s.pl)s.pl=placesNear(s.x,s.z);signNear.push({s,d})}};
   for(let a=gx-1;a<=gx+1;a++)for(let b=gz-1;b<=gz+1;b++)near(signCell(a,b));
   if(GZS.on)for(const s of gzSignList())near(s);
+  for(const s of showSignList())near(s);
   signNear.sort((p,q)=>p.d-q.d);
  }
  const fx=-Math.sin(player.yaw),fz=-Math.cos(player.yaw),rx=Math.cos(player.yaw),rz=-Math.sin(player.yaw);

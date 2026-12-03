@@ -414,7 +414,8 @@ const LMT={
  dohaMia:{fn:dohaMia,p:()=>({hx:19,hz:20,h:26,top:26,ymin:0})},
  petra:{fn:petraTreasury,p:()=>({hx:19,hz:20,h:27,top:27,ymin:0})},
  kuwait:{fn:kuwaitTowers,p:()=>({hx:20,hz:15,h:31,top:31,y0:15,ymin:-1})},
- hegra:{fn:hegraTomb,p:()=>({hx:12,hz:15,h:24,top:24,ymin:0})}
+ hegra:{fn:hegraTomb,p:()=>({hx:12,hz:15,h:24,top:24,ymin:0})},
+ showcase:{fn:showcaseTower,p:()=>({hx:SHOW_HX,hz:SHOW_HX,h:SHOW_TOP,top:SHOW_TOP,y0:15,ymin:0})}
 };
 let lmId=0;
 function makeLm(type,v,o,x,z,fixed,id){
@@ -434,7 +435,9 @@ const FEATURED_LMS=[
  {t:'dohaMia',name:'Museum of Islamic Art',region:'Doha, Qatar',dx:-275,dz:-405},
  {t:'petra',name:'The Treasury at Petra',region:'Petra, Jordan',dx:-745,dz:-155},
  {t:'kuwait',name:'Kuwait Towers',region:'Kuwait City, Kuwait',dx:-525,dz:-615},
- {t:'hegra',name:'Hegra',region:'AlUla, Saudi Arabia',dx:-390,dz:135}
+ {t:'hegra',name:'Hegra',region:'AlUla, Saudi Arabia',dx:-390,dz:135},
+ /* kept last: the stargate hub spreads its gates by index, so new places join at the end */
+ {t:'showcase',name:'Showcase Tower',region:'Abu Dhabi, UAE',dx:-102,dz:-104}
 ];
 const FIXED=[['mosque',0,3,-108,-29],['mosque',1,2,-30,108],['mosque',2,0,-46,-100],['mosque',3,2,59,95],['museum',0,0,10,-93],['charbagh',0,0,-91,43],['village',0,0,118,21],['caravan',0,0,97,-68],
  ['orchard',0,0,58,62],['vineyard',0,1,-48,62],['flowers',0,0,6,52],

@@ -1677,6 +1677,83 @@ class TestSkyline:
             g.page.wait_for_timeout(300)
 
 
+# =========================================================================== SHOWCASE TOWER
+def _showcase(g):
+    t = g.ev("""(()=>{const l=fixedList().find(l=>l.t==='showcase');
+        return l&&{id:l.id,name:lmName(l),x:l.x,z:l.z,y0:l.y0,ex:l.ex,ez:l.ez,top:SHOW_TOP,
+        n:SHOW_FLOORS.length,sil:typeof SILF.showcase,sx:SPAWN.x,sz:SPAWN.z}})()""")
+    assert t, "Expected a Showcase Tower landmark in the world"
+    return t
+
+
+def _show_stand(g, i):
+    """Stand on Showcase Tower floor i at its lift landing, with the tower's chunks loaded."""
+    g.ev("""(i)=>{const e=LIFT_SITES.find(e=>e.type==='showcase'),p=e.stops[i];
+        forceLoad(Math.floor(p.x/16),Math.floor(p.z/16),3);qCx=-9999;
+        Object.assign(player,{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:0,vx:0,vy:0,vz:0,ground:true,hold:false,stepOff:0});
+        updateCamera()}""", i)
+
+
+class TestShowcase:
+    def test_the_showcase_tower_stands_beside_the_start_with_seven_floors(self, started):
+        """The tower exists, is tall enough to see from the start, and has its far silhouette."""
+        g = started
+        g.freeze_bots()
+        t = _showcase(g)
+        d = math.hypot(t["x"] - t["sx"], t["z"] - t["sz"])
+        assert t["name"] == "Showcase Tower", f"Expected the name 'Showcase Tower', observed {t['name']!r}"
+        assert 60 <= d <= 260, f"Expected the tower 60..260 blocks from the start, observed {d:.0f}"
+        assert t["n"] == 7, f"Expected 7 floors (six plus the helipad), observed {t['n']}"
+        assert t["y0"] + t["top"] <= g.ev("H-1"), f"The tower top {t['y0'] + t['top']} is outside the world height"
+        assert t["sil"] == "function", "Expected a far silhouette registered for the tower"
+        hero = g.ev("(()=>{const l=fixedList().find(l=>l.t==='showcase');silBuild(l.x+120,l.z+120);const e=__sil().list.find(e=>e.id===l.id);return e&&[e.boxes.length,e.loaded]})()")
+        assert hero and hero[0] >= 7, f"Expected the tower's silhouette boxes from 120 blocks away, observed {hero}"
+
+    def test_every_showcase_floor_is_furnished_labelled_and_standable(self, started):
+        """Each floor has modern items, a sign board saying what they are, and a clear landing to stand on."""
+        g = started
+        g.freeze_bots()
+        rows = g.ev("""(()=>{const l=fixedList().find(l=>l.t==='showcase'),e=LIFT_SITES.find(e=>e.type==='showcase');
+            forceLoad(l.x>>4,l.z>>4,3);
+            const shell=new Set([0,B.MARBLE,B.LIMEP,B.LIME,B.GLASS,B.PATH]);
+            return e.stops.map((p,i)=>{
+              let n=0;const hi=i+1<SHOW_FLOORS.length?SHOW_FLOORS[i+1][0]:SHOW_FLOORS[i][0]+2;
+              for(let y=SHOW_FLOORS[i][0]+1;y<hi;y++)for(let x=-13;x<=13;x++)for(let z=-13;z<=13;z++){
+                const b=getB(l.x+x,l.y0+y,l.z+z);if(b&&!shell.has(b))n++}
+              const s=showSignList()[i];
+              return{i,stand:solidAt(Math.floor(p.x),p.y-1,Math.floor(p.z))&&!collides(p.x,p.y,p.z),
+                items:n,sign:getB(s.x,s.top+s.b,s.z),want:s.t,water:getB(p.x,p.y,p.z)}})})()""")
+        assert len(rows) == 7, f"Expected 7 lift stops, observed {len(rows)}"
+        for r in rows:
+            assert r["stand"], f"Floor {r['i'] + 1} has no solid, clear landing"
+            assert r["sign"] == g.ev("B.SIGN"), f"Floor {r['i'] + 1} has no sign board at its label spot"
+            assert r["want"] and "\n" in r["want"], f"Floor {r['i'] + 1} label reads {r['want']!r}"
+            if r["i"] < 6:
+                assert r["items"] >= 6, f"Floor {r['i'] + 1} shows only {r['items']} modern item blocks"
+
+    def test_the_showcase_lift_carries_the_player_from_the_showroom_to_the_helipad(self, started):
+        """The glass lift works: boarding in the showroom and riding up leaves the player on the roof."""
+        g = started
+        g.freeze_bots()
+        _show_stand(g, 0)
+        ys = g.ev("(()=>{const e=LIFT_SITES.find(e=>e.type==='showcase');return[e.stops[0].y,e.stops[6].y]})()")
+        g.ev("(()=>{const e=LIFT_SITES.find(e=>e.type==='showcase');liftStart(e,e.stops[0],e.stops[6])})()")
+        g.wait("(a)=>!LIFT_RIDE&&Math.abs(player.y-a[1])<.6", "the lift to carry the player up to the helipad",
+               timeout=25000, observe="[player.y,!!LIFT_RIDE,LIFT_RIDE&&LIFT_RIDE.to.name]", arg=ys)
+        assert ys[1] - ys[0] > 40, f"Test set-up: expected the helipad well above the showroom, observed {ys}"
+
+    def test_each_showcase_floor_shows_its_label_on_screen(self, started):
+        """Standing on a floor puts that floor's label on screen (not another floor's)."""
+        g = started
+        g.freeze_bots()
+        names = g.ev("SHOW_FLOORS.map(f=>f[1])")
+        for i, name in enumerate(names):
+            _show_stand(g, i)
+            g.wait("(n)=>{for(const d of document.querySelectorAll('#tags .ntag.sign'))if(d.textContent.includes(n))return true;return false}",
+                   f"the '{name}' label to show while standing on floor {i + 1}", timeout=9000,
+                   observe="[...document.querySelectorAll('#tags .ntag.sign')].map(d=>d.textContent)", arg=name)
+
+
 class TestMuseum:
     def test_doha_has_additional_art_objects(self, loaded):
         assert loaded.ev("""(()=>{const l=lmOf('dohaMia');return [
@@ -3417,6 +3494,7 @@ class TestPortals:
         assert [p["name"] for p in start] == [
             "Museum of Islamic Heritage", "Grand Mosque", "Open Air Prison", "Masjid al-Haram and the Kaaba",
             "Burj Khalifa", "Burj Al Arab", "Museum of Islamic Art", "The Treasury at Petra", "Kuwait Towers", "Hegra",
+            "Showcase Tower",
         ]
         assert len(P) == 2 * len(start)
         assert len({(p["base"], p["nx"], p["nz"]) for p in start}) == 1, "Spawn gates share one level and face the player"
@@ -3425,7 +3503,8 @@ class TestPortals:
         assert all(P[P[i]["to"]]["to"] == i for i in range(len(P))), "Every gate must link back to its partner"
         for p in start:
             d = math.hypot(p["x"] - 1025.5, p["z"] - 1024.5)
-            assert d < 55, f"Expected the {p['name']} gate across the lake, observed {d:.0f} blocks away"
+            # the hub line grows by one 4.76-block pitch per place, so keep the bound off the current count
+            assert d < 60, f"Expected the {p['name']} gate across the lake, observed {d:.0f} blocks away"
         assert all(P[p["to"]]["name"] == "the start" for p in start)
         r = g.ev("""(()=>{const out=[];for(const p of __portals()){const x=Math.floor(p.x),z=Math.floor(p.z);forceLoad(x>>4,z>>4,0);
           out.push({pad:getB(x,p.base,z),floor:groundTop(x,z),base:p.base,air:[1,2,3,4,5,6].every(k=>!getB(x,p.base+k,z))})}return out})()""")
@@ -3486,7 +3565,7 @@ class TestPortals:
         g = desktop
         g.page.keyboard.press("m")
         g.page.get_by_role("dialog", name="World map").wait_for(state="visible")
-        assert g.ev("mapPins.length === MAP_PLACES.length && mapPins.length === 11")
+        assert g.ev("mapPins.length === MAP_PLACES.length && mapPins.length === 12")
         g.page.keyboard.press("Escape")
         g.page.get_by_role("dialog", name="World map").wait_for(state="hidden")
         g.page.get_by_role("button", name="Expand world map").click()
@@ -3532,7 +3611,7 @@ class TestPortals:
         assert r["name"] == "Landmarks" and r["frontDist"] > 16, f"Expected the hall on the far side of the lake, observed {r}"
         assert r["panel"] > 0 and r["solid"] == -1, f"Expected one rendered back panel with no enclosing block walls, observed {r}"
         assert r["dims"][2] <= 8 and -8 < r["gateDepth"] < -5.5 and abs(r["gap"]-2)<.1, f"Expected a short ticket-booth panel, floor-level gates, and two-block gaps, observed {r}"
-        assert r["gateN"] == 10, f"Expected all ten destination gates, observed {r}"
+        assert r["gateN"] == 11, f"Expected all eleven destination gates, observed {r}"
 
     def test_tawaf_uses_slow_bot_figures_with_small_movement_variation(self, started):
         g = started
