@@ -71,20 +71,24 @@ function resize(){
  if(gl)gl.viewport(0,0,canvas.width,canvas.height);
  setProj();
 }
+/* the cockpit widens the view, because almost nothing of the aircraft is in it */
+let cockpit=false;
+function eyeFov(){return cockpit?Math.min(1.8,fovY*1.5):fovY}
 function setProj(){
- const t=1/Math.tan(fovY/2),n=.1,f=950;
+ const t=1/Math.tan(eyeFov()/2),n=.1,f=950;
  PROJ.fill(0);PROJ[0]=t/aspect;PROJ[5]=t;PROJ[10]=(f+n)/(n-f);PROJ[11]=-1;PROJ[14]=2*f*n/(n-f);
  {const n2=2,f2=900;PROJS.fill(0);PROJS[0]=t/aspect;PROJS[5]=t;PROJS[10]=(f2+n2)/(n2-f2);PROJS[11]=-1;PROJS[14]=2*f2*n2/(n2-f2)}
 }
 function mul(o,a,b){for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}}
 function updateCamera(){
  const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw),sp=Math.sin(player.pitch),cp=Math.cos(player.pitch);
+ cockpit=!!(HELI.on);
  const e=cam.e,w=cam.fw,r=cam.rt,u=cam.up;
  /* cockpit view: the eye sits inside the cabin, just behind the windscreen */
- if(HELI.on){e[0]=HELI.x+sy*.18;e[1]=HELI.y+1.06;e[2]=HELI.z+cy*.18}
+ if(cockpit){e[0]=HELI.x+sy*.18;e[1]=HELI.y+1.06;e[2]=HELI.z+cy*.18}
  else{e[0]=player.x;e[1]=player.y+1.62-player.stepOff;e[2]=player.z}
  w[0]=-sy*cp;w[1]=sp;w[2]=-cy*cp;r[0]=cy;r[1]=0;r[2]=-sy;u[0]=sy*sp;u[1]=cp;u[2]=cy*sp;
- cam.ty=Math.tan(fovY/2);cam.tx=cam.ty*aspect;
+ cam.ty=Math.tan(eyeFov()/2);cam.tx=cam.ty*aspect;
  VIEW[0]=r[0];VIEW[1]=u[0];VIEW[2]=-w[0];VIEW[3]=0;VIEW[4]=r[1];VIEW[5]=u[1];VIEW[6]=-w[1];VIEW[7]=0;
  VIEW[8]=r[2];VIEW[9]=u[2];VIEW[10]=-w[2];VIEW[11]=0;VIEW[12]=-dot(r,e);VIEW[13]=-dot(u,e);VIEW[14]=dot(w,e);VIEW[15]=1;
  mul(VP,PROJ,VIEW);mul(VPS,PROJS,VIEW);

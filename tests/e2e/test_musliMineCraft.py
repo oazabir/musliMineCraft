@@ -3393,7 +3393,8 @@ def _walk_into_gate(g, i):
 
 class TestTowerElevators:
     def test_helipad_helicopter_flies_from_the_cockpit_and_lands_on_its_own(self, desktop):
-        """The eye sits inside the cabin, holding Descend lowers it, and the skids touching the pad land it by themselves."""
+        """The eye sits inside a wide cabin with instruments, the arrows change height, and the skids touching the pad
+        land the machine by themselves with no Descend chip on a desktop."""
         g = desktop
         g.ev("""(()=>{const [x,y,z]=HELI_HOME;forceLoad(x>>4,z>>4,2);
           Object.assign(player,{x,y,z:z+2,vx:0,vy:0,vz:0,hold:false,ground:true});})()""")
@@ -3401,29 +3402,64 @@ class TestTowerElevators:
         assert g.ev("HELI.on") and g.ev("HELI.landed"), "Expected boarding on the pad to count as landed"
         txt = g.ev("document.getElementById('heliChip').textContent")
         assert "Exit" in txt, f"Expected an exit chip on the pad, observed {txt!r}"
-        g.page.keyboard.down("Space")
+        g.page.keyboard.down("ArrowUp")
         try:
-            g.wait("HELI.y>HELI_HOME[1]+2", "the helicopter to climb")
+            g.wait("HELI.y>HELI_HOME[1]+2", "the up arrow to climb")
         finally:
-            g.page.keyboard.up("Space")
+            g.page.keyboard.up("ArrowUp")
         g.wait("!HELI.landed", "the helicopter to leave the pad")
-        txt = g.ev("document.getElementById('heliChip').textContent")
-        assert "Descend" in txt and "Land" not in txt, f"Expected a Descend chip in the air, observed {txt!r}"
-        cam = g.ev("(()=>({d:Math.hypot(cam.e[0]-HELI.x,cam.e[2]-HELI.z),y:cam.e[1]-HELI.y}))()")
+        g.wait("document.getElementById('heliChip').hidden&&!document.getElementById('heliPanel').hidden",
+               "the instruments to replace the chip in the air")
+        cam = g.ev("(()=>({d:Math.hypot(cam.e[0]-HELI.x,cam.e[2]-HELI.z),y:cam.e[1]-HELI.y,wide:cam.ty/Math.tan(fovY/2)}))()")
         assert cam["d"] < .5 and .7 < cam["y"] < 1.5, f"Expected the eye inside the cockpit, observed {cam}"
-        box = g.page.locator("#heliChip").bounding_box()
-        g.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-        g.page.mouse.down()
+        assert cam["wide"] > 1.3, f"Expected a wide cockpit view, observed {cam}"
+        ins = g.ev("(()=>({alt:+document.getElementById('heliAlt').textContent,hdg:document.getElementById('heliHdg').textContent,deg:document.getElementById('heliDeg').textContent}))()")
+        assert ins["alt"] >= 2, f"Expected the altimeter to read the height above the pad, observed {ins}"
+        assert ins["hdg"] in ("N", "NE", "E", "SE", "S", "SW", "W", "NW") and ins["deg"].endswith("°"), f"Expected a compass heading, observed {ins}"
+        assert g.page.locator("#heliChip").bounding_box() is None, "Expected no Descend chip on a desktop"
+        g.page.keyboard.down("ArrowDown")
         try:
-            g.wait("HELI.landed", "the helicopter to land when its skids reach the pad", timeout=15000)
+            g.wait("HELI.landed", "the down arrow to bring it back to the pad", timeout=15000)
         finally:
-            g.page.mouse.up()
+            g.page.keyboard.up("ArrowDown")
         assert g.ev("HELI.y===HELI_HOME[1]"), f"Expected the pad height {g.ev('HELI_HOME[1]')}, observed {g.ev('HELI.y')}"
-        assert not g.ev("HELI.descend"), "Expected releasing the chip to stop the descent"
+        assert g.ev("document.getElementById('heliAlt').textContent") == "0", "Expected the altimeter to read 0 on the pad"
         txt = g.ev("document.getElementById('heliChip').textContent")
         assert "Exit" in txt, f"Expected an exit chip after the automatic landing, observed {txt!r}"
         g.page.keyboard.press("f")
         assert g.ev("!HELI.on&&!collides(player.x,player.y,player.z)")
+
+    def test_phone_helicopter_buttons_become_ascend_and_descend(self, game):
+        """On a phone the place/break and jump buttons hold the helicopter up and down while flying, and go back after."""
+        g = game(PHONE)
+        g.start()
+        g.ev("""(()=>{const [x,y,z]=HELI_HOME;forceLoad(x>>4,z>>4,2);
+          Object.assign(player,{x,y,z:z+2,vx:0,vy:0,vz:0,hold:false,ground:true});})()""")
+        g.wait("!document.getElementById('heliChip').hidden", "the Fly helicopter chip")
+        g.page.locator("#heliChip").click()
+        assert g.ev("HELI.on")
+        g.wait("document.getElementById('btnJump').textContent==='Descend'&&document.getElementById('btnMode').textContent==='Ascend'",
+               "the phone buttons to turn into Descend and Ascend")
+        b = g.page.locator("#btnMode").bounding_box()
+        g.page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+        g.page.mouse.down()
+        try:
+            g.wait("HELI.y>HELI_HOME[1]+1", "the Ascend button to lift the helicopter", timeout=8000)
+        finally:
+            g.page.mouse.up()
+        g.wait("!HELI.up", "releasing Ascend to stop the climb")
+        b = g.page.locator("#btnJump").bounding_box()
+        g.page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+        g.page.mouse.down()
+        try:
+            g.wait("HELI.landed", "the Descend button to bring it back to the pad", timeout=15000)
+        finally:
+            g.page.mouse.up()
+        assert g.ev("HELI.y===HELI_HOME[1]"), f"Expected the pad height {g.ev('HELI_HOME[1]')}, observed {g.ev('HELI.y')}"
+        g.page.locator("#heliChip").click()
+        assert not g.ev("HELI.on")
+        g.wait("document.getElementById('btnJump').textContent==='Jump'", "the phone buttons to go back after landing")
+        assert g.ev("document.getElementById('btnMode').textContent").strip() in ("Place", "Break")
 
     def test_burj_khalifa_is_one_tapering_tower_from_the_ground_to_the_spire(self, started):
         """No level of the tower sticks out past the level below it, and its one mesh runs from the plaza to the summit."""

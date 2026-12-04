@@ -294,7 +294,7 @@ function confirmReset(back){
 }
 function resetAll(){
  LIFT_CABIN=null;if(LIFT_RIDE)liftFinish();
- Object.assign(HELI,{x:HELI_HOME[0],y:HELI_HOME[1],z:HELI_HOME[2],yaw:Math.PI,on:false,landed:false,descend:false});
+ Object.assign(HELI,{x:HELI_HOME[0],y:HELI_HOME[1],z:HELI_HOME[2],yaw:Math.PI,on:false,landed:false,descend:false,up:false});
  clearTimeout(saveTimer);saveTimer=0;
  edits.clear();bedits.clear();blClear();PERSIST.dirty.clear();PERSIST.botDirty=false;worldDirty=false;resetState();SV.has=false;SV.pos=null;SV.sum=null;
  for(const b of bots){b.on=false;b.done=[];b.ds=null;b.site=null;b.st=0;b.cells.length=0}
@@ -432,7 +432,7 @@ window.addEventListener('keydown',e=>{
  if(playing&&!curModal&&k>='1'&&k<='9')selectBlock(hotbar[+k-1]);
 });
 window.addEventListener('keyup',e=>input.keys.delete(e.key.toLowerCase()));
-window.addEventListener('blur',()=>{input.keys.clear();MG.fireHeld=false;HELI.descend=false});
+window.addEventListener('blur',()=>{input.keys.clear();MG.fireHeld=false;HELI.descend=HELI.up=false});
 window.addEventListener('touchstart',()=>{if(!touchMode)setTouch(true)},{passive:true});
 function setTouch(on){touchMode=on;$('app').classList.toggle('touch',on);$('app').classList.toggle('desk',!on);document.body.classList.toggle('touch',on)}
 
@@ -447,21 +447,20 @@ joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});
 const joyEnd=e=>{if(e.pointerId!==joyId)return;joyId=null;input.jx=input.jy=0;$('knob').style.transform=''};
 joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
 const jb=$('btnJump');
-jb.addEventListener('pointerdown',e=>{input.jump=true;jb.setPointerCapture(e.pointerId)});
-for(const ev of['pointerup','pointercancel'])jb.addEventListener(ev,()=>{input.jump=false});
-$('btnMode').addEventListener('click',()=>{S.mode=S.mode==='place'?'break':'place';updateMode()});
+jb.addEventListener('pointerdown',e=>{jb.setPointerCapture(e.pointerId);if(HELI.on){HELI.descend=true;return}input.jump=true});
+for(const ev of['pointerup','pointercancel'])jb.addEventListener(ev,()=>{input.jump=false;HELI.descend=false});
+const modeBtn=$('btnMode');
+modeBtn.addEventListener('pointerdown',e=>{if(!HELI.on)return;HELI.up=true;modeBtn.setPointerCapture(e.pointerId);e.preventDefault()});
+for(const ev of['pointerup','pointercancel','lostpointercapture'])modeBtn.addEventListener(ev,()=>{HELI.up=false});
+modeBtn.addEventListener('click',()=>{if(HELI.on)return;S.mode=S.mode==='place'?'break':'place';updateMode()});
 $('btnSet').addEventListener('click',settingsPanel);
 $('btnQuest').addEventListener('click',questPanel);
 $('btnStats').addEventListener('click',skillsPanel);
 $('btnPass').addEventListener('click',passportPanel);
 $('liftChip').addEventListener('click',liftPanel);
-/* the chip is a hold-to-descend button in the air; on the ground it boards or gets out */
+/* the chip boards the helicopter, or gets out once it has landed; Descend lives on Shift and the phone button */
 const heliChip=$('heliChip');
-heliChip.addEventListener('pointerdown',e=>{
- if(HELI.on&&!HELI.landed){HELI.descend=true;heliChip.setPointerCapture(e.pointerId);e.preventDefault();return}
- heliAction();
-});
-for(const ev of['pointerup','pointercancel','lostpointercapture'])heliChip.addEventListener(ev,()=>{HELI.descend=false});
+heliChip.addEventListener('pointerdown',()=>heliAction());
 heliChip.addEventListener('click',e=>{if(e.detail===0)heliAction()});
 $('helpout').addEventListener('click',()=>{if(helpOut()){toast('Back on dry land');$('helpout').classList.remove('on')}else toast('Try walking towards the shore')});
 

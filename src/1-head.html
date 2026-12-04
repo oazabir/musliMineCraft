@@ -83,6 +83,10 @@ svg.i.s{fill:none;stroke:currentColor;stroke-width:7;stroke-linecap:round;stroke
 #btnMode.place{background:var(--emerald)}#btnMode.break{background:var(--clay)}
 .touch #joy,.touch #btnJump,.touch #btnMode{display:flex}
 #btnJump{align-items:center;justify-content:center}
+#hud #heliPanel{display:flex;gap:14px;align-items:baseline;padding:5px 12px;border-radius:10px;border:2px solid var(--gold);background:rgba(8,61,68,.85);color:#fff;font-variant-numeric:tabular-nums;pointer-events:none}
+#heliPanel[hidden]{display:none}
+#heliPanel .hp{display:flex;align-items:baseline;gap:4px}
+#heliPanel b{font-size:19px;font-weight:800}#heliPanel i{font-style:normal;font-size:11px;opacity:.7}
 #hotbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 8px);max-width:calc(100% - var(--sl) - var(--sr) - 16px);display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:6px;background:rgba(8,61,68,.82);border-radius:16px;border:3px solid var(--gold);touch-action:pan-x;scrollbar-width:none}
 #hotbar::-webkit-scrollbar{display:none}
 .slot{flex:0 0 54px;width:54px;height:54px;border-radius:10px;background:rgba(246,232,198,.18);border:3px solid transparent;position:relative;padding:0;display:flex;align-items:center;justify-content:center}
@@ -339,6 +343,7 @@ body.touch #con{bottom:calc(var(--sb) + 226px)}
  </div>
  <div id="prayerHud" hidden><span id="prayerStatus"></span><progress id="prayerBar" aria-label="Prayer progress" max="30" value="0" hidden></progress></div>
 <div id="mission"></div>
+ <div id="heliPanel" hidden role="status" aria-label="Helicopter instruments"><span class="hp"><b id="heliAlt">0</b><i>m above ground</i></span><span class="hp"><b id="heliHdg">N</b><i id="heliDeg">000°</i></span></div>
  <div class="chip" id="joinchip"></div>
  <div class="chip" id="gzchip" role="status"></div>
  <button class="chip" id="liftChip" type="button" hidden aria-label="Elevator floors"></button>
