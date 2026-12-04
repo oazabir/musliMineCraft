@@ -4206,16 +4206,18 @@ class TestLobbyResilience:
         them, so the queue is not sent to that friend again: a second copy of a block would be dropped and
         the friend would sit behind edits its own world already has."""
         g = started
-        g.ev("__netSim('host')")
-        g.ev("NET.sent=[];NET.q=[]")
-        g.ev("NET.peers[0].dc={readyState:'closed'}")
-        g.ev("setBlock(1030,24,1032,B.GOLD,0)")
-        g.ev("__netTick(0.07)")
-        assert g.ev("__net().q") == 1, f"Expected the block to wait while the line is down, observed {g.ev('__net()')}"
-        g.ev("netDropPeer(NET.peers[0]);NET.sent=[]")
-        at = g.ev("(()=>{const p={id:'g2',lane:1,at:0,send(o){NET.sent.push(o);return true},close(){}};"
-                   "netHostPeerJoin(p);return p.at})()")
-        assert at == g.ev("__net().q") == 1, f"Expected the new friend to start at the end of the queue, observed {at}"
+        g.freeze_bots()   # a builder's own edit would join the queue, and this test counts a single block
+        # the whole step runs in one call: a frame between calls ticks the queue, or takes a builder's edit
+        at, queued = g.ev("(()=>{__netSim('host');NET.sent=[];NET.q=[];"
+                           "NET.peers[0].dc={readyState:'closed'};"
+                           "setBlock(1030,24,1032,B.GOLD,0);__netTick(0.07);"
+                           "if(NET.q.length!==1)return [-1,-1];"
+                           "netDropPeer(NET.peers[0]);NET.sent=[];"
+                           "const p={id:'g2',lane:1,at:0,send(o){NET.sent.push(o);return true},close(){}};"
+                           "netHostPeerJoin(p);return [p.at,NET.q.length]})()")
+        assert at == queued == 1, \
+            f"Expected the block to wait while the line is down, then the new friend to start at its end, " \
+            f"observed cursor {at} with {queued} queued"
         sent = g.ev("__netSent()")
         # the world snapshot is the packed edit list, so compare it with the live edits instead of decoding it
         held = g.ev("(()=>{const all=new Map();for(const mp of[bedits,edits])for(const[k,m]of mp){let a=all.get(k);"
@@ -4225,8 +4227,10 @@ class TestLobbyResilience:
         assert held, f"Expected the world snapshot to hold every queued block, observed {sent[:2]!r}"
         assert not [m for m in sent if m.get("t") == "b"], \
             f"Expected no block to be sent again to the new friend, observed {sent[-3:]!r}"
-        g.ev("NET.peers[0].dc={readyState:'open'};__netTick(0.07)")
-        assert g.ev("__net().q") == 0, f"Expected the queue to empty after the friend joined, observed {g.ev('__net()')}"
+        g.wait("__net().q===0", "the queue to empty once the new friend holds the world", timeout=5000,
+               observe="[__net().q,__netSent()]")
+        assert not [m for m in g.ev("__netSent()") if m.get("t") == "b"], \
+            f"Expected the queue to empty without resending a block, observed {g.ev('__netSent()')[-3:]!r}"
 
     def test_the_host_sends_every_queued_block_before_it_closes_the_lobby(self, started):
         """`/endstream` is not a thrown-away block: every block still queued leaves before the farewell, so a
