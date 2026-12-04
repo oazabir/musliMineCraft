@@ -438,7 +438,7 @@ function netHostPeerJoin(p){
  if(NET.lanes)NET.lanes.delete(p.lane);
  NET.peers.push(p);NET.seq=(NET.seq||0)+1;
  p.id='g'+NET.seq;p.name='Friend '+NET.seq;
- NET.players.set(p.id,{id:p.id,name:p.name,x:player.x,y:player.y,z:player.z,yaw:player.yaw,tx:player.x,ty:player.y,tz:player.z,tyaw:player.yaw,k:NET.seq%6,ph:0,leg:0,ts:performance.now()});
+ NET.players.set(p.id,{id:p.id,name:p.name,x:player.x,y:player.y,z:player.z,yaw:player.yaw,tx:player.x,ty:player.y,tz:player.z,tyaw:player.yaw,k:NET.seq%6,ph:0,leg:0,mg:false,ts:performance.now()});
  p.send({t:'hi',i:p.id});
  netSendWorld(p);
  /* the world just sent already holds everything in the queue, so this friend starts from the end of it */
@@ -687,8 +687,9 @@ function netHostMsg(p,m){
  if(m.t==='p'&&p.id){
   let pl=NET.players.get(p.id);
   /* a guest whose tab slept past NET_STALE was pruned; its next packet must bring the figure back */
-  if(!pl){pl={id:p.id,name:p.name||'Friend',x:netNum(m.x),y:netNum(m.y),z:netNum(m.z),yaw:netNum(m.yaw),k:NET.seq%6,ph:0,leg:0};NET.players.set(p.id,pl)}
+  if(!pl){pl={id:p.id,name:p.name||'Friend',x:netNum(m.x),y:netNum(m.y),z:netNum(m.z),yaw:netNum(m.yaw),k:NET.seq%6,ph:0,leg:0,mg:!!m.mg};NET.players.set(p.id,pl)}
   pl.tx=netNum(m.x);pl.ty=netNum(m.y);pl.tz=netNum(m.z);pl.tyaw=netNum(m.yaw);pl.ts=performance.now();
+  if(m.mg!==undefined)pl.mg=!!m.mg;
   return;
  }
  if(m.t==='sync'){netSendWorld(p);return}
@@ -738,9 +739,10 @@ function netPlayers(l){
   if(!Array.isArray(r)||r.length<5)continue;
   const id=String(r[0]);
   let p=NET.players.get(id);
-  if(!p){p={id:id,name:'Friend',k:(NET.players.size+1)%6,x:netNum(r[1]),y:netNum(r[2]),z:netNum(r[3]),yaw:netNum(r[4]),ph:0,leg:0};NET.players.set(id,p)}
+  if(!p){p={id:id,name:'Friend',k:(NET.players.size+1)%6,x:netNum(r[1]),y:netNum(r[2]),z:netNum(r[3]),yaw:netNum(r[4]),ph:0,leg:0,mg:r.length>=7?!!r[6]:false};NET.players.set(id,p)}
   p.tx=netNum(r[1]);p.ty=netNum(r[2]);p.tz=netNum(r[3]);p.tyaw=netNum(r[4]);p.ts=now;
   if(Number.isInteger(r[5]))p.k=Math.abs(r[5])%6;
+  if(r.length>=7)p.mg=!!r[6];
   if(id===NET.me)NET.players.delete(id);
  }
 }
@@ -790,12 +792,12 @@ function netTick(dt){
  }
  if(NET.role==='host'){
   if(!NET.peers.length)return;
-  const l=[['h',player.x,player.y,player.z,player.yaw,0]];
-  for(const[id,p]of NET.players)l.push([id,p.tx===undefined?p.x:p.tx,p.ty===undefined?p.y:p.ty,p.tz===undefined?p.z:p.tz,p.tyaw===undefined?p.yaw:p.tyaw,p.k]);
+  const l=[['h',player.x,player.y,player.z,player.yaw,0,MG.on?1:0]];
+  for(const[id,p]of NET.players)l.push([id,p.tx===undefined?p.x:p.tx,p.ty===undefined?p.y:p.ty,p.tz===undefined?p.z:p.tz,p.tyaw===undefined?p.yaw:p.tyaw,p.k,p.mg?1:0]);
   for(const p of NET.peers)p.send({t:'ps',l:l});
  }else if(NET.role==='guest'){
   if(!NET.peers.length)return;
-  for(const p of NET.peers)p.send({t:'p',x:player.x,y:player.y,z:player.z,yaw:player.yaw});
+  for(const p of NET.peers)p.send({t:'p',x:player.x,y:player.y,z:player.z,yaw:player.yaw,mg:MG.on?1:0});
  }
 }
 /* called by setBlock; who 0 is the player, 1 a builder, 2 a remote edit that must not travel again */
@@ -877,7 +879,7 @@ worldsInit();
 window.__con=()=>({on:CON.on,text:($('conLog')||{}).textContent||''});
 window.__cmd=t=>{conRun(String(t));return (($('conLog')||{}).textContent||'').slice(-600)};
 window.__worlds=()=>({active:WACT,list:WORLDS.map(w=>({id:w.id,name:w.name,stars:w.stars||0,mission:w.mission||0,blocks:w.blocks||0}))});
-window.__net=()=>({on:NET.on,role:NET.role,guest:NET.guest,peers:NET.peers.length,q:NET.q?NET.q.length:0,lanes:NET.lanes?NET.lanes.size:0,lane:NET.lane,players:[...NET.players.values()].map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,z:p.z,tx:p.tx===undefined?null:p.tx,ty:p.ty===undefined?null:p.ty,tz:p.tz===undefined?null:p.tz,leg:p.leg||0}))});
+window.__net=()=>({on:NET.on,role:NET.role,guest:NET.guest,peers:NET.peers.length,q:NET.q?NET.q.length:0,lanes:NET.lanes?NET.lanes.size:0,lane:NET.lane,players:[...NET.players.values()].map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,z:p.z,tx:p.tx===undefined?null:p.tx,ty:p.ty===undefined?null:p.ty,tz:p.tz===undefined?null:p.tz,leg:p.leg||0,mg:!!p.mg}))});
 window.__netCodes=()=>NET.lanes?[...NET.lanes.entries()].map(e=>({lane:e[0],invite:e[1].invite})):[];
 window.__netCode=o=>o&&typeof o==='object'&&typeof o.sdp==='string'?(netPack(o.sdp,o.t==='answer',o.lane)||netEnc(o)):'';
 window.__netParse=t=>netDec(t);

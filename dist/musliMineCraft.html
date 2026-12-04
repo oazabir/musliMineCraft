@@ -4627,23 +4627,30 @@ gl.useProgram(progC.p);
 }
 const MG_POST={x:GZ.x,z:GZ.z};
 const MG_RADIUS=2.7;
-const MG_RATE=.08,MG={on:false,back:null,fireHeld:false,fireT:0};
+const MG_RATE=.08,MG={on:false,back:null,fireHeld:false,fireT:0,owner:null};
 function machinePostBase(){return Math.round(raw(MG_POST.x,MG_POST.z))}
 function machinePostBlock(x,y,z){return y>=machinePostBase()+1&&y<=machinePostBase()+2&&x>=MG_POST.x-1&&x<=MG_POST.x&&z>=MG_POST.z-1&&z<=MG_POST.z}
 function genMachinePost(x0,z0){
 const b=machinePostBase();for(let z=MG_POST.z-1;z<=MG_POST.z;z++)for(let x=MG_POST.x-1;x<=MG_POST.x;x++)if(x>=x0&&x<x0+16&&z>=z0&&z<z0+16){put(x,b+1,z,B.STONE,1);put(x,b+2,z,B.STONE,1)}
 }
 function mgHint(on){$('mgHint').classList.toggle('on',on)}
+function mgInUseByOther(){
+if(!NET||!NET.on)return false;
+for(const p of (NET.players?NET.players.values():[]))if(p&&p.mg)return true;
+return false;
+}
+function mgSelfId(){return (NET&&NET.on)?(NET.me||(NET.role==='host'?'h':'g1')):'local'}
 function enterMachinePost(){
 if(MG.on||!playing)return;
+if(mgInUseByOther())return;
 const back={x:player.x,y:player.y,z:player.z,yaw:player.yaw,pitch:player.pitch};
 if(!teleport(MG_POST.x,MG_POST.z+MG_RADIUS,0,-.08))return;
-player.y=machinePostBase()+3;player.hold=false;player.vx=player.vy=player.vz=0;
-MG.back=back;MG.on=true;MG.fireHeld=false;mgHint(true);input.jx=input.jy=0;input.jump=false;
+player.y=machinePostBase()+3;player.hold=false;player.ground=true;player.water=false;player.vx=player.vy=player.vz=0;
+MG.back=back;MG.on=true;MG.owner=mgSelfId();MG.fireHeld=false;mgHint(true);input.jx=input.jy=0;input.jump=false;
 }
 function leaveMachinePost(){
 if(!MG.on)return;
-const p=MG.back;MG.on=false;MG.back=null;MG.fireHeld=false;mgHint(false);
+const p=MG.back;MG.on=false;MG.owner=null;MG.back=null;MG.fireHeld=false;mgHint(false);
 if(p)Object.assign(player,{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,vx:0,vy:0,vz:0,hold:false});qCx=-9999;
 }
 function machineFire(px,py){
@@ -4652,7 +4659,7 @@ const r=playerRay(px,py),h=cast(r.o,r.d,96,0,true),d=h?Math.max(1,h.t):64;gzShoo
 const start=[r.o[0]+cam.fw[0]*.9+cam.rt[0]*.2,r.o[1]+cam.fw[1]*.9+cam.rt[1]*.2,r.o[2]+cam.fw[2]*.9+cam.rt[2]*.2],life=Math.min(.5,d/120);
 for(let i=0;i<3;i++)gzFx.push({k:2,x:start[0]-r.d[0]*i*.24,y:start[1]-r.d[1]*i*.24,z:start[2]-r.d[2]*i*.24,vx:r.d[0]*120,vy:r.d[1]*120,vz:r.d[2]*120,t:0,life,s:.075});
 }
-window.__machinePost=()=>({on:MG.on,x:MG_POST.x,z:MG_POST.z});
+window.__machinePost=()=>({on:MG.on,x:MG_POST.x,z:MG_POST.z,owner:MG.owner});
 const MG_BLACK=[0,0,0];
 function machinePostDraw(){
 const base=machinePostBase(),pad={x:MG_POST.x,y:base+2,z:MG_POST.z,yaw:0},b={x:MG_POST.x,y:base+3,z:MG_POST.z,yaw:MG.on?player.yaw:0},p=MG.on?player.pitch:0,v=1.48;
@@ -5336,7 +5343,7 @@ if(NET.peers.indexOf(p)>=0)return;
 if(NET.lanes)NET.lanes.delete(p.lane);
 NET.peers.push(p);NET.seq=(NET.seq||0)+1;
 p.id='g'+NET.seq;p.name='Friend '+NET.seq;
-NET.players.set(p.id,{id:p.id,name:p.name,x:player.x,y:player.y,z:player.z,yaw:player.yaw,tx:player.x,ty:player.y,tz:player.z,tyaw:player.yaw,k:NET.seq%6,ph:0,leg:0,ts:performance.now()});
+NET.players.set(p.id,{id:p.id,name:p.name,x:player.x,y:player.y,z:player.z,yaw:player.yaw,tx:player.x,ty:player.y,tz:player.z,tyaw:player.yaw,k:NET.seq%6,ph:0,leg:0,mg:false,ts:performance.now()});
 p.send({t:'hi',i:p.id});
 netSendWorld(p);
 p.at=NET.q.length;
@@ -5578,8 +5585,9 @@ return;
 }
 if(m.t==='p'&&p.id){
 let pl=NET.players.get(p.id);
-if(!pl){pl={id:p.id,name:p.name||'Friend',x:netNum(m.x),y:netNum(m.y),z:netNum(m.z),yaw:netNum(m.yaw),k:NET.seq%6,ph:0,leg:0};NET.players.set(p.id,pl)}
+if(!pl){pl={id:p.id,name:p.name||'Friend',x:netNum(m.x),y:netNum(m.y),z:netNum(m.z),yaw:netNum(m.yaw),k:NET.seq%6,ph:0,leg:0,mg:!!m.mg};NET.players.set(p.id,pl)}
 pl.tx=netNum(m.x);pl.ty=netNum(m.y);pl.tz=netNum(m.z);pl.tyaw=netNum(m.yaw);pl.ts=performance.now();
+if(m.mg!==undefined)pl.mg=!!m.mg;
 return;
 }
 if(m.t==='sync'){netSendWorld(p);return}
@@ -5627,9 +5635,10 @@ for(const r of l){
 if(!Array.isArray(r)||r.length<5)continue;
 const id=String(r[0]);
 let p=NET.players.get(id);
-if(!p){p={id:id,name:'Friend',k:(NET.players.size+1)%6,x:netNum(r[1]),y:netNum(r[2]),z:netNum(r[3]),yaw:netNum(r[4]),ph:0,leg:0};NET.players.set(id,p)}
+if(!p){p={id:id,name:'Friend',k:(NET.players.size+1)%6,x:netNum(r[1]),y:netNum(r[2]),z:netNum(r[3]),yaw:netNum(r[4]),ph:0,leg:0,mg:r.length>=7?!!r[6]:false};NET.players.set(id,p)}
 p.tx=netNum(r[1]);p.ty=netNum(r[2]);p.tz=netNum(r[3]);p.tyaw=netNum(r[4]);p.ts=now;
 if(Number.isInteger(r[5]))p.k=Math.abs(r[5])%6;
+if(r.length>=7)p.mg=!!r[6];
 if(id===NET.me)NET.players.delete(id);
 }
 }
@@ -5678,12 +5687,12 @@ for(const[lane,l]of NET.lanes)if(now-(l.ts||now)>NET_LANE_TTL){NET.lanes.delete(
 }
 if(NET.role==='host'){
 if(!NET.peers.length)return;
-const l=[['h',player.x,player.y,player.z,player.yaw,0]];
-for(const[id,p]of NET.players)l.push([id,p.tx===undefined?p.x:p.tx,p.ty===undefined?p.y:p.ty,p.tz===undefined?p.z:p.tz,p.tyaw===undefined?p.yaw:p.tyaw,p.k]);
+const l=[['h',player.x,player.y,player.z,player.yaw,0,MG.on?1:0]];
+for(const[id,p]of NET.players)l.push([id,p.tx===undefined?p.x:p.tx,p.ty===undefined?p.y:p.ty,p.tz===undefined?p.z:p.tz,p.tyaw===undefined?p.yaw:p.tyaw,p.k,p.mg?1:0]);
 for(const p of NET.peers)p.send({t:'ps',l:l});
 }else if(NET.role==='guest'){
 if(!NET.peers.length)return;
-for(const p of NET.peers)p.send({t:'p',x:player.x,y:player.y,z:player.z,yaw:player.yaw});
+for(const p of NET.peers)p.send({t:'p',x:player.x,y:player.y,z:player.z,yaw:player.yaw,mg:MG.on?1:0});
 }
 }
 function netLocalEdit(x,y,z,b,who){
@@ -5757,7 +5766,7 @@ worldsInit();
 window.__con=()=>({on:CON.on,text:($('conLog')||{}).textContent||''});
 window.__cmd=t=>{conRun(String(t));return (($('conLog')||{}).textContent||'').slice(-600)};
 window.__worlds=()=>({active:WACT,list:WORLDS.map(w=>({id:w.id,name:w.name,stars:w.stars||0,mission:w.mission||0,blocks:w.blocks||0}))});
-window.__net=()=>({on:NET.on,role:NET.role,guest:NET.guest,peers:NET.peers.length,q:NET.q?NET.q.length:0,lanes:NET.lanes?NET.lanes.size:0,lane:NET.lane,players:[...NET.players.values()].map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,z:p.z,tx:p.tx===undefined?null:p.tx,ty:p.ty===undefined?null:p.ty,tz:p.tz===undefined?null:p.tz,leg:p.leg||0}))});
+window.__net=()=>({on:NET.on,role:NET.role,guest:NET.guest,peers:NET.peers.length,q:NET.q?NET.q.length:0,lanes:NET.lanes?NET.lanes.size:0,lane:NET.lane,players:[...NET.players.values()].map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,z:p.z,tx:p.tx===undefined?null:p.tx,ty:p.ty===undefined?null:p.ty,tz:p.tz===undefined?null:p.tz,leg:p.leg||0,mg:!!p.mg}))});
 window.__netCodes=()=>NET.lanes?[...NET.lanes.entries()].map(e=>({lane:e[0],invite:e[1].invite})):[];
 window.__netCode=o=>o&&typeof o==='object'&&typeof o.sdp==='string'?(netPack(o.sdp,o.t==='answer',o.lane)||netEnc(o)):'';
 window.__netParse=t=>netDec(t);

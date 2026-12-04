@@ -4448,3 +4448,40 @@ class TestLobbyResilience:
             assert g.ev("__net().on") and g.ev("playing") and not g.ev("!!curModal"), \
                 f"Expected {who} to stay in the world, observed {g.ev('__net()')}"
             assert g.ev("__net().players.length") == 2, f"Expected {who} to still see both others, observed {g.ev('__net()')}"
+
+
+# =========================================================================== MACHINE GUN
+class TestMachineGun:
+    def test_entering_the_machine_gun_grounds_the_player(self, started):
+        """Mounting the gun plants the player on the post: MG.on is true and the player is grounded, not floating."""
+        g = started
+        g.freeze_bots()
+        m = g.ev("__machinePost()")
+        g.ev("(a)=>__tp(a[0], a[1] + 2, 0, 0, true)", [m["x"], m["z"]])
+        g.wait("!player.hold", "the player to arrive near the machine gun post", observe="__stats()")
+        g.ev("enterMachinePost()")
+        g.wait("__machinePost().on", "the player to mount the machine gun", observe="__machinePost()")
+        assert g.ev("player.ground") is True, f"Expected the gunner to be grounded, observed player.ground={g.ev('player.ground')}"
+        assert g.ev("player.water") is False, "Expected the gunner to be out of the water"
+        assert g.ev("__machinePost().owner") is not None, "Expected the gun to record who is using it"
+        g.ev("leaveMachinePost()")
+        g.wait("!__machinePost().on", "the player to leave the machine gun", observe="__machinePost()")
+
+    def test_a_remote_user_already_on_the_gun_blocks_mounting(self, started):
+        """If another user is already on the machine gun, a second user cannot mount it."""
+        g = started
+        g.freeze_bots()
+        g.ev("__netSim('host')")
+        g.ev("__netFeed({t:'p',x:100,y:20,z:100,yaw:0,mg:1})")
+        g.wait("__net().players.some(p=>p.mg)", "a remote user to appear on the machine gun", observe="__net().players")
+        g.ev("enterMachinePost()")
+        # give the game a moment; mounting must not happen
+        g.ev("__netTick(0.1)")
+        assert not g.ev("__machinePost().on"), "Expected mounting to be refused while another user holds the gun"
+        # once the remote user leaves, mounting works
+        g.ev("__netFeed({t:'p',x:100,y:20,z:100,yaw:0,mg:0})")
+        g.wait("!__net().players.some(p=>p.mg)", "the remote user to leave the gun", observe="__net().players")
+        g.ev("enterMachinePost()")
+        g.wait("__machinePost().on", "the player to mount the machine gun once it is free", observe="__machinePost()")
+        g.ev("leaveMachinePost()")
+        g.wait("!__machinePost().on", "the player to leave the machine gun", observe="__machinePost()")
