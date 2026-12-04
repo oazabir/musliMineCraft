@@ -3392,19 +3392,36 @@ def _walk_into_gate(g, i):
 
 
 class TestTowerElevators:
-    def test_helipad_helicopter_can_take_off_land_and_exit(self, desktop):
+    def test_helipad_helicopter_flies_from_the_cockpit_and_lands_on_its_own(self, desktop):
+        """The eye sits inside the cabin, holding Descend lowers it, and the skids touching the pad land it by themselves."""
         g = desktop
         g.ev("""(()=>{const [x,y,z]=HELI_HOME;forceLoad(x>>4,z>>4,2);
           Object.assign(player,{x,y,z:z+2,vx:0,vy:0,vz:0,hold:false,ground:true});})()""")
         g.page.keyboard.press("f")
-        assert g.ev("HELI.on")
+        assert g.ev("HELI.on") and g.ev("HELI.landed"), "Expected boarding on the pad to count as landed"
+        txt = g.ev("document.getElementById('heliChip').textContent")
+        assert "Exit" in txt, f"Expected an exit chip on the pad, observed {txt!r}"
         g.page.keyboard.down("Space")
         try:
             g.wait("HELI.y>HELI_HOME[1]+2", "the helicopter to climb")
         finally:
             g.page.keyboard.up("Space")
-        g.page.keyboard.press("f")
-        g.wait("HELI.y===HELI_HOME[1]", "the helicopter to land on the pad")
+        g.wait("!HELI.landed", "the helicopter to leave the pad")
+        txt = g.ev("document.getElementById('heliChip').textContent")
+        assert "Descend" in txt and "Land" not in txt, f"Expected a Descend chip in the air, observed {txt!r}"
+        cam = g.ev("(()=>({d:Math.hypot(cam.e[0]-HELI.x,cam.e[2]-HELI.z),y:cam.e[1]-HELI.y}))()")
+        assert cam["d"] < .5 and .7 < cam["y"] < 1.5, f"Expected the eye inside the cockpit, observed {cam}"
+        box = g.page.locator("#heliChip").bounding_box()
+        g.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        g.page.mouse.down()
+        try:
+            g.wait("HELI.landed", "the helicopter to land when its skids reach the pad", timeout=15000)
+        finally:
+            g.page.mouse.up()
+        assert g.ev("HELI.y===HELI_HOME[1]"), f"Expected the pad height {g.ev('HELI_HOME[1]')}, observed {g.ev('HELI.y')}"
+        assert not g.ev("HELI.descend"), "Expected releasing the chip to stop the descent"
+        txt = g.ev("document.getElementById('heliChip').textContent")
+        assert "Exit" in txt, f"Expected an exit chip after the automatic landing, observed {txt!r}"
         g.page.keyboard.press("f")
         assert g.ev("!HELI.on&&!collides(player.x,player.y,player.z)")
 

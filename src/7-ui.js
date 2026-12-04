@@ -294,7 +294,7 @@ function confirmReset(back){
 }
 function resetAll(){
  LIFT_CABIN=null;if(LIFT_RIDE)liftFinish();
- Object.assign(HELI,{x:HELI_HOME[0],y:HELI_HOME[1],z:HELI_HOME[2],yaw:Math.PI,on:false,landing:false});
+ Object.assign(HELI,{x:HELI_HOME[0],y:HELI_HOME[1],z:HELI_HOME[2],yaw:Math.PI,on:false,landed:false,descend:false});
  clearTimeout(saveTimer);saveTimer=0;
  edits.clear();bedits.clear();blClear();PERSIST.dirty.clear();PERSIST.botDirty=false;worldDirty=false;resetState();SV.has=false;SV.pos=null;SV.sum=null;
  for(const b of bots){b.on=false;b.done=[];b.ds=null;b.site=null;b.st=0;b.cells.length=0}
@@ -432,7 +432,7 @@ window.addEventListener('keydown',e=>{
  if(playing&&!curModal&&k>='1'&&k<='9')selectBlock(hotbar[+k-1]);
 });
 window.addEventListener('keyup',e=>input.keys.delete(e.key.toLowerCase()));
-window.addEventListener('blur',()=>{input.keys.clear();MG.fireHeld=false});
+window.addEventListener('blur',()=>{input.keys.clear();MG.fireHeld=false;HELI.descend=false});
 window.addEventListener('touchstart',()=>{if(!touchMode)setTouch(true)},{passive:true});
 function setTouch(on){touchMode=on;$('app').classList.toggle('touch',on);$('app').classList.toggle('desk',!on);document.body.classList.toggle('touch',on)}
 
@@ -455,7 +455,14 @@ $('btnQuest').addEventListener('click',questPanel);
 $('btnStats').addEventListener('click',skillsPanel);
 $('btnPass').addEventListener('click',passportPanel);
 $('liftChip').addEventListener('click',liftPanel);
-$('heliChip').addEventListener('click',heliAction);
+/* the chip is a hold-to-descend button in the air; on the ground it boards or gets out */
+const heliChip=$('heliChip');
+heliChip.addEventListener('pointerdown',e=>{
+ if(HELI.on&&!HELI.landed){HELI.descend=true;heliChip.setPointerCapture(e.pointerId);e.preventDefault();return}
+ heliAction();
+});
+for(const ev of['pointerup','pointercancel','lostpointercapture'])heliChip.addEventListener(ev,()=>{HELI.descend=false});
+heliChip.addEventListener('click',e=>{if(e.detail===0)heliAction()});
 $('helpout').addEventListener('click',()=>{if(helpOut()){toast('Back on dry land');$('helpout').classList.remove('on')}else toast('Try walking towards the shore')});
 
 /* ===== 12. Loader, main loop and boot ===== */
@@ -603,7 +610,7 @@ function frame(now){
  if(document.hidden){last=now;return}
  const elapsed=(now-last)/1000||0,dt=Math.min(.05,elapsed);last=now;
  if(playing&&!curModal&&!mapDialog.open){
- if(HELI.on)heliStep(dt);else if(LIFT_RIDE)liftStep(elapsed);else if(LIFT_CABIN){player.ground=true}else if(MG.on){player.vx=player.vy=player.vz=0;if(MG.fireHeld){MG.fireT-=dt;if(MG.fireT<=0){MG.fireT=MG_RATE;machineFire(locked()||!aim?undefined:aim[0],locked()||!aim?undefined:aim[1])}}}else if(FLY)flyStep(dt);else if(TP)tpStep(Math.min(.12,elapsed));else{let r=dt;while(r>0){const s=Math.min(r,1/60);stepPlayer(s);r-=s}}
+ if(HELI.on)heliStep(dt);else if(LIFT_RIDE)liftStep(elapsed);else if(LIFT_CABIN){player.ground=true}else if(MG.on){player.vx=player.vy=player.vz=0;player.ground=true;player.water=false;if(MG.fireHeld){MG.fireT-=dt;if(MG.fireT<=0){MG.fireT=MG_RATE;machineFire(locked()||!aim?undefined:aim[0],locked()||!aim?undefined:aim[1])}}}else if(FLY)flyStep(dt);else if(TP)tpStep(Math.min(.12,elapsed));else{let r=dt;while(r>0){const s=Math.min(r,1/60);stepPlayer(s);r-=s}}
   if(!LIFT_CABIN&&!HELI.on)liftBoardOnApproach();
   activeSec+=dt;if(activeSec>=BREAK_SECONDS&&!LIFT_RIDE){activeSec=0;breakReminder()}
   if(!TP&&!FLY&&!MG.on&&!LIFT_RIDE&&!LIFT_CABIN&&!HELI.on)prayerStep(elapsed);

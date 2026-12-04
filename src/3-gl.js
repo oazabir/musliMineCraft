@@ -80,7 +80,9 @@ function mul(o,a,b){for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0
 function updateCamera(){
  const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw),sp=Math.sin(player.pitch),cp=Math.cos(player.pitch);
  const e=cam.e,w=cam.fw,r=cam.rt,u=cam.up;
- e[0]=player.x;e[1]=player.y+1.62-player.stepOff;e[2]=player.z;
+ /* cockpit view: the eye sits inside the cabin, just behind the windscreen */
+ if(HELI.on){e[0]=HELI.x+sy*.18;e[1]=HELI.y+1.06;e[2]=HELI.z+cy*.18}
+ else{e[0]=player.x;e[1]=player.y+1.62-player.stepOff;e[2]=player.z}
  w[0]=-sy*cp;w[1]=sp;w[2]=-cy*cp;r[0]=cy;r[1]=0;r[2]=-sy;u[0]=sy*sp;u[1]=cp;u[2]=cy*sp;
  cam.ty=Math.tan(fovY/2);cam.tx=cam.ty*aspect;
  VIEW[0]=r[0];VIEW[1]=u[0];VIEW[2]=-w[0];VIEW[3]=0;VIEW[4]=r[1];VIEW[5]=u[1];VIEW[6]=-w[1];VIEW[7]=0;

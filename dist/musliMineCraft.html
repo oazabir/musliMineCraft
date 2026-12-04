@@ -2174,7 +2174,8 @@ function mul(o,a,b){for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0
 function updateCamera(){
 const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw),sp=Math.sin(player.pitch),cp=Math.cos(player.pitch);
 const e=cam.e,w=cam.fw,r=cam.rt,u=cam.up;
-e[0]=player.x;e[1]=player.y+1.62-player.stepOff;e[2]=player.z;
+if(HELI.on){e[0]=HELI.x+sy*.18;e[1]=HELI.y+1.06;e[2]=HELI.z+cy*.18}
+else{e[0]=player.x;e[1]=player.y+1.62-player.stepOff;e[2]=player.z}
 w[0]=-sy*cp;w[1]=sp;w[2]=-cy*cp;r[0]=cy;r[1]=0;r[2]=-sy;u[0]=sy*sp;u[1]=cp;u[2]=cy*sp;
 cam.ty=Math.tan(fovY/2);cam.tx=cam.ty*aspect;
 VIEW[0]=r[0];VIEW[1]=u[0];VIEW[2]=-w[0];VIEW[3]=0;VIEW[4]=r[1];VIEW[5]=u[1];VIEW[6]=-w[1];VIEW[7]=0;
@@ -4835,23 +4836,24 @@ for(let i=0;i<e.stops.length;i++)part(p,.415,.72+i*.29,0,.015,.078,.10,[.89,.66,
 }
 const HELI=(()=>{
 const l=lmOf('sail'),at=[];lm2w(l,0,-12,at);
-return{x:at[0]+.5,y:l.y0+ARAB_PAD+1,z:at[1]+.5,yaw:Math.PI-l.o*Math.PI/2,on:false,landing:false};
+return{x:at[0]+.5,y:l.y0+ARAB_PAD+1,z:at[1]+.5,yaw:Math.PI-l.o*Math.PI/2,on:false,landed:false,descend:false};
 })();
 const HELI_HOME=[HELI.x,HELI.y,HELI.z];
 function heliNear(){
 return playing&&!curModal&&!mapDialog.open&&!FLY&&!TP&&!MG.on&&!LIFT_RIDE&&!LIFT_CABIN
 &&Math.abs(player.y-HELI.y)<1.5&&Math.hypot(player.x-HELI.x,player.z-HELI.z)<4;
 }
+function heliGrounded(){return !!solidAt(Math.floor(HELI.x),Math.floor(HELI.y-.04),Math.floor(HELI.z))}
 function heliAction(){
 if(!HELI.on&&!heliNear())return false;
 if(HELI.on){
-if(!solidAt(Math.floor(HELI.x),Math.floor(HELI.y-.04),Math.floor(HELI.z))){HELI.landing=!HELI.landing;return true}
+if(!HELI.landed){toast(touchMode?'Hold Descend to touch down.':'Hold Shift or the Descend button to touch down.');return true}
 const exit=heliExitSpot();if(!exit){toast('Land near clear ground to exit.');return true}
-HELI.on=HELI.landing=false;
+HELI.on=HELI.landed=HELI.descend=false;
 Object.assign(player,{x:exit[0],y:exit[1],z:exit[2],ground:true,hold:false});queueSave();
 }else{
-HELI.on=true;HELI.landing=false;player.yaw=HELI.yaw;player.pitch=0;heliSeat();
-toast(touchMode?'Use the joystick and Jump to fly. Tap Land to descend.':'WASD to fly, Space to climb, Shift to descend, F to land.');
+HELI.on=true;HELI.descend=false;HELI.landed=heliGrounded();player.yaw=HELI.yaw;player.pitch=0;heliSeat();
+toast(touchMode?'Joystick to fly, Jump to climb, hold Descend to lower.':'WASD to fly, Space to climb, hold Shift to descend, F to get out.');
 }
 input.keys.clear();input.jx=input.jy=0;input.jump=false;
 return true;
@@ -4868,7 +4870,7 @@ return null;
 }
 function heliStep(dt){
 const keys=input.keys,up=input.jump||keys.has(' ')||keys.has('pageup');
-const down=keys.has('shift')||keys.has('pagedown')||HELI.landing;
+const down=keys.has('shift')||keys.has('pagedown')||HELI.descend;
 const forward=clamp(input.jy+Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown')),-1,1);
 const side=clamp(input.jx+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),-1,1);
 const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
@@ -4876,21 +4878,31 @@ const move=(x,y,z)=>{
 if(y<WL+1||y>680||collides(x,y,z))return false;
 Object.assign(HELI,{x,y,z});return true;
 };
-if(up)HELI.landing=false;
 const dy=up?8:down?-7:0;
 if(dy&&!move(HELI.x,HELI.y+dy*dt,HELI.z)&&dy<0)move(HELI.x,Math.floor(HELI.y),HELI.z);
-if(!HELI.landing)move(HELI.x+(-sy*forward+cy*side)*15*dt,HELI.y,HELI.z+(-cy*forward-sy*side)*15*dt);
+move(HELI.x+(-sy*forward+cy*side)*15*dt,HELI.y,HELI.z+(-cy*forward-sy*side)*15*dt);
 HELI.yaw=player.yaw;heliSeat();
+HELI.landed=heliGrounded();
 }
 function heliHud(){
 const b=$('heliChip');
 b.hidden=!HELI.on&&!heliNear();
-if(!b.hidden)b.textContent=HELI.on?(HELI.landing?'Landing · F':heliExitSpot()?'Exit helicopter · F':'Land · F'):'Fly helicopter · F';
+if(b.hidden)return;
+if(!HELI.on){b.textContent='Fly helicopter · F';b.setAttribute('aria-label','Fly the helicopter')}
+else if(HELI.landed){b.textContent='Exit helicopter · F';b.setAttribute('aria-label','Exit the helicopter')}
+else{b.textContent='Descend';b.setAttribute('aria-label','Hold to descend')}
 }
 function heliDraw(){
 if(Math.hypot(HELI.x-player.x,HELI.z-player.z)>farFog||botN+720>botGeo.length/7)return;
 const b=HELI,white=[.93,.94,.93],blue=[.09,.40,.65],dark=[.13,.17,.20];
 if(!b.on){part(b,0,.82,0,.69,.60,1.23,white);part(b,0,1.00,-.80,.62,.38,.43,blue)}
+else{
+part(b,0,.62,-1.18,.58,.16,.14,blue);
+part(b,0,.79,-.70,.56,.12,.20,dark);
+for(const side of [-1,1])part(b,side*.56,1.08,-1.04,.05,.30,.05,dark);
+part(b,0,1.37,-1.04,.60,.05,.05,dark);
+part(b,0,1.37,-.30,.60,.05,.05,dark);
+}
 part(b,0,.47,0,.74,.17,1.22,blue);
 part(b,0,.83,1.53,.16,.16,1.17,white);
 part(b,0,1.14,2.48,.11,.45,.29,blue);
@@ -6160,7 +6172,7 @@ p.querySelector('[data-a=yes]').onclick=()=>{closeModal();resetAll()}});
 }
 function resetAll(){
 LIFT_CABIN=null;if(LIFT_RIDE)liftFinish();
-Object.assign(HELI,{x:HELI_HOME[0],y:HELI_HOME[1],z:HELI_HOME[2],yaw:Math.PI,on:false,landing:false});
+Object.assign(HELI,{x:HELI_HOME[0],y:HELI_HOME[1],z:HELI_HOME[2],yaw:Math.PI,on:false,landed:false,descend:false});
 clearTimeout(saveTimer);saveTimer=0;
 edits.clear();bedits.clear();blClear();PERSIST.dirty.clear();PERSIST.botDirty=false;worldDirty=false;resetState();SV.has=false;SV.pos=null;SV.sum=null;
 for(const b of bots){b.on=false;b.done=[];b.ds=null;b.site=null;b.st=0;b.cells.length=0}
@@ -6292,7 +6304,7 @@ input.keys.add(k);
 if(playing&&!curModal&&k>='1'&&k<='9')selectBlock(hotbar[+k-1]);
 });
 window.addEventListener('keyup',e=>input.keys.delete(e.key.toLowerCase()));
-window.addEventListener('blur',()=>{input.keys.clear();MG.fireHeld=false});
+window.addEventListener('blur',()=>{input.keys.clear();MG.fireHeld=false;HELI.descend=false});
 window.addEventListener('touchstart',()=>{if(!touchMode)setTouch(true)},{passive:true});
 function setTouch(on){touchMode=on;$('app').classList.toggle('touch',on);$('app').classList.toggle('desk',!on);document.body.classList.toggle('touch',on)}
 const joy=$('joy');let joyId=null;
@@ -6314,7 +6326,13 @@ $('btnQuest').addEventListener('click',questPanel);
 $('btnStats').addEventListener('click',skillsPanel);
 $('btnPass').addEventListener('click',passportPanel);
 $('liftChip').addEventListener('click',liftPanel);
-$('heliChip').addEventListener('click',heliAction);
+const heliChip=$('heliChip');
+heliChip.addEventListener('pointerdown',e=>{
+if(HELI.on&&!HELI.landed){HELI.descend=true;heliChip.setPointerCapture(e.pointerId);e.preventDefault();return}
+heliAction();
+});
+for(const ev of['pointerup','pointercancel','lostpointercapture'])heliChip.addEventListener(ev,()=>{HELI.descend=false});
+heliChip.addEventListener('click',e=>{if(e.detail===0)heliAction()});
 $('helpout').addEventListener('click',()=>{if(helpOut()){toast('Back on dry land');$('helpout').classList.remove('on')}else toast('Try walking towards the shore')});
 const LD={phase:'idle',gen:0,mesh:0,t0:0,menu:0};
 function setProg(p,label){
@@ -6457,7 +6475,7 @@ requestAnimationFrame(frame);
 if(document.hidden){last=now;return}
 const elapsed=(now-last)/1000||0,dt=Math.min(.05,elapsed);last=now;
 if(playing&&!curModal&&!mapDialog.open){
-if(HELI.on)heliStep(dt);else if(LIFT_RIDE)liftStep(elapsed);else if(LIFT_CABIN){player.ground=true}else if(MG.on){player.vx=player.vy=player.vz=0;if(MG.fireHeld){MG.fireT-=dt;if(MG.fireT<=0){MG.fireT=MG_RATE;machineFire(locked()||!aim?undefined:aim[0],locked()||!aim?undefined:aim[1])}}}else if(FLY)flyStep(dt);else if(TP)tpStep(Math.min(.12,elapsed));else{let r=dt;while(r>0){const s=Math.min(r,1/60);stepPlayer(s);r-=s}}
+if(HELI.on)heliStep(dt);else if(LIFT_RIDE)liftStep(elapsed);else if(LIFT_CABIN){player.ground=true}else if(MG.on){player.vx=player.vy=player.vz=0;player.ground=true;player.water=false;if(MG.fireHeld){MG.fireT-=dt;if(MG.fireT<=0){MG.fireT=MG_RATE;machineFire(locked()||!aim?undefined:aim[0],locked()||!aim?undefined:aim[1])}}}else if(FLY)flyStep(dt);else if(TP)tpStep(Math.min(.12,elapsed));else{let r=dt;while(r>0){const s=Math.min(r,1/60);stepPlayer(s);r-=s}}
 if(!LIFT_CABIN&&!HELI.on)liftBoardOnApproach();
 activeSec+=dt;if(activeSec>=BREAK_SECONDS&&!LIFT_RIDE){activeSec=0;breakReminder()}
 if(!TP&&!FLY&&!MG.on&&!LIFT_RIDE&&!LIFT_CABIN&&!HELI.on)prayerStep(elapsed);
