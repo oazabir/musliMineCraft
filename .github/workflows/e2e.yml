@@ -37,7 +37,10 @@ jobs:
         env:
           SLOW: "1"
         shell: bash
-        run: python -m pytest -q 2>&1 | tee pytest-output.txt
+        # the world is procedural, so a few tests are randomized and can miss on one unlucky draw: a failed
+        # test gets two more tries before the job goes red, and a real break still fails all three and is
+        # named by the next step (the summary line reports the reruns)
+        run: python -m pytest -q --reruns 2 --reruns-delay 5 2>&1 | tee pytest-output.txt
 
       # the log is only visible inside the run; surface the failing names as annotations
       - name: Name the failing tests

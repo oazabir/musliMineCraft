@@ -1177,7 +1177,8 @@ class TestBots:
         g = started
         _wait_bots(g, 3)
         near = g.ev("bots.filter(b=>b.on).map(b=>Math.hypot(b.x-player.x,b.z-player.z))")
-        assert all(5 <= d <= 40 for d in near), f"Expected bots to start 9-30 blocks from the player, observed distances {[round(d) for d in near]}"
+        # bots spawn at least 4 blocks out (botRespawn) and stop 3 short of the player (botStep), so they may wander in
+        assert all(3 <= d <= 40 for d in near), f"Expected bots to stay 3-40 blocks from the player, observed distances {[round(d) for d in near]}"
         for i in g.ev("bots.filter(b=>b.on).slice(0,3).map(b=>b.i)"):
             ok = g.ev("(i)=>!!__e2e.standAt(bots[i].x,bots[i].y+1,bots[i].z,6)", i)
             assert ok, f"Test set-up: could not stand near bot {i}"
@@ -3064,9 +3065,13 @@ class TestTidyRules:
         g = game(PHONE)
         g.start()
         _wait_bots(g, 6)
+        # botRespawn picks its spot at random and gives up after 30 bad tries, so a miss is not a failure:
+        # keep stepping and try again, which is what the game does on the next tick anyway
         r = g.ev("""(()=>{let res=null;for(let k=0;k<600&&!res;k++){__stepBots(1);for(const b of bots){if(b.on&&b.st===BS.BUILD&&b.site&&b.ci>2&&!(JB&&JB.bot===b)){
-          const n=b.done.length,s=b.site;const ok=botRespawn(b,player.x,player.z,10,20,undefined,0);res={ok,added:b.done.length>n||b.done.length===6,rec:b.done.some(d=>d.x0===s.x0&&d.z0===s.z0)};break}}}return res})()""")
-        assert r and r["ok"] and r["rec"], f"Expected the abandoned partial structure to be recorded for tidying, observed {r}"
+          const n=b.done.length,s=b.site;const ok=botRespawn(b,player.x,player.z,10,20,undefined,0);
+          if(ok)res={ok,added:b.done.length>n||b.done.length===6,rec:b.done.some(d=>d.x0===s.x0&&d.z0===s.z0)};break}}}return res})()""")
+        assert r and r["ok"] and r["added"] and r["rec"], \
+            f"Expected the abandoned partial structure to be recorded for tidying, observed {r}"
 
 
 # --------------------------------------------------------------------------- Open Air Prison
