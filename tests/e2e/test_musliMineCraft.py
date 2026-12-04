@@ -1186,6 +1186,26 @@ class TestBots:
                    f"bot {i} to show a '<name> \u00b7 <what it is doing>' tag on screen", timeout=8000, arg=i,
                    observe="(i)=>[tagEls[i]&&tagEls[i].shown,tagEls[i]&&tagEls[i].txt,tagEls[i]&&tagEls[i].px,tagEls[i]&&tagEls[i].py,bots[i].name,bots[i].on]")
 
+    def test_a_builder_will_not_walk_into_the_open_air_prison_through_the_gate(self, started):
+        """The walls stop a builder on every side but the Rafah Crossing, and the step itself refuses to cross into the strip (issue #27)."""
+        g = started
+        g.ev("__tp(RAFAH.x+.5,RAFAH.z+6.5,0,.1,true)")
+        g.settle(timeout=30000)
+        _wait_bots(g, 3)
+        g.freeze_bots()
+        r = g.ev("""(()=>{const b=getBot(0);
+          b.on=true;b.st=BS.WANDER;b.idle=0;b.pl=1e9;b.t=0;
+          b.x=RAFAH.x+.5;b.z=RAFAH.z+3.5;b.y=walkY(b.x,b.z,player.y);
+          b.tx=RAFAH.x+.5;b.tz=RAFAH.z-8;
+          if(b.y<0)return{ok:false,y:b.y,z:b.z};
+          const before=gzD(b.x,b.z);let blocked=0;
+          for(let k=0;k<400&&!blocked;k++)if(botStep(b,1/60,b.tx,b.tz,2)===-1)blocked++;
+          return{ok:true,before,after:gzD(b.x,b.z),x:b.x,z:b.z,blocked}})()""")
+        assert r["ok"], f"Test set-up: no ground in front of the Rafah Crossing, observed {r}"
+        assert r["before"] > 0, f"Test set-up: the builder should start outside the strip, observed {r}"
+        assert r["blocked"], f"Expected the builder to stop at the prison wall, observed {r}"
+        assert r["after"] >= 0, f"Expected no builder inside the Open Air Prison, observed {r}"
+
     def test_six_builders_on_every_graphics_setting_low_auto_high(self, started):
         """Six builders are always around, on Graphics Auto, Low and High, changed through the real Settings card."""
         g = started
@@ -2811,6 +2831,24 @@ class TestNameTags:
         g.settle()
         g.ev("(()=>{for(let i=0;i<6;i++){const b=getBot(i);if(!b.on)continue;b.x=1000.5-4.5+i*1.8;b.z=1056.5;b.y=walkY(b.x,b.z,16)}})()")
         g.wait("document.querySelectorAll('.ntag:not(.mlab)').length>0&&[...document.querySelectorAll('.ntag:not(.mlab)')].filter(e=>e.style.display==='block').length>=4", "4 or more tags", observe="1")
+
+    def test_a_builder_shows_a_tag_only_when_close(self, started):
+        """A builder 14 blocks away shows no tag, and the same builder back at hand shows it again (issue #26)."""
+        g = started
+        self._line_up(g)
+        g.freeze_bots()
+        i = g.ev("(()=>{for(let i=0;i<tagEls.length;i++)if(tagEls[i].shown)return i;return -1})()")
+        assert i >= 0, f"Test set-up: no builder tag on screen, observed {g.ev('tagEls.map(t=>[t.shown,t.hid,t.txt])')}"
+        near = g.ev("(i)=>{const b=bots[i],t=tagEls[i];return [Math.hypot(b.x-player.x,b.z-player.z),t.shown,t.hid,t.txt,!!project(b.x,b.y+2.25,b.z)]}", i)
+        assert 0 < near[0] < 12 and near[1] and not near[2] and near[4], f"Test set-up: builder {i} should be close, on screen and tagged, observed {near}"
+        far = g.ev("""(i)=>{const b=bots[i];b.z=player.z-14;
+          return [Math.hypot(b.x-player.x,b.z-player.z),!!project(b.x,b.y+2.25,b.z)]}""", i)
+        g.settle()
+        assert far[0] > 12 and far[1], f"Test set-up: builder {i} should be far but still on screen, observed {far}"
+        assert not g.ev("(i)=>tagEls[i].shown||tagEls[i].hid", i), f"Expected no tag for builder {i} 14 blocks away"
+        g.ev("(i)=>{bots[i].z=1056.5}", i)
+        g.settle()
+        assert g.ev("(i)=>tagEls[i].shown&&!tagEls[i].hid", i), f"Expected the tag back for builder {i} at hand again"
 
     def test_overlapping_tags_are_stacked_at_most_three_full_the_rest_name_chips_and_none_cut_off(self, started):
         g = started

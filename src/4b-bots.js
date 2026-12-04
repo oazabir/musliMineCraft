@@ -112,7 +112,7 @@ function botRespawn(b,nearX,nearZ,minD,maxD,y0,sector){
  for(let k=0;k<30;k++){
   const a=sector!==undefined&&k<18?sector+(Math.random()-.5)*1.0:Math.random()*6.283,d=minD+Math.random()*(maxD-minD),x=nearX+Math.cos(a)*d,z=nearZ+Math.sin(a)*d;
   const y=walkY(x,z,y0===undefined?player.y+1:y0);
-  if(y<0||nearPlot(x,z,3)||inLm(x,z,0))continue;
+  if(y<0||nearPlot(x,z,3)||inLm(x,z,0)||botJail(x,z))continue;
   let near=false;for(const o of bots)if(o!==b&&o.on&&Math.hypot(o.x-x,o.z-z)<(k<22?8:3))near=true;
   if(near||Math.hypot(x-player.x,z-player.z)<4)continue;
   if(JB&&JB.bot===b)leaveBuild(b.name+' had to move, so you left the build.');
@@ -124,6 +124,8 @@ function botRespawn(b,nearX,nearZ,minD,maxD,y0,sector){
 function botStep(b,dt,tx,tz,sp){
  b.mvT+=dt;const dx=tx-b.x,dz=tz-b.z,d=Math.hypot(dx,dz);if(d<.15)return 1;
  const st=Math.min(sp*dt,d),nx=b.x+dx/d*st,nz=b.z+dz/d*st;
+ /* the Open Air Prison is out of bounds: a builder never steps into it, though one caught inside may walk out (issue #27) */
+ if(botJail(nx,nz)&&!botJail(b.x,b.z))return -1;
  b.yaw=Math.atan2(-dx,-dz);
  const ny=walkY(nx,nz,b.y);
  if(ny<0||Math.abs(ny-b.y)>1.05)return -1;
@@ -267,7 +269,7 @@ function botTick(b,dt){
   const r=botStep(b,dt,b.tx,b.tz,1.7);
   if(r!==0&&(b.t>.4||r===1)){
    b.idle=r===1?0.4+Math.random()*.8:.15;
-   for(let k=0;k<6;k++){const a=Math.random()*6.283,d=5+Math.random()*10,x=b.x+Math.cos(a)*d,z=b.z+Math.sin(a)*d;if(walkY(x,z,b.y)>=0){b.tx=x;b.tz=z;break}}
+   for(let k=0;k<6;k++){const a=Math.random()*6.283,d=5+Math.random()*10,x=b.x+Math.cos(a)*d,z=b.z+Math.sin(a)*d;if(!botJail(x,z)&&walkY(x,z,b.y)>=0){b.tx=x;b.tz=z;break}}
    b.t=0;
   }
  }else if(b.st===BS.TIDY){tidyTick(b,dt)}
@@ -477,6 +479,10 @@ function botPick(o,d){
 }
 /* ---- name tags (HTML labels positioned from 3D) ---- */
 let hudCk=0,hudBot=90,tagEls=null;const tagOrd=[];
+/* a builder's name is only worth reading at hand; farther tags covered the view and swallowed taps (issue #26) */
+const TAG_RANGE=12;
+/* inside the walled strip of the Open Air Prison: gzD is signed, so below 0 means inside (issue #27) */
+const botJail=(x,z)=>gzD(x,z)<0;
 function updateTags(){
  if(!tagEls){tagEls=[];const box=$('tags');for(let i=0;i<MAXB;i++){const d=document.createElement('div');d.className='ntag';d.innerHTML='<span><img class="pt" alt=""><i></i></span><button class="hb">Help build</button>';
   d.querySelector('button').onclick=e=>{e.stopPropagation();openBotCard(bots[i])};d.style.display='none';box.appendChild(d);
@@ -487,7 +493,7 @@ function updateTags(){
   const t=tagEls[i],b=bots[i];let show=false;
   if(b&&b.on&&playing&&!curModal){
    const dist=Math.hypot(b.x-player.x,b.z-player.z);
-   if(dist<26){const p=project(b.x,b.y+2.25,b.z);
+   if(dist<TAG_RANGE){const p=project(b.x,b.y+2.25,b.z);
     if(p){const x=(p[0]*.5+.5)*vw,y=(.5-p[1]*.5)*vh;
      if(x>-60&&x<vw+60&&y>hudBot+26&&y<vh+30){
       show=true;t.x=x;t.y=y;t.dist=dist;
