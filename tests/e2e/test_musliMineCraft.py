@@ -3418,6 +3418,12 @@ class TestTowerElevators:
         ins = g.ev("(()=>({agl:HELI.agl,hdg:HELI.hdg}))()")
         assert ins["agl"] >= 2, f"Expected the dials to read the height above the pad, observed {ins}"
         assert 0 <= ins["hdg"] < 360, f"Expected a compass heading for the dial, observed {ins}"
+        # the three gauges are real geometry on a panel inside the cabin, not a HUD strip
+        gauge = g.ev("""(()=>{const s=botN;botN=0;heliDraw();let n=0;
+          for(let i=0;i<botN;i++){const x=botGeo[i*7]-HELI.x,y=botGeo[i*7+1]-HELI.y,z=botGeo[i*7+2]-HELI.z;
+            if(y>.68&&y<1&&Math.abs(x)<.62&&Math.abs(z)<1.15)n++}
+          botN=s;return n})()""")
+        assert gauge > 500, f"Expected the cockpit dials in 3D, observed {gauge} vertices on the panel"
         assert g.page.locator("#heliChip").bounding_box() is None, "Expected no Descend chip on a desktop"
         # forward stick: speed builds up and leans the nose down; centring the stick levels the machine off
         g.page.keyboard.down("w")
@@ -3426,6 +3432,7 @@ class TestTowerElevators:
         finally:
             g.page.keyboard.up("w")
         assert g.ev("Math.hypot(HELI.vx,HELI.vz)>4"), "Expected the machine to gather speed rather than jump to it"
+        assert g.ev("HELI.spd>4"), f"Expected the airspeed gauge to read the flight, observed {g.ev('HELI.spd')}"
         g.wait("HELI.tilt<.02", "the nose to level off once the stick centres", timeout=8000)
         g.ev("Object.assign(HELI,{x:HELI_HOME[0],z:HELI_HOME[2],vx:0,vz:0})")
         g.page.keyboard.down("ArrowDown")

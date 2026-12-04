@@ -172,7 +172,7 @@ function liftDraw(){
 /* The helicopter starts on the Burj Al Arab helipad. */
 const HELI=(()=>{
  const l=lmOf('sail'),at=[];lm2w(l,0,-12,at);
- return{x:at[0]+.5,y:l.y0+ARAB_PAD+1,z:at[1]+.5,yaw:Math.PI-l.o*Math.PI/2,on:false,landed:false,descend:false,up:false,vx:0,vy:0,vz:0,tilt:0,agl:0,hdg:0};
+ return{x:at[0]+.5,y:l.y0+ARAB_PAD+1,z:at[1]+.5,yaw:Math.PI-l.o*Math.PI/2,on:false,landed:false,descend:false,up:false,vx:0,vy:0,vz:0,tilt:0,agl:0,hdg:0,spd:0};
 })();
 const HELI_HOME=[HELI.x,HELI.y,HELI.z];
 function heliNear(){
@@ -230,7 +230,7 @@ function heliStep(dt){
  HELI.yaw=player.yaw;heliSeat();
  /* skids on solid ground land it: no Land press, no landing mode */
  HELI.landed=heliGrounded();
- HELI.agl=heliAgl();HELI.hdg=(((-player.yaw*180/Math.PI)%360)+360)%360;
+ HELI.agl=heliAgl();HELI.hdg=(((-player.yaw*180/Math.PI)%360)+360)%360;HELI.spd=Math.hypot(HELI.vx,HELI.vz);
 }
 let heliUi=null;
 /* height above the first solid block under the skids, not sea level */
@@ -250,13 +250,13 @@ function heliHud(){
  else{updateMode();$('btnJump').textContent='Jump'}
 }
 function heliDraw(){
- if(Math.hypot(HELI.x-player.x,HELI.z-player.z)>farFog||botN+780>botGeo.length/7)return;
+  if(Math.hypot(HELI.x-player.x,HELI.z-player.z)>farFog||botN+2600>botGeo.length/7)return;
  const b=HELI,white=[.93,.94,.93],blue=[.09,.40,.65],dark=[.13,.17,.20];
  if(!b.on){
   part(b,0,.82,0,.69,.60,1.23,white);part(b,0,1.00,-.80,.62,.38,.43,blue);part(b,0,.47,0,.74,.17,1.22,blue);
  }else{
   /* the cabin sits at the edge of the view and the floor centre is a bare glass frame, so the ground stays in sight */
-  const trim=[.24,.27,.28],panel=[.09,.11,.12],leather=[.34,.25,.19],face=[.05,.08,.09],brass=[.78,.62,.30],red=[.72,.17,.14],gold=[.62,.50,.26];
+  const trim=[.24,.27,.28],panel=[.09,.11,.12],leather=[.34,.25,.19],brass=[.78,.62,.30],red=[.72,.17,.14],gold=[.62,.50,.26];
   part(b,0,.43,-1.20,.72,.02,.03,dark);part(b,0,.43,1.20,.72,.02,.03,dark);
   part(b,-.72,.43,0,.03,.02,1.20,dark);part(b,.72,.43,0,.03,.02,1.20,dark);
   for(const s of [-1,1]){
@@ -267,24 +267,53 @@ function heliDraw(){
   }
   part(b,0,1.56,.10,.60,.035,.52,trim);
   for(let i=0;i<4;i++)part(b,-.34+i*.226,1.52,.10,.048,.02,.048,i?gold:red);
-  /* console: low and narrow, with two round dials that read the height and the way the machine is facing */
-  part(b,0,.63,-1.02,.30,.09,.03,panel);
-  part(b,0,.68,-.78,.33,.035,.20,panel);
-  part(b,0,.665,-.47,.19,.02,.09,panel);
-  for(let i=0;i<3;i++)part(b,-.10+i*.10,.692,-.47,.022,.008,.022,[.55,.56,.50]);
-  const dial=(x,z,r,ang,tint)=>{
-   const cs=Math.cos(b.yaw),sn=Math.sin(b.yaw),d=r*.92;
-   for(let i=0;i<8;i++){
-    const a=i*Math.PI/4,vx=Math.cos(a)*d,vz=Math.sin(a)*d;
-    part({x:b.x+vx*cs+vz*sn,y:b.y,z:b.z-vx*sn+vz*cs,yaw:b.yaw-(a+Math.PI/2)},0,.702,0,r*.42,.006,r*.14,gold);
+  /* center console: the panel leans back at the pilot, so the three gauges face the eye instead of lying flat */
+  part(b,0,.60,-.88,.34,.12,.16,panel);
+  part(b,0,.705,-.52,.30,.03,.15,panel);
+  for(let i=0;i<3;i++)part(b,-.09+i*.09,.718,-.52,.022,.008,.022,[.55,.56,.50]);
+  part(b,0,.945,-.93,.55,.018,.15,panel);
+  const PY=.775,PZ=-.775,pt=1.02,su=Math.sin(pt),cu=Math.cos(pt),TAU=Math.PI*2;
+  const cs=Math.cos(b.yaw),sn=Math.sin(b.yaw);
+  /* a point on the panel: x across, u up the face, w out of it towards the pilot */
+  const pp=(x,u,w)=>[x,PY+u*su+w*cu,PZ-u*cu+w*su];
+  const tri=(p1,p2,p3,col,sh)=>{
+   if((botN+3)*7>botGeo.length)return;
+   const am=partAmb||sky.amb,q=[p1[0],p1[1],p1[2],p2[0],p2[1],p2[2],p3[0],p3[1],p3[2]];
+   for(let i=0;i<9;i+=3){
+    const o=botN*7,X=q[i],Y=q[i+1],Z=q[i+2];
+    botGeo[o]=b.x+X*cs+Z*sn;botGeo[o+1]=b.y+Y;botGeo[o+2]=b.z-X*sn+Z*cs;
+    botGeo[o+3]=col[0]*sh*am[0];botGeo[o+4]=col[1]*sh*am[1];botGeo[o+5]=col[2]*sh*am[2];botGeo[o+6]=1;botN++;
    }
-   part(b,x,.699,z,r*.68,.004,r*.68,face);
-   const cx=b.x+x*cs+z*sn,cz=b.z-x*sn+z*cs;
-   part({x:cx,y:b.y,z:cz,yaw:b.yaw-ang},r*.26,.706,0,r*.34,.005,r*.04,tint);
-   part(b,x,.704,z,r*.09,.006,r*.09,brass);
   };
-  dial(-.115,-.80,.072,-(HELI.agl%50)/50*Math.PI*2,red);
-  dial(.115,-.80,.072,-HELI.hdg*Math.PI/180,[.86,.88,.84]);
+  const quad=(p1,p2,p3,p4,col,sh)=>{tri(p1,p2,p3,col,sh);tri(p1,p3,p4,col,sh)};
+  const W=.50,H=.185,D=.06,edge=[.14,.16,.17];
+  quad(pp(-W,H,0),pp(W,H,0),pp(W,-H,0),pp(-W,-H,0),panel,.55);
+  quad(pp(-W,H,0),pp(W,H,0),pp(W,H,-D),pp(-W,H,-D),edge,.7);
+  quad(pp(-W,-H,0),pp(W,-H,0),pp(W,-H,-D),pp(-W,-H,-D),edge,.5);
+  quad(pp(-W,H,0),pp(-W,-H,0),pp(-W,-H,-D),pp(-W,H,-D),edge,.55);
+  quad(pp(W,H,0),pp(W,-H,0),pp(W,-H,-D),pp(W,H,-D),edge,.55);
+  /* one dial: brass bezel, black face, twelve ticks, a needle and a hub */
+  const dial=(gx,ang,needle,ring)=>{
+   const R=.118,face=[.05,.06,.07],pt2=(a,r,w)=>pp(gx+Math.cos(a)*r,Math.sin(a)*r,w),c0=pp(gx,0,.006),c1=pp(gx,0,.016);
+   for(let i=0;i<20;i++){
+    const a0=i/20*TAU,a1=(i+1)/20*TAU;
+    tri(c0,pt2(a0,R,.006),pt2(a1,R,.006),ring,.9);
+    tri(c1,pt2(a0,R*.8,.016),pt2(a1,R*.8,.016),face,1.25);
+   }
+   for(let i=0;i<12;i++){
+    const a=i/12*TAU,ca=Math.cos(a),sa=Math.sin(a),hw=i%3?.011:.018,r0=R*(i%3?.56:.5),r1=R*(i%3?.72:.8);
+    quad(pp(gx+ca*r0+sa*hw,sa*r0-ca*hw,.02),pp(gx+ca*r0-sa*hw,sa*r0+ca*hw,.02),
+         pp(gx+ca*r1-sa*hw,sa*r1+ca*hw,.02),pp(gx+ca*r1+sa*hw,sa*r1-ca*hw,.02),[.93,.95,.9],1.1);
+   }
+   const dx=Math.sin(ang),du=Math.cos(ang);
+   quad(pp(gx-du*.022,dx*.022,.026),pp(gx+dx*R*.72-du*.007,du*R*.72+dx*.007,.026),
+        pp(gx+dx*R*.72+du*.007,du*R*.72-dx*.007,.026),pp(gx+du*.022,-dx*.022,.026),needle,1.3);
+   const hub=pp(gx,0,.03);
+   for(let i=0;i<8;i++)tri(hub,pt2(i/8*TAU,R*.22,.03),pt2((i+1)/8*TAU,R*.22,.03),brass,1.15);
+  };
+  dial(-.30,-2.36+clamp(HELI.spd/15,0,1)*4.72,[.96,.97,.94],brass);
+  dial(0,-2.36+(HELI.agl%50)/50*4.72,red,[.72,.55,.26]);
+  dial(.30,HELI.hdg*Math.PI/180,[.95,.94,.9],[.66,.50,.24]);
  }
  part(b,0,.83,1.53,.16,.16,1.17,white);
  part(b,0,1.14,2.48,.11,.45,.29,blue);
