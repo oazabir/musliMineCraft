@@ -129,3 +129,10 @@ Context: The dials added in the previous change lay flat on a low console, so fr
 Change: the cockpit console now carries a panel tilted back about 58 degrees at the eye, with three round gauges drawn as flat geometry through a small `tri`/`quad` helper in `heliDraw` (brass bezel disc, dark face, twelve printed ticks, a needle and a hub): airspeed left, altimeter centre in red, heading right in white. `heliStep` keeps `HELI.spd` with the way on, so the airspeed needle reads the real flight instead of a fixed value. A glare shield sits over the panel top, the switch row moved to the knee panel and the pedestal underneath holds the panel up.
 Test: the helicopter test now counts the vertices `heliDraw` puts on the panel area inside the cabin (over 500) and asserts `HELI.spd` tracks the gathered speed.
 Future: no printed numbers or scale arcs (the blob renderer has no text), and the airspeed gauge tops out at 15 m/s; a needle for vertical speed would need another face.
+
+## 2026-12-04: Lettered THR / ALT / DIR over the cockpit gauges
+Keywords: helicopter, cockpit, instruments, gauges, labels, THR, ALT, DIR, heliDraw, panel, 5h-lifts, test_helipad_helicopter_flies_from_the_cockpit_and_lands_on_its_own
+Context: the three gauges on the tilted panel had no captions, so a pilot could not tell which needle was airspeed, height or direction.
+Change: `heliDraw` now draws a small stencilled label above each dial (THR over the airspeed gauge, ALT over the red altimeter, DIR over the white heading needle) as thick bars on a 3x5 grid through the same `quad` helper, in the panel's top margin. The draw guard rose from 2600 to 3000 vertices so the labels and dials still fit.
+Test: the helicopter test now counts the vertices in the label band above the dials (over 150) as well as the panel vertices.
+Future: the letters are bars rather than a font, so only the six shapes they need exist; no other captions can be written on the panel.

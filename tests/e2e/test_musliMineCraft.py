@@ -3424,6 +3424,12 @@ class TestTowerElevators:
             if(y>.68&&y<1&&Math.abs(x)<.62&&Math.abs(z)<1.15)n++}
           botN=s;return n})()""")
         assert gauge > 500, f"Expected the cockpit dials in 3D, observed {gauge} vertices on the panel"
+        # a stencilled label sits over each dial, inside the panel's top margin
+        caps = g.ev("""(()=>{const s=botN;botN=0;heliDraw();let n=0;
+          for(let i=0;i<botN;i++){const x=botGeo[i*7]-HELI.x,y=botGeo[i*7+1]-HELI.y,z=botGeo[i*7+2]-HELI.z;
+            if(y>.87&&y<.92&&Math.abs(x)<.62&&z<-.70&&z>-1.05)n++}
+          botN=s;return n})()""")
+        assert caps > 150, f"Expected THR ALT DIR over the dials, observed {caps} vertices in the label band"
         assert g.page.locator("#heliChip").bounding_box() is None, "Expected no Descend chip on a desktop"
         # forward stick: speed builds up and leans the nose down; centring the stick levels the machine off
         g.page.keyboard.down("w")

@@ -250,7 +250,7 @@ function heliHud(){
  else{updateMode();$('btnJump').textContent='Jump'}
 }
 function heliDraw(){
-  if(Math.hypot(HELI.x-player.x,HELI.z-player.z)>farFog||botN+2600>botGeo.length/7)return;
+  if(Math.hypot(HELI.x-player.x,HELI.z-player.z)>farFog||botN+3000>botGeo.length/7)return;
  const b=HELI,white=[.93,.94,.93],blue=[.09,.40,.65],dark=[.13,.17,.20];
  if(!b.on){
   part(b,0,.82,0,.69,.60,1.23,white);part(b,0,1.00,-.80,.62,.38,.43,blue);part(b,0,.47,0,.74,.17,1.22,blue);
@@ -314,6 +314,21 @@ function heliDraw(){
   dial(-.30,-2.36+clamp(HELI.spd/15,0,1)*4.72,[.96,.97,.94],brass);
   dial(0,-2.36+(HELI.agl%50)/50*4.72,red,[.72,.55,.26]);
   dial(.30,HELI.hdg*Math.PI/180,[.95,.94,.9],[.66,.50,.24]);
+  /* stencilled THR / ALT / DIR above the dials: each letter is a few thick bars on a 3x5 grid */
+  const GL={T:[[0,4,2,4],[1,0,1,4]],H:[[0,0,0,4],[2,0,2,4],[0,2,2,2]],R:[[0,0,0,4],[0,4,1.7,4],[2,3.6,2,2.6],[0,2.3,1.6,2.3],[1.4,2.3,2,0]],
+   A:[[0,0,0,3.4],[2,0,2,3.4],[0,4,2,4],[0,2,2,2]],L:[[0,0,0,4],[0,0,2,0]],D:[[0,0,0,4],[0,4,1.4,4],[2,3.4,2,.6],[0,0,1.4,0]],I:[[1,0,1,4],[0,4,2,4],[0,0,2,0]]};
+  const label=(gx,txt)=>{
+   const U=.011,V=.0086,th=.0072,lt=[.87,.83,.70],n=txt.length;
+   for(let k=0;k<n;k++){
+    const o=gx-n*3*U/2+k*3*U;
+    for(const s of GL[txt[k]]){
+     const x0=o+s[0]*U,y0=.124+s[1]*V,x1=o+s[2]*U,y1=.124+s[3]*V;
+     const dx=x1-x0,dy=y1-y0,len=Math.hypot(dx,dy)||1,nx=-dy/len*th/2,ny=dx/len*th/2;
+     quad(pp(x0+nx,y0+ny,.022),pp(x1+nx,y1+ny,.022),pp(x1-nx,y1-ny,.022),pp(x0-nx,y0-ny,.022),lt,1.15);
+    }
+   }
+  };
+  label(-.30,'THR');label(0,'ALT');label(.30,'DIR');
  }
  part(b,0,.83,1.53,.16,.16,1.17,white);
  part(b,0,1.14,2.48,.11,.45,.29,blue);
