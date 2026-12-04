@@ -81,8 +81,10 @@ function setProj(){
 }
 function mul(o,a,b){for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}}
 function updateCamera(){
- const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw),sp=Math.sin(player.pitch),cp=Math.cos(player.pitch);
+ const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
  cockpit=!!(HELI.on);
+ /* the head goes with the airframe, so the horizon lifts as the machine leans into its speed */
+ const pt=player.pitch-(cockpit?HELI.tilt*.7:0),sp=Math.sin(pt),cp=Math.cos(pt);
  const e=cam.e,w=cam.fw,r=cam.rt,u=cam.up;
  /* cockpit view: the eye sits inside the cabin, just behind the windscreen */
  if(cockpit){e[0]=HELI.x+sy*.18;e[1]=HELI.y+1.06;e[2]=HELI.z+cy*.18}

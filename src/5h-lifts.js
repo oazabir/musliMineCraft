@@ -172,7 +172,7 @@ function liftDraw(){
 /* The helicopter starts on the Burj Al Arab helipad. */
 const HELI=(()=>{
  const l=lmOf('sail'),at=[];lm2w(l,0,-12,at);
- return{x:at[0]+.5,y:l.y0+ARAB_PAD+1,z:at[1]+.5,yaw:Math.PI-l.o*Math.PI/2,on:false,landed:false,descend:false,up:false};
+ return{x:at[0]+.5,y:l.y0+ARAB_PAD+1,z:at[1]+.5,yaw:Math.PI-l.o*Math.PI/2,on:false,landed:false,descend:false,up:false,vx:0,vy:0,vz:0,tilt:0,agl:0,hdg:0};
 })();
 const HELI_HOME=[HELI.x,HELI.y,HELI.z];
 function heliNear(){
@@ -186,10 +186,10 @@ function heliAction(){
  if(HELI.on){
   if(!HELI.landed){toast(touchMode?'Hold Descend to touch down.':'Hold Shift or ↓ to touch down.');return true}
   const exit=heliExitSpot();if(!exit){toast('Land near clear ground to exit.');return true}
-  HELI.on=HELI.landed=HELI.descend=HELI.up=false;
+  HELI.on=HELI.landed=HELI.descend=HELI.up=false;HELI.vx=HELI.vy=HELI.vz=HELI.tilt=0;
   Object.assign(player,{x:exit[0],y:exit[1],z:exit[2],ground:true,hold:false});queueSave();
  }else{
-  HELI.on=true;HELI.descend=HELI.up=false;HELI.landed=heliGrounded();player.yaw=HELI.yaw;player.pitch=0;heliSeat();
+  HELI.on=true;HELI.descend=HELI.up=false;HELI.landed=heliGrounded();HELI.vx=HELI.vy=HELI.vz=HELI.tilt=0;player.yaw=HELI.yaw;player.pitch=0;heliSeat();
   toast(touchMode?'Joystick to fly, Ascend and Descend to change height.':'WASD to fly, ↑ to climb, ↓ to descend, F to get out.');
  }
  input.keys.clear();input.jx=input.jy=0;input.jump=false;
@@ -210,19 +210,29 @@ function heliStep(dt){
  const down=keys.has('shift')||keys.has('pagedown')||keys.has('arrowdown')||HELI.descend;
  const forward=clamp(input.jy+Number(keys.has('w'))-Number(keys.has('s')),-1,1);
  const side=clamp(input.jx+Number(keys.has('d'))-Number(keys.has('a')),-1,1);
- const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
+ const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw),k=Math.min(1,dt*3.2);
  const move=(x,y,z)=>{
   if(y<WL+1||y>680||collides(x,y,z))return false;
   Object.assign(HELI,{x,y,z});return true;
  };
- const dy=up?8:down?-7:0;
- if(dy&&!move(HELI.x,HELI.y+dy*dt,HELI.z)&&dy<0)move(HELI.x,Math.floor(HELI.y),HELI.z);
- move(HELI.x+(-sy*forward+cy*side)*15*dt,HELI.y,HELI.z+(-cy*forward-sy*side)*15*dt);
+ /* thrust builds speed instead of snapping to it, and the machine keeps some way on while the stick centres */
+ HELI.vx+=((-sy*forward+cy*side)*15-HELI.vx)*k;
+ HELI.vz+=((-cy*forward-sy*side)*15-HELI.vz)*k;
+ HELI.vy+=((up?6:down?-6:0)-HELI.vy)*Math.min(1,dt*4.5);
+ if(HELI.vy&&!move(HELI.x,HELI.y+HELI.vy*dt,HELI.z)){
+  if(HELI.vy<0)move(HELI.x,Math.floor(HELI.y),HELI.z);
+  HELI.vy=0;
+ }
+ if(!move(HELI.x+HELI.vx*dt,HELI.y,HELI.z+HELI.vz*dt))HELI.vx=HELI.vz=0;
+ /* the airframe follows the way it is going: nose down under forward thrust, nose up when reversing */
+ const lean=clamp((-HELI.vx*sy-HELI.vz*cy)*.017,-.26,.26);
+ HELI.tilt+=(lean-HELI.tilt)*Math.min(1,dt*4);
  HELI.yaw=player.yaw;heliSeat();
  /* skids on solid ground land it: no Land press, no landing mode */
  HELI.landed=heliGrounded();
+ HELI.agl=heliAgl();HELI.hdg=(((-player.yaw*180/Math.PI)%360)+360)%360;
 }
-let heliUi=null,heliAltTxt=null,heliHdgTxt=null;
+let heliUi=null;
 /* height above the first solid block under the skids, not sea level */
 function heliAgl(){
  const x=Math.floor(HELI.x),z=Math.floor(HELI.z),c=chunkAt(x>>4,z>>4);
@@ -234,26 +244,47 @@ function heliHud(){
  const on=HELI.on,b=$('heliChip');
  b.hidden=on?!HELI.landed:!heliNear();
  if(!b.hidden)b.textContent=on?'Exit helicopter · F':'Fly helicopter · F';
- if(heliUi!==on){
-  heliUi=on;$('heliPanel').hidden=!on;$('selName').style.visibility=on?'hidden':'';
-  if(on){$('btnMode').className='ascend';$('btnMode').textContent='Ascend';$('btnJump').textContent='Descend'}
-  else{updateMode();$('btnJump').textContent='Jump'}
- }
- if(!on)return;
- const a=heliAgl();
- if(a!==heliAltTxt){heliAltTxt=a;$('heliAlt').textContent=a}
- const d=(((-player.yaw*180/Math.PI)%360)+360)%360,n=Math.round(d)%360,c='N NE E SE S SW W NW'.split(' ')[Math.round(n/45)%8],deg=String(n).padStart(3,'0')+'°';
- if(c+deg!==heliHdgTxt){heliHdgTxt=c+deg;$('heliHdg').textContent=c;$('heliDeg').textContent=deg}
+ if(heliUi===on)return;
+ heliUi=on;$('selName').style.visibility=on?'hidden':'';
+ if(on){$('btnMode').className='ascend';$('btnMode').textContent='Ascend';$('btnJump').textContent='Descend'}
+ else{updateMode();$('btnJump').textContent='Jump'}
 }
 function heliDraw(){
- if(Math.hypot(HELI.x-player.x,HELI.z-player.z)>farFog||botN+720>botGeo.length/7)return;
+ if(Math.hypot(HELI.x-player.x,HELI.z-player.z)>farFog||botN+780>botGeo.length/7)return;
  const b=HELI,white=[.93,.94,.93],blue=[.09,.40,.65],dark=[.13,.17,.20];
  if(!b.on){
   part(b,0,.82,0,.69,.60,1.23,white);part(b,0,1.00,-.80,.62,.38,.43,blue);part(b,0,.47,0,.74,.17,1.22,blue);
  }else{
-  /* cockpit: no shell in front of the eye, only the frame of the glass floor so looking down shows the ground */
+  /* the cabin sits at the edge of the view and the floor centre is a bare glass frame, so the ground stays in sight */
+  const trim=[.24,.27,.28],panel=[.09,.11,.12],leather=[.34,.25,.19],face=[.05,.08,.09],brass=[.78,.62,.30],red=[.72,.17,.14],gold=[.62,.50,.26];
   part(b,0,.43,-1.20,.72,.02,.03,dark);part(b,0,.43,1.20,.72,.02,.03,dark);
   part(b,-.72,.43,0,.03,.02,1.20,dark);part(b,.72,.43,0,.03,.02,1.20,dark);
+  for(const s of [-1,1]){
+   part(b,s*.73,.84,-.10,.03,.05,.95,trim);
+   part(b,s*.73,1.26,-.60,.028,.32,.03,trim);
+   part(b,s*.735,.95,.30,.018,.018,.34,gold);
+   part(b,s*.55,.45,.30,.14,.01,.45,leather);
+  }
+  part(b,0,1.56,.10,.60,.035,.52,trim);
+  for(let i=0;i<4;i++)part(b,-.34+i*.226,1.52,.10,.048,.02,.048,i?gold:red);
+  /* console: low and narrow, with two round dials that read the height and the way the machine is facing */
+  part(b,0,.63,-1.02,.30,.09,.03,panel);
+  part(b,0,.68,-.78,.33,.035,.20,panel);
+  part(b,0,.665,-.47,.19,.02,.09,panel);
+  for(let i=0;i<3;i++)part(b,-.10+i*.10,.692,-.47,.022,.008,.022,[.55,.56,.50]);
+  const dial=(x,z,r,ang,tint)=>{
+   const cs=Math.cos(b.yaw),sn=Math.sin(b.yaw),d=r*.92;
+   for(let i=0;i<8;i++){
+    const a=i*Math.PI/4,vx=Math.cos(a)*d,vz=Math.sin(a)*d;
+    part({x:b.x+vx*cs+vz*sn,y:b.y,z:b.z-vx*sn+vz*cs,yaw:b.yaw-(a+Math.PI/2)},0,.702,0,r*.42,.006,r*.14,gold);
+   }
+   part(b,x,.699,z,r*.68,.004,r*.68,face);
+   const cx=b.x+x*cs+z*sn,cz=b.z-x*sn+z*cs;
+   part({x:cx,y:b.y,z:cz,yaw:b.yaw-ang},r*.26,.706,0,r*.34,.005,r*.04,tint);
+   part(b,x,.704,z,r*.09,.006,r*.09,brass);
+  };
+  dial(-.115,-.80,.072,-(HELI.agl%50)/50*Math.PI*2,red);
+  dial(.115,-.80,.072,-HELI.hdg*Math.PI/180,[.86,.88,.84]);
  }
  part(b,0,.83,1.53,.16,.16,1.17,white);
  part(b,0,1.14,2.48,.11,.45,.29,blue);

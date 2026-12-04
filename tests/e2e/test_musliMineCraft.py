@@ -3393,9 +3393,11 @@ def _walk_into_gate(g, i):
 
 class TestTowerElevators:
     def test_helipad_helicopter_flies_from_the_cockpit_and_lands_on_its_own(self, desktop):
-        """The eye sits inside a wide cabin with instruments, the arrows change height, and the skids touching the pad
-        land the machine by themselves with no Descend chip on a desktop."""
+        """The eye sits inside a wide cabin whose dials are part of the machine (no HUD instruments while walking or
+        flying), the arrows change height, thrust builds speed and leans the nose, and the skids touching the pad land
+        the machine by themselves with no Descend chip on a desktop."""
         g = desktop
+        assert g.ev("document.getElementById('heliPanel')===null"), "Expected no instruments HUD while walking"
         g.ev("""(()=>{const [x,y,z]=HELI_HOME;forceLoad(x>>4,z>>4,2);
           Object.assign(player,{x,y,z:z+2,vx:0,vy:0,vz:0,hold:false,ground:true});})()""")
         g.page.keyboard.press("f")
@@ -3408,22 +3410,31 @@ class TestTowerElevators:
         finally:
             g.page.keyboard.up("ArrowUp")
         g.wait("!HELI.landed", "the helicopter to leave the pad")
-        g.wait("document.getElementById('heliChip').hidden&&!document.getElementById('heliPanel').hidden",
-               "the instruments to replace the chip in the air")
+        assert g.ev("document.getElementById('heliChip').hidden"), "Expected the chip hidden in the air"
+        assert g.ev("document.getElementById('heliPanel')===null"), "Expected no instruments HUD in the air"
         cam = g.ev("(()=>({d:Math.hypot(cam.e[0]-HELI.x,cam.e[2]-HELI.z),y:cam.e[1]-HELI.y,wide:cam.ty/Math.tan(fovY/2)}))()")
         assert cam["d"] < .5 and .7 < cam["y"] < 1.5, f"Expected the eye inside the cockpit, observed {cam}"
         assert cam["wide"] > 1.3, f"Expected a wide cockpit view, observed {cam}"
-        ins = g.ev("(()=>({alt:+document.getElementById('heliAlt').textContent,hdg:document.getElementById('heliHdg').textContent,deg:document.getElementById('heliDeg').textContent}))()")
-        assert ins["alt"] >= 2, f"Expected the altimeter to read the height above the pad, observed {ins}"
-        assert ins["hdg"] in ("N", "NE", "E", "SE", "S", "SW", "W", "NW") and ins["deg"].endswith("°"), f"Expected a compass heading, observed {ins}"
+        ins = g.ev("(()=>({agl:HELI.agl,hdg:HELI.hdg}))()")
+        assert ins["agl"] >= 2, f"Expected the dials to read the height above the pad, observed {ins}"
+        assert 0 <= ins["hdg"] < 360, f"Expected a compass heading for the dial, observed {ins}"
         assert g.page.locator("#heliChip").bounding_box() is None, "Expected no Descend chip on a desktop"
+        # forward stick: speed builds up and leans the nose down; centring the stick levels the machine off
+        g.page.keyboard.down("w")
+        try:
+            g.wait("HELI.tilt>.06", "the nose to lean into the forward flight", timeout=8000)
+        finally:
+            g.page.keyboard.up("w")
+        assert g.ev("Math.hypot(HELI.vx,HELI.vz)>4"), "Expected the machine to gather speed rather than jump to it"
+        g.wait("HELI.tilt<.02", "the nose to level off once the stick centres", timeout=8000)
+        g.ev("Object.assign(HELI,{x:HELI_HOME[0],z:HELI_HOME[2],vx:0,vz:0})")
         g.page.keyboard.down("ArrowDown")
         try:
             g.wait("HELI.landed", "the down arrow to bring it back to the pad", timeout=15000)
         finally:
             g.page.keyboard.up("ArrowDown")
         assert g.ev("HELI.y===HELI_HOME[1]"), f"Expected the pad height {g.ev('HELI_HOME[1]')}, observed {g.ev('HELI.y')}"
-        assert g.ev("document.getElementById('heliAlt').textContent") == "0", "Expected the altimeter to read 0 on the pad"
+        assert g.ev("HELI.agl") == 0, f"Expected the altimeter needle at 0 on the pad, observed {g.ev('HELI.agl')}"
         txt = g.ev("document.getElementById('heliChip').textContent")
         assert "Exit" in txt, f"Expected an exit chip after the automatic landing, observed {txt!r}"
         g.page.keyboard.press("f")
