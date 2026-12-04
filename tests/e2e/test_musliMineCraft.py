@@ -3400,6 +3400,12 @@ class TestTowerElevators:
         assert g.ev("document.getElementById('heliPanel')===null"), "Expected no instruments HUD while walking"
         g.ev("""(()=>{const [x,y,z]=HELI_HOME;forceLoad(x>>4,z>>4,2);
           Object.assign(player,{x,y,z:z+2,vx:0,vy:0,vz:0,hold:false,ground:true});})()""")
+        # the parked machine is an airframe, not a box: a lofted fuselage, tail boom, fin and skids
+        hull = g.ev("""(()=>{const s=botN;botN=0;heliDraw();let n=0;
+          for(let i=0;i<botN;i++){const x=botGeo[i*7]-HELI.x,y=botGeo[i*7+1]-HELI.y,z=botGeo[i*7+2]-HELI.z;
+            if(y>.2&&y<1.75&&Math.abs(x)<.85&&z>-1.7&&z<3)n++}
+          botN=s;return n})()""")
+        assert hull > 800, f"Expected a lofted airframe, observed {hull} vertices on the parked helicopter"
         g.page.keyboard.press("f")
         assert g.ev("HELI.on") and g.ev("HELI.landed"), "Expected boarding on the pad to count as landed"
         txt = g.ev("document.getElementById('heliChip').textContent")
