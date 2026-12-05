@@ -397,3 +397,13 @@ Context: the lane's floor was plain marble right through the green middle, so no
 Change: `haramSaee` lays a one-block green line across the lane's plain floor at `|lz| === SAEE_MID`, the two starts of the green middle, so the checkpoint sits directly under the ends of the ceiling strips. The rock, the trench, the paving and the rest of the floor are untouched.
 
 Test: `test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba` reads green on the floor at `lz ±8` and marble a block either side of it; `test_the_green_crown_and_ceiling_strip_light_the_masaa` checks both green markers and keeps the plain floor between them.
+
+## 2026-12-05: Green floor between the checkpoints and glowing light strips in the ceiling
+
+Keywords: haram, Saee, Masaa, green, tiles, floor, ground, run, checkpoint, light, lights, strips, ceiling, roof, glow, glow tile, B.GLOW, T.GLOWG, emissive, emis, def, glaze, SAEE_MID, SAEE_TOP, haramSaee, test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba, test_the_green_crown_and_ceiling_strip_light_the_masaa
+
+Context: the checkpoint lines were one green block wide, so only the two starts of the run showed green and the floor between them stayed plain marble; and the ceiling's green strips were ordinary `B.GREEN` tiles, shaded like the rest of the roof, so they only painted green rather than giving light.
+
+Change: `haramSaee`'s floor paints `B.GREEN` over the whole run (`az <= SAEE_MID`) instead of at `az === SAEE_MID` only, so the floor between the two checkpoints is green up to the lines at either end and plain `B.MARBLE` from `|lz|` 9 outward. The ceiling's three strips (`lx 35..36`, `38..39`, `41..42`) are cut from a new block `B.GLOW` ("Green light", id 50) whose texture `T.GLOWG` is the same green glaze as `B.GREEN` but is defined with kind `'e'`, so `DEFS[...].emis` is true and the mesher burns it full bright: the strips glow over the run at any time of day. The crown, the rock, the rail, the trench and the paving are untouched, and `B.GREEN` itself stays an ordinary tile, so no other green in the game changes.
+
+Test: `test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba` reads green across the run's floor (`lane`, `floor`, `short`, both marks) and marble just past it, and reads the ceiling strip as `B.GLOW` with `DEFS[B.GLOW].emis` true and `DEFS[B.GREEN].emis` false; `test_the_green_crown_and_ceiling_strip_light_the_masaa` checks the three strips are `B.GLOW` and the green floor runs between the two marks.

@@ -395,16 +395,17 @@ function haramSaee(lx,y,lz){
   if(court<=SAEE_TRENCH)return y===-5?B.STONE:B.AIR;
  }
  /* the floor: the rock's buried base, the trench's mouth and the round paving are all it carries;
-    the lane between the two hills is plain marble, but a green line crosses it at each end of the
-    green middle, the checkpoint where the run begins, so the pace changes are drawn on the ground */
- if(y===0)return court<=SAEE_FOOT?B.STONE:court<=SAEE_TRENCH?B.AIR:court<=SAEE_PAVE?B.PATH:az===SAEE_MID?B.GREEN:B.MARBLE;
+    the lane between the two hills is plain marble, but the whole run between the two green
+    checkpoints is green, so the pace changes are drawn on the ground */
+ if(y===0)return court<=SAEE_FOOT?B.STONE:court<=SAEE_TRENCH?B.AIR:court<=SAEE_PAVE?B.PATH:az<=SAEE_MID?B.GREEN:B.MARBLE;
  /* the rail at the rim: a two-course fence right round the pit's mouth on the court's paving, so nobody
     steps from the court down into the trench; the green running lane stops at it */
  if(y>0&&y<=2&&az>=30&&az<SAEE_EZ-1&&court>=SAEE_TRENCH&&court<=SAEE_PAVE)return y===1?B.LATTICE:B.LIMEP;
  /* the roof, open over each round end court, with the green light strip down the lane and the crown */
  /* the ceiling: a few green light strips down the middle of the lane (three of them overhead),
-    plain lime panels between them and beyond them toward the two courts */
- if(y===SAEE_TOP)return court<=6.6?B.AIR:az>SAEE_MID?B.LIMEP:lx>=35&&lx<=36||lx>=38&&lx<=39||lx>=41&&lx<=42?B.GREEN:B.LIMEP;
+    plain lime panels between them and beyond them toward the two courts; the strips are cut from
+    the glowing green light so they shed their light over the run rather than just paint it */
+ if(y===SAEE_TOP)return court<=6.6?B.AIR:az>SAEE_MID?B.LIMEP:lx>=35&&lx<=36||lx>=38&&lx<=39||lx>=41&&lx<=42?B.GLOW:B.LIMEP;
  if(y===SAEE_TOP+1)return edge?B.GREEN:B.AIR;
  if(y===SAEE_TOP+2)return edge?B.GREEN:-1;
  if(y>SAEE_TOP+2||y<1)return -1;

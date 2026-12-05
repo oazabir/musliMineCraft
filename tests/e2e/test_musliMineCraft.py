@@ -3826,8 +3826,8 @@ class TestPortals:
         assert abs(r["dx"]) < 5 and abs(r["dz"]) < 5, f"Expected to land on the Saee's lanes, observed {r}"
         assert r["air"] == 0 and r["floor"] != 0 and abs(r["y"] - (r["y0"] + 1)) <= 1, f"Expected to stand on the hall floor, observed {r}"
         assert not r["coll"], f"The player must not land inside blocks, observed {r}"
-        assert r["roof"] == g.ev("B.LIMEP") and r["strip"] == g.ev("B.GREEN"), \
-            f"Expected the hall's roof and its green light strip over the lanes, observed {r}"
+        assert r["roof"] == g.ev("B.LIMEP") and r["strip"] == g.ev("B.GLOW"), \
+            f"Expected the hall's roof and its glowing green light strip over the lanes, observed {r}"
         assert "Saee" in g.ev("document.getElementById('toast').textContent")
 
     def test_signs_and_builders_keep_off_the_gate_pads(self, started):
@@ -4752,15 +4752,16 @@ class TestSaee:
                   crown:at(30,15,3),crownEnd:at(30,16,5),above:at(33,17,3),wideAir:at(36,3,6),wideFloor:at(42,0,6),
                   start:at(38,0,8),startBack:at(38,0,-8),past:at(38,0,9),short:at(38,0,7),
                   kaaba:at(0,3,0),outside:at(20,4,0)}})()""")
-        assert r["light"] == loaded.ev("B.MARBLE") and r["strip"] == loaded.ev("B.GREEN"), \
-            f"Expected the green light strip down the ceiling and plain marble on the ground below, observed {r}"
-        assert r["lane"] == loaded.ev("B.MARBLE") and r["floor"] == loaded.ev("B.MARBLE"), \
-            f"Expected plain marble down the lane and beside it, observed {r}"
+        glow = loaded.ev("B.GLOW")
         green = loaded.ev("B.GREEN")
-        assert r["start"] == green and r["startBack"] == green, \
-            f"Expected a green line on the floor where the run begins at each end of the middle, observed {r}"
-        assert r["past"] != green and r["short"] != green and r["lane"] != green, \
-            f"Expected those green lines to be narrow, not to flood the lane, observed {r}"
+        assert r["strip"] == glow and loaded.ev("DEFS[B.GLOW].emis") and not loaded.ev("DEFS[B.GREEN].emis"), \
+            f"Expected the light strip down the ceiling to emit green light, observed {r}"
+        assert r["light"] == green and r["floor"] == green, \
+            f"Expected the green floor under the light strips, observed {r}"
+        assert r["lane"] == green and r["short"] == green and r["start"] == green and r["startBack"] == green, \
+            f"Expected the whole floor between the two checkpoints to be green, observed {r}"
+        assert r["past"] != green, \
+            f"Expected the green floor to stop at the checkpoint where the run begins, observed {r}"
         assert r["door"] == 0 and r["pier"] != 0, f"Expected open bays between the piers on the mataf side, observed {r}"
         assert r["lowArch"] == loaded.ev("B.ARCH") and r["spandrel"] == loaded.ev("B.MARBLE") and r["glass"] == loaded.ev("B.GLASS"), \
             f"Expected two tiers of arches over the open arcade, observed {r}"
@@ -4813,18 +4814,19 @@ class TestSaee:
                   hill:h(38,1,36),rail:h(38,-4,41),pier:h(30,1,8),
                   gold:[h(38,13,36),h(38,12,36),h(30,1,8),h(45,3,3),h(30,7,3)]}})()""")
         green = loaded.ev("B.GREEN")
+        glow = loaded.ev("B.GLOW")
         gold = loaded.ev("B.GOLD")
         marble = loaded.ev("B.MARBLE")
         assert r["crown"] == green and r["top"] == green and r["ends"] == green and r["inner"] != green, \
             f"Expected one green crown along the roof, observed {r}"
-        assert r["strip"] == green and r["stripA"] == green and r["stripB"] == green, \
-            f"Expected a few green light strips down the middle of the ceiling, observed {r}"
+        assert r["strip"] == glow and r["stripA"] == glow and r["stripB"] == glow, \
+            f"Expected a few light strips down the middle of the ceiling that emit green light, observed {r}"
         assert r["plain"] != green and r["ceiling"] != green and r["stripEnd"] != green and r["stripFar"] != green, \
             f"Expected plain lime panels between the strips and past the middle, observed {r}"
-        assert all(r[k] == marble for k in ["lane", "path", "beside", "midLine", "midPath", "midOuter"]), \
-            f"Expected the lane's floor to be plain marble right through the middle, observed {r}"
-        assert r["midMark"] == green and r["midMarkBack"] == green, \
-            f"Expected a green line on the floor at each start of the green middle, observed {r}"
+        assert all(r[k] == marble for k in ["lane", "path", "beside", "midOuter"]), \
+            f"Expected the lane's floor past the checkpoints to be plain marble, observed {r}"
+        assert r["midMark"] == green and r["midMarkBack"] == green and r["midLine"] == green and r["midPath"] == green, \
+            f"Expected the whole floor between the checkpoints to be green, observed {r}"
         assert all(v != green for v in [r["hill"], r["rail"], r["pier"], r["beside"], r["ceiling"]]), \
             f"Expected no green on the rock, the rail or the marble, observed {r}"
         assert all(v != gold for v in r["gold"]), f"Expected no gold inside the hall, observed {r}"
