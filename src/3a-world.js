@@ -299,14 +299,25 @@ const HARAM_TOWERS=[
  [-68,-4,7,8,47],[-69,-24,6,7,25],[-69,17,6,7,28],
  [-85,-25,6,7,23],[-85,18,6,7,26],[-87,-10,6,6,31],[-87,5,6,6,33]
 ];
+/* White shafts, projecting balconies, a narrow lantern and a gilded finial. */
+function haramMinaret(dx,y,dz){
+ const a=Math.abs(dx),b=Math.abs(dz),r=Math.max(a,b);
+ if(r>3||y<1||y>35)return -1;
+ if(y<=10)return r<=2?(y===1||y===10?B.LIMEP:B.MARBLE):-1;
+ if(y===16||y===23)return r<=3&&a+b<=5?B.ARCH:-1;
+ if(y===17||y===24)return r<=2&&a+b<=3?B.LIMEP:-1;
+ if(y<=25)return r<=2&&a+b<=3?B.MARBLE:-1;
+ if(y<=30)return r<=1?(r===0||y===26||y===30?B.MARBLE:B.LATTICE):-1;
+ if(y<=32)return r<=1?B.MARBLE:-1;
+ return r===0?B.GOLD:-1;
+}
 function haramGate(lx,y,lz){
  for(const [name,nx,nz,depth,center] of HARAM_GATES){
   const d=lx*nx+lz*nz,a=(nx?lz:lx)-center,w=Math.abs(a);
-  if(d<29||d>depth+6||w>10)continue;
-  if(d>=depth-2&&d<=depth+2&&(Math.abs(w-8)<=1)){
-   if(y<=19)return y%5===0?B.LIMEP:B.MARBLE;
-   if(y<=31&&w===8&&Math.abs(d-depth)<=1)return y>=29?B.GOLD:y%4===0?B.LIMEP:B.MARBLE;
+  if(d>=depth-3&&d<=depth+3&&w>=5&&w<=11){
+   const tower=haramMinaret(d-depth,y,w-8);if(tower>=0)return tower;
   }
+  if(d<29||d>depth+6||w>10)continue;
   const arch=Math.min(Math.abs(a),Math.abs(a-5),Math.abs(a+5));
   if(d>=depth-1&&d<=depth+2&&w<=7){
    if(y===0)return w===2||w===3?B.LIMEP:B.PATH;
@@ -413,15 +424,16 @@ function haramRing(lx,y,lz){
  if(y===4||y===9)return B.ARCH;
  return B.AIR;
 }
-/* small domes along the gallery roofs, one of the model's clearest sights from above */
+/* small domes along the gallery roofs, one of the model's clearest sights from above; the galleries have an
+   upper deck now, so the domes sit on that roof (y 17) and rise three courses above it */
 function haramDomes(lx,y,lz){
- if(y<10||y>13)return -1;
+ if(y<17||y>20)return -1;
  for(const [cx,cz] of HARAM_DOMES){
   const r=Math.hypot(lx-cx,lz-cz);
   if(r>4)continue;
-  if(y===10)return r>3?B.LIMEP:B.MARBLE;
-  if(y===11)return r>2.4?B.LIMEP:B.MARBLE;
-  if(y===12)return r>1.4?B.LIMEP:B.TURQ;
+  if(y===17)return r>3?B.LIMEP:B.MARBLE;
+  if(y===18)return r>2.4?B.LIMEP:B.MARBLE;
+  if(y===19)return r>1.4?B.LIMEP:B.TURQ;
   return r<1?B.GOLD:-1;
  }
  return -1;
@@ -438,6 +450,10 @@ function haram(l,lx,y,lz){
  /* broad marble mataf with the northern expansion and its four minarets */
  if(y===0){if(m<=56)return m>=54?B.ARCH:(m>21&&(lx%8===0||lz%8===0)?B.PATH:B.MARBLE);
   return lx>=-95&&lx<-56&&az<=33?(lx%5===0||lz%5===0?B.PATH:B.MARBLE):-1}
+ if(ax>=37&&ax<=43&&lz<=-28){
+  const tower=haramMinaret(ax-40,y,Math.abs(lz+41)-10);
+  if(tower>=0)return tower;
+ }
  /* King Abdullah expansion: wide prayer halls, roof terraces and colonnades */
  if(lz>=-53&&lz<=-29&&ax<=42){
   if(y===1||y===2){if(ax<=40&&lz>=-51&&lz<=-31)return y===1?B.MARBLE:B.LIMEP}
@@ -445,7 +461,17 @@ function haram(l,lx,y,lz){
    if(ax>=40||lz===-52||lz===-30||col)return y%6===0?B.ARCH:B.MARBLE}
   if(y===15&&ax<=40&&lz>=-52&&lz<=-30)return B.LIMEP;
   if(y>=16&&y<=18&&(ax>=39||lz===-52||lz===-30))return y===18?B.ARCH:B.MARBLE;
-  if(y===19&&ax<=40)return B.GOLD;
+  if(y===19&&(ax===40||lz===-52||lz===-30))return B.ARCH;
+  if(y>=16&&y<=22&&ax<=30&&lz>=-48&&lz<=-34){
+   const dom=dome((lx+10)%20-10,y-16,lz+41,5,B.MARBLE,B.LIMEP);
+   if(dom>=0)return dom;
+  }
+ }
+ /* The west expansion is crowned by three ceramic domes above King Fahd Gate. */
+ if(lx>=-51&&lx<=-41&&lz>=4&&lz<=34&&y>=17&&y<=23){
+  const dz=lz-19,center=Math.round(dz/10)*10;
+  const dom=dome(lx+46,y-17,dz-center,4,B.MARBLE,B.LIMEP);
+  if(dom>=0)return dom;
  }
  /* The east, west and south prayer galleries wrap the open mataf. */
  if((ax>=34&&ax<=52&&lz>=-31&&lz<=52)||(lz>=34&&lz<=52&&ax<=52)){
@@ -454,7 +480,18 @@ function haram(l,lx,y,lz){
   const entrance=depth===52&&Math.abs(along)<=3;
   if(y===0)return B.MARBLE;
   if(y===9)return B.LIMEP;
-  if(y===10)return depth===34||depth===52?B.ARCH:-1;
+  if(y===17)return B.LIMEP;
+  if(y===18)return depth===34||depth===52?B.ARCH:-1;
+  if(y===10&&depth===34)return B.LATTICE;
+  if(y>=10&&y<=16){
+   const arch=Math.min(bay,8-bay);
+   if(depth===34||depth===52){
+    if(post||y>=15&&arch<3||y===16&&arch===3)return y===16?B.ARCH:B.MARBLE;
+    if(depth===52&&y===10)return B.LATTICE;
+   }
+   if(depth===42&&bay===4&&y===16)return B.LANTERN;
+   return B.AIR;
+  }
   if(y>0&&y<9){
    if(entrance&&y<=5)return B.AIR;
    if(post&&(depth===34||depth===42||depth===52))return y===1||y===7?B.ARCH:B.MARBLE;
@@ -463,11 +500,6 @@ function haram(l,lx,y,lz){
    if(depth===42&&bay===4&&y===8)return B.LANTERN;
    return B.AIR;
   }
- }
- /* expansion minarets at the north corners */
- if((ax===39||ax===41)&&(lz===-51||lz===-31)){
-  if(y>=2&&y<=27)return y%6===0?B.ARCH:B.MARBLE;
-  if(y===28)return B.GOLD;if(y===29)return B.TURQ;if(y===30)return B.GOLD;
  }
  /* the Kaaba: the gold band round the top of the kiswah and the gold door on its east face */
  if(ax<=3&&az<=3&&y>=1&&y<=8)return y===6||y===7?B.GOLD:lx===3&&az<=1&&y<=3?B.GOLD:B.STONE;
@@ -490,6 +522,8 @@ const LMT={
  petra:{fn:petraTreasury,p:()=>({hx:19,hz:20,h:27,top:27,ymin:0})},
  kuwait:{fn:kuwaitTowers,p:()=>({hx:20,hz:15,h:31,top:31,y0:15,ymin:-1})},
  hegra:{fn:hegraTomb,p:()=>({hx:12,hz:15,h:24,top:24,ymin:0})},
+ aquarium:{fn:dubaiAquarium,p:()=>({hx:23,hz:34,h:22,ymin:0})},
+ palace:{fn:ownersPalace,p:()=>({hx:46,hz:43,h:29,ymin:0})},
  showcase:{fn:showcaseTower,p:()=>({hx:SHOW_HX,hz:SHOW_HX,h:SHOW_TOP,top:SHOW_TOP,y0:15,ymin:0})}
 };
 let lmId=0;
@@ -512,7 +546,8 @@ const FEATURED_LMS=[
  {t:'kuwait',name:'Kuwait Towers',region:'Kuwait City, Kuwait',dx:-525,dz:-615},
  {t:'hegra',name:'Hegra',region:'AlUla, Saudi Arabia',dx:-390,dz:135},
  /* kept last: the stargate hub spreads its gates by index, so new places join at the end */
- {t:'showcase',name:'Showcase Tower',region:'Abu Dhabi, UAE',dx:-102,dz:-104}
+ {t:'showcase',name:'Showcase Tower',region:'Abu Dhabi, UAE',dx:-102,dz:-104},
+ {t:'aquarium',name:'Dubai Aquarium & Underwater Zoo',region:'Dubai, UAE',dx:148,dz:-163}
 ];
 const FIXED=[['mosque',0,3,-108,-29],['mosque',1,2,-30,108],['mosque',2,0,-46,-100],['mosque',3,2,59,95],['museum',0,0,10,-93],['charbagh',0,0,-91,43],['village',0,0,118,21],['caravan',0,0,97,-68],
  ['orchard',0,0,58,62],['vineyard',0,1,-48,62],['flowers',0,0,6,52],
@@ -520,8 +555,8 @@ const FIXED=[['mosque',0,3,-108,-29],['mosque',1,2,-30,108],['mosque',2,0,-46,-1
  ['museum',0,0,-355,-365],['mosque',1,1,-390,-330],['village',0,0,-330,-410],
  /* Saudi Arabia to the west and south-west: oasis town, caravan stop and mosques. */
  ['haram',0,0,-520,245],['mosque',0,0,-520,165],['village',0,0,-620,310],['caravan',0,0,-485,390],['charbagh',0,0,-660,235],['landmarks',0,0,-35,-9],
- ...FEATURED_LMS.map(l=>[l.t,0,l.o||0,l.dx,l.dz])];
-const GATE_HUB={x:981.5,z:1013.5,step:4.76,nx:1,nz:0,y:16,count:4+FEATURED_LMS.length,tx:0,tz:1};
+ ...FEATURED_LMS.map(l=>[l.t,0,l.o||0,l.dx,l.dz]),['palace',0,0,-30,186]];
+const GATE_HUB={x:981.5,z:1018.5,step:4.76,nx:1,nz:0,y:16,count:4+FEATURED_LMS.length,tx:0,tz:1};
 const hubDist=(x,z)=>{const dx=x-GATE_HUB.x,dz=z-GATE_HUB.z,s=dx*GATE_HUB.tx+dz*GATE_HUB.tz,d=dx*GATE_HUB.nx+dz*GATE_HUB.nz;
  return Math.max(Math.abs(s)-(GATE_HUB.count-1)*GATE_HUB.step/2-3,Math.abs(d)-4,0)};
 const SPAWN_PALMS=[[-17,7],[-7,-13],[-21,-10],[-2,12]];

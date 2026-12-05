@@ -963,9 +963,11 @@ def _travel(g, x, z, yaw=-1.5708):
 
 
 class TestWorld:
-    def test_travelling_600_blocks_keeps_chunks_and_memory_bounded(self, started):
+    def test_travelling_600_blocks_keeps_chunks_and_memory_bounded(self, game):
         """Walking (teleporting in steps) 600 blocks at the highest graphics setting never loads more than 330 chunks or 40 MB."""
-        g = started
+        # the real boot: the test boot pins graphics to Low, and this test is about the High setting's peak
+        g = game(PHONE, menu=True)
+        g.start()
         g.freeze_bots()
         g.ev("S.settings.gfx='high';applyGfx();__e2e.peak()")
         for i in range(1, 11):
@@ -1802,6 +1804,50 @@ class TestShowcase:
                    observe="[...document.querySelectorAll('#tags .ntag.sign')].map(d=>d.textContent)", arg=name)
 
 
+class TestAquarium:
+    def test_separate_aquarium_has_tunnel_exhibits_and_reachable_floors(self, loaded):
+        r = loaded.ev("""(()=>{
+          const l=lmOf('aquarium'),at=(x,y,z)=>l.fn(l,x,y,z);
+          const solid=(x,y,z)=>{const b=at(x,y,z);return b>0&&DEFS[b].solid};
+          const clear=(x,y,z)=>!solid(x,y,z)&&!solid(x,y+1,z);
+          const todo=[[0,1,31]],seen=new Set(['0,1,31']);
+          for(let i=0;i<todo.length;i++){
+            const [x,y,z]=todo[i];
+            for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])for(const dy of [0,1,-1]){
+              const a=x+dx,b=y+dy,c=z+dz,key=[a,b,c].join();
+              if(Math.abs(a)>22||c<-29||c>34||b<1||b>14||seen.has(key))continue;
+              if(!(solid(a,b-1,c)||at(a,b-1,c)===B.WATER)||!clear(a,b,c)||dy>0&&!clear(x,b,z)||dy<0&&!clear(a,y,c))continue;
+              seen.add(key);todo.push([a,b,c]);
+            }
+          }
+          return {tunnel:seen.has('0,1,-25')&&at(0,5,0)===B.PANEL_Y&&at(3,3,0)===B.PANEL_X&&at(0,6,0)===B.WATER,
+            floors:[seen.has('12,7,0'),seen.has('0,13,-12')],
+            tanks:AQ_ZONES.map(([x])=>at(x,16,-17)===B.WATER&&at(x,16,-13)===B.PANEL_Z),
+            lift:Array.from({length:13},(_,i)=>at(13,i+1,-8)).every(b=>b===B.WATER),
+            stairs:Array.from({length:12},(_,i)=>at(17,i+1,18-i)).every(b=>b===B.WATER),
+            gate:MAP_PLACES.some(p=>p.x===l.x&&p.z===l.z&&p.gate)};
+        })()""")
+        assert r == {"tunnel": True, "floors": [True, True], "tanks": [True, True, True], "lift": True, "stairs": True, "gate": True}
+
+    def test_water_elevator_rises_and_stairs_can_be_swum(self, started):
+        r = started.ev("""(()=>{
+          const l=lmOf('aquarium');
+          forceLoad(l.x>>4,l.z>>4,2);
+          const put=(x,z)=>Object.assign(player,{x:l.x+x,y:l.y0+1,z:l.z+z,yaw:0,
+            vx:0,vy:0,vz:0,water:false,ground:true,hold:false});
+          input.keys.clear();input.jx=input.jy=0;input.jump=false;
+          put(13.5,-8.5);
+          for(let i=0;i<520;i++)stepPlayer(1/60);
+          const lift=player.y-l.y0;
+          put(17.5,19.5);
+          input.keys.add('w');
+          for(let i=0;i<330;i++)stepPlayer(1/60);
+          input.keys.clear();
+          return {lift,stairs:player.y-l.y0,z:player.z-l.z};
+        })()""")
+        assert r["lift"] > 12 and r["stairs"] >= 12, r
+
+
 class TestMuseum:
     def test_doha_has_additional_art_objects(self, loaded):
         assert loaded.ev("""(()=>{const l=lmOf('dohaMia');return [
@@ -1950,6 +1996,26 @@ class TestDismantle:
 
 
 class TestSaveV3:
+    def test_editor_url_opens_an_editable_world_without_console(self, game):
+        g = game(DESKTOP)
+        root = Path(__file__).resolve().parents[2]
+        g.goto((root / "editor" / "index.html").as_uri())
+        g.wait("typeof playing!=='undefined' && playing && editorActive()",
+               "the browser editor route to enter the world", timeout=60000)
+        assert g.ev("blockAvailable(B.GOLD) && !CON.on && !curModal")
+
+    def test_editor_persists_coordinate_edits_after_reloading(self, started):
+        g = started
+        g.ev("__cmd('/editor'); __cmd('/editor set 1040 40 1040 Gold block'); forceLoad(65,65,0)")
+        assert g.ev("editorActive() && blockAvailable(B.GOLD) && getB(1040,40,1040)===B.GOLD")
+        g.ev("window.__editorSaved=false; saveNow(true,()=>{window.__editorSaved=true})")
+        g.wait("window.__editorSaved", "the world editor change to reach storage")
+        g.page.reload(wait_until="commit")
+        g.ready()
+        g.play()
+        g.ev("forceLoad(65,65,0)")
+        assert g.ev("!editorActive() && getB(1040,40,1040)===B.GOLD")
+
     def test_progress_record_and_chunk_edits_survive_a_reload(self, game):
         g = game(PHONE)
         g.start()
@@ -3639,6 +3705,24 @@ class TestPrayer:
                               completed=True, kept=True, stars=0)
 
 
+class TestOwnersPalace:
+    def test_map_arrival_gold_sign_and_furnished_rooms(self, desktop):
+        g = desktop
+        g.page.keyboard.press("m")
+        g.page.get_by_role("button", name="Travel to The Owners House", exact=True).click()
+        result = g.ev("""(()=>{
+          const l=lmOf('palace'),b=(x,y,z)=>getB(l.x+x,l.y0+y,l.z+z);
+          return {
+            arrival:Math.hypot(player.x-l.x-.5,player.z-l.z-41.5)<2,
+            sign:[18,11].every(y=>b(40,y+4,29)===B.GOLD&&b(-40,y+4,29)===B.GOLD)
+              &&b(-40,18,29)===B.BLUE&&b(40,18,29)===B.GOLD,
+            entry:b(0,1,28)===B.AIR,
+            rooms:l.fn(l,-39,2,-26)===B.MARBLE&&l.fn(l,42,2,1)===B.SHELF&&l.fn(l,6,2,-20)===B.WOOD
+          };
+        })()""")
+        assert all(result.values()), result
+
+
 class TestPortals:
     def test_gates_around_the_start_and_a_gate_home_at_each_place(self, loaded):
         g = loaded
@@ -3647,7 +3731,7 @@ class TestPortals:
         assert [p["name"] for p in start] == [
             "Museum of Islamic Heritage", "Grand Mosque", "Open Air Prison", "Masjid al-Haram and the Kaaba",
             "Burj Khalifa", "Burj Al Arab", "Museum of Islamic Art", "The Treasury at Petra", "Kuwait Towers", "Hegra",
-            "Showcase Tower",
+            "Showcase Tower", "Dubai Aquarium & Underwater Zoo",
         ]
         assert len(P) == 2 * len(start)
         assert len({(p["base"], p["nx"], p["nz"]) for p in start}) == 1, "Spawn gates share one level and face the player"
@@ -3718,7 +3802,7 @@ class TestPortals:
         g = desktop
         g.page.keyboard.press("m")
         g.page.get_by_role("dialog", name="World map").wait_for(state="visible")
-        assert g.ev("mapPins.length === MAP_PLACES.length && mapPins.length === 13")
+        assert g.ev("mapPins.length === MAP_PLACES.length && mapPins.length === 15")
         g.page.keyboard.press("Escape")
         g.page.get_by_role("dialog", name="World map").wait_for(state="hidden")
         g.page.get_by_role("button", name="Expand world map").click()
@@ -3781,7 +3865,17 @@ class TestPortals:
         assert r["name"] == "Landmarks" and r["frontDist"] > 16, f"Expected the hall on the far side of the lake, observed {r}"
         assert r["panel"] > 0 and r["solid"] == -1, f"Expected one rendered back panel with no enclosing block walls, observed {r}"
         assert r["dims"][2] <= 8 and -8 < r["gateDepth"] < -5.5 and abs(r["gap"]-2)<.1, f"Expected a short ticket-booth panel, floor-level gates, and two-block gaps, observed {r}"
-        assert r["gateN"] == 11, f"Expected all eleven destination gates, observed {r}"
+        assert r["gateN"] == 12, f"Expected all twelve destination gates, observed {r}"
+
+    def test_haram_has_open_upper_arcades_and_the_three_western_domes(self, loaded):
+        r = loaded.ev("""(()=>{
+          const l=lmOf('haram'),at=(x,y,z)=>haram(l,x,y,z);
+          return {domes:[9,19,29].map(z=>at(-46,21,z)===B.MARBLE||at(-46,21,z)===B.LIMEP),
+            arcade:at(-34,13,4)===B.AIR&&at(-34,13,8)===B.MARBLE&&at(-34,17,4)===B.LIMEP,  /* the west arcade: the east one is the Masaa */
+            minaret:at(-52,16,30)===B.ARCH&&at(-52,35,27)===B.GOLD,
+            openMataf:at(16,1,0)===-1&&at(16,0,0)===B.MARBLE};
+        })()""")
+        assert r == {"domes": [True, True, True], "arcade": True, "minaret": True, "openMataf": True}
 
     def test_tawaf_uses_slow_bot_figures_with_small_movement_variation(self, started):
         g = started
@@ -4766,7 +4860,7 @@ class TestHaramRecreation:
     def test_the_mataf_is_ringed_by_a_double_arcade_under_domes(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(x,y,z)=>haram(l,x,y,z);
           return {walk:h(-31,5,0),pier:h(-32,3,8),arch:h(-32,4,8),opening:h(-32,2,2),cornice:h(-31,10,0),
-                  parapet:h(-31,11,0),dome:h(-48,11,3),tip:h(-48,13,0),clear:h(-48,14,0),kaaba:h(0,6,0),door:h(3,2,0)}})()""")
+                  parapet:h(-31,11,0),dome:h(-48,18,3),tip:h(-48,20,0),clear:h(-48,21,0),kaaba:h(0,6,0),door:h(3,2,0)}})()""")
         assert r["walk"] == loaded.ev("B.MARBLE") and r["cornice"] == loaded.ev("B.LIMEP"), f"Expected a raised walkway and a cornice, observed {r}"
         assert r["opening"] == 0 and r["pier"] != 0 and r["arch"] != 0, f"Expected piers with open arches, observed {r}"
         assert r["parapet"] != 0, f"Expected a parapet over the arcade, observed {r}"

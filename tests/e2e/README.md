@@ -68,7 +68,8 @@ See `.github/workflows/e2e.yml` in the repo root. One small job checks that `dis
   appears as soon as the spawn ring is built instead of after the menu panorama (about 160 chunks and the
   menu builders), graphics stay on Low, and Play puts the player down at once instead of gliding for a second.
   That is about 3 s instead of 8 s of startup. Tests about the welcome screen, the live panorama or the menu
-  ask for the real boot with `game(..., menu=True)`.
+  ask for the real boot with `game(..., menu=True)`, and so does a test that measures the High graphics setting,
+  because the test boot pins graphics to Low.
 * Chromium starts with `--use-angle=swiftshader` so WebGL works without a GPU.
 * No sleeps for progress: every wait polls a condition with a timeout and, on failure, says what was expected and what was
   observed. The only fixed waits are one "nothing must happen" check in the hidden-page test (800 ms).

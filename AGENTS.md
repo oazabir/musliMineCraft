@@ -51,7 +51,7 @@ E2E_SHARD=2/4 pytest -q              # one quarter (conftest.py; CI runs 1/4 .. 
 pytest -k Bots                       # one group; HEADED=1 to watch
 GAME_URL=https://... pytest -k Startup   # test a deployed build
 ```
-- Tests boot the game with `?e2e=fast` (`E2E_FAST` in `7-ui.js`): the Play button appears as soon as the spawn ring is built, the menu panorama is skipped, graphics stay Low and Play lands at once. Booting is most of a test's run time, so keep new tests on it; a test about the welcome screen, the live panorama or the menu (`__wm`, `wset`, `wtip`, the `live` class) passes `menu=True` and boots the real way.
+- Tests boot the game with `?e2e=fast` (`E2E_FAST` in `7-ui.js`): the Play button appears as soon as the spawn ring is built, the menu panorama is skipped, graphics stay Low and Play lands at once. Booting is most of a test's run time, so keep new tests on it; a test about the welcome screen, the live panorama or the menu (`__wm`, `wset`, `wtip`, the `live` class) passes `menu=True` and boots the real way, and so does a test that measures the High graphics setting, which the test boot pins to Low.
 - Fresh browser context per test. Every test fails on any console error or uncaught exception.
 - No sleeps: poll a condition with a timeout and say expected vs observed. Move game time with the game's own hooks.
 - Desktop pointer lock is rejected in headless Chromium; tests use the no-lock fallback. Real mouse-look is verified by hand.

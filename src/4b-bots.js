@@ -490,7 +490,7 @@ function fillBotGeo(){
  }
  netDraw();
  haramDraw();saeeDraw();
- gzDraw();machinePostDraw();liftDraw();heliDraw();
+ gzDraw();machinePostDraw();liftDraw();heliDraw();aquariumFishDraw();
 }
 function botPick(o,d){
  let best=null,bt=1e9;

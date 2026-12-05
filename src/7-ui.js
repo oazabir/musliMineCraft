@@ -99,7 +99,7 @@ function mapTravel(p){
  if(MG.on)leaveMachinePost();
  const g=p.gate,t=p.travel;
  /* a place inside a building (the Saee) lands in its own hall, on its floor, facing along it */
- const arrived=t?teleport(t.x,t.z,Math.PI,-.08,t.y):g?teleport(g.x+g.nx*2.8,g.z+g.nz*2.8,Math.atan2(-g.nx,-g.nz),-.08,g.base+1):spawnPlayer();
+ const arrived=t?teleport(t.x,t.z,Math.PI,-.08,t.y):g?teleport(g.x+g.nx*2.8,g.z+g.nz*2.8,Math.atan2(-g.nx,-g.nz),-.08,g.base+1):p.arrival?teleport(...p.arrival):spawnPlayer();
  setMapOpen(false);toast(arrived?`Arrived at ${p.name}`:'Could not find a safe place nearby.');
 }
 for(let i=0;i<MAP_PLACES.length;i++){
@@ -126,8 +126,9 @@ function hotbarEnsure(id,keep){
  if(k>=0)hotbar[k]=id;else if(hotbar.length<12)hotbar.push(id);
 }
 let activeSlot=0;
+const blockAvailable=id=>editorActive()||S.unlocked.includes(id)||S.tmp.includes(id);
 function blockSlot(id,n){
- const open=S.unlocked.includes(id)||S.tmp.includes(id),b=document.createElement('button');
+ const open=blockAvailable(id),b=document.createElement('button');
  b.type='button';b.className='slot'+(open?'':' locked')+(id===S.sel?' sel':'');
  b.setAttribute('aria-label',DEFS[id].name+(open?'':' (locked)'));b.title=DEFS[id].name;
  const c=document.createElement('canvas');c.width=c.height=ATS;
@@ -165,11 +166,11 @@ function openInventory(){
 }
 $('btnInventory').onclick=openInventory;
 function selectBlock(id){
- if(!S.unlocked.includes(id)&&!S.tmp.includes(id)){toast(DEFS[id].name+' is locked. Finish missions and open chests to earn it.');return false}
+ if(!blockAvailable(id)){toast(DEFS[id].name+' is locked. Finish missions and open chests to earn it.');return false}
  S.sel=id;S.mode='place';updateMode();buildHotbar();queueSave();return true;
 }
 function cycleBlock(dir){
- const open=hotbar.filter(i=>S.unlocked.includes(i)||S.tmp.includes(i));
+ const open=hotbar.filter(blockAvailable);
  selectBlock(open[(open.indexOf(S.sel)+dir+open.length)%open.length]);
 }
 const TIPS=['Domes can cover a big room with no pillars in the middle.','Tiles repeat in patterns. Count them: a 5 x 5 square holds 25 tiles.','An astrolabe helped travellers find the time and the stars.','Mud brick keeps a house cool, even in the hot desert.','Volume is length x width x height. Try it on a minaret!','Algebra comes from al-jabr, a word in a book from Baghdad.','A mirror line makes a symmetrical gate: the left matches the right.','The Museum of Islamic Heritage has 26 treasures to find.'];
@@ -206,7 +207,7 @@ function startPlay(){
  for(const b of bots)if(b.on&&(Math.hypot(b.x-player.x,b.z-player.z)>26||Math.hypot(b.x-player.x,b.z-player.z)<7))botRespawn(b,player.x,player.z,10,26,undefined,b.i*1.047);
  W.on=false;$('welcome').style.opacity='0';
  const fin=()=>{$('app').classList.remove('pre');$('welcome').style.display='none';$('welcome').style.opacity='';playing=true;glide=null;applyGfx();if(!touchMode)wantLock=true;
-  if(netGuest()){toast('You are in the host\'s world now.')}else if(resumed||SV.has){toast('Welcome back!')}else if(S.mission<MISSIONS.length){missionIntro(false)}else toast('Free building. Have fun!');
+  if(netGuest()){toast('You are in the host\'s world now.')}else if(editorActive()){toast('World editor. Open the block inventory to build.')}else if(resumed||SV.has){toast('Welcome back!')}else if(S.mission<MISSIONS.length){missionIntro(false)}else toast('Free building. Have fun!');
   if(!curModal)relock()};
  if(!E2E_FAST&&Math.hypot(from[0]-to[0],from[2]-to[2])<90&&Math.abs(from[1]-to[1])<40){
   glide={t:0,from,to,fin};player.x=from[0];player.y=from[1];player.z=from[2];player.yaw=from[3];player.pitch=from[4];
@@ -378,7 +379,7 @@ function act(px,py,button){
   if(protectedLandmarkBlock(hit.x,hit.y,hit.z)||portalPad(hit.x,hit.z,0)||machinePostBlock(hit.x,hit.y,hit.z)||liftProtected(hit.x,hit.y,hit.z)){toast('This landmark or post is protected.');return}
   setBlock(hit.x,hit.y,hit.z,0,0);sfx.brk();return;
  }
- if(!S.unlocked.includes(S.sel)&&!S.tmp.includes(S.sel)){toast('That block is locked.');return}
+ if(!blockAvailable(S.sel)){toast('That block is locked.');return}
  const x=hit.x+(hit.ghost?0:hit.n[0]),y=hit.y+(hit.ghost?0:hit.n[1]),z=hit.z+(hit.ghost?0:hit.n[2]);
  if(liftProtected(x,y,z)){toast('Keep the elevator clear.');return}
  const cur=getB(x,y,z);
@@ -495,6 +496,7 @@ function loadStep(now){
  if((m>=mT&&g>=gT)||now-LD.t0>8000){
   /* a test boot shows the buttons as soon as the spawn ring is built; the panorama costs ~2.5 s per test */
   if(E2E_FAST){setProg(1,'Ready');LD.phase='ready';applyGfx();startScreen();return}
+  if(editorPage&&editorActive()){setProg(1,'Ready');LD.phase='ready';startPlay();return}
   /* the live menu scene (grand mosque and its avenue) is loaded before the buttons appear */
   if(!LD.menu){LD.menu=now;W.on=true;W.t=0;W.snap=1;RAD=6;qCx=-9999}
   if(WM.ready||now-LD.menu>9000){setProg(1,'Ready');LD.phase='ready';applyGfx();startScreen()}
@@ -638,7 +640,7 @@ function frame(now){
  else{busyFrame=streamWork(4,2,now)>0;if(now-lastUnload>400){lastUnload=now;unloadFar()}}
  if(beamsDirty&&now-beamsT>300){beamsT=now;rebuildBeams()}
  $('building').style.display=playing&&player.hold?'block':'none';
- drawMap(now);updateCamera();fillBotGeo();updateTags();updateSigns(dt);talbiyyahTick(dt);dohaMiaTitle();museumHud(dt);fillExGeo(now);uiWater();liftHud();heliHud();
+ drawMap(now);updateCamera();fillBotGeo();updateTags();updateSigns(dt);talbiyyahTick(dt);dohaMiaTitle();aquariumLabels();museumHud(dt);fillExGeo(now);uiWater();liftHud();heliHud();
  hitView=null;
  if(playing&&!curModal&&!mapDialog.open){
   let r=null;

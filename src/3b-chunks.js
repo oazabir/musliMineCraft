@@ -125,11 +125,18 @@ function meshChunk(c){
   const pi=(y*18+z+1)*18+x+1,b=PAD[pi];if(!b)continue;
   const df=DEFS[b];
   if(df.kind==='x'){plant(b,x,y,z,df);continue}
+  if(df.panel!==undefined){
+   if(nv[1]>MV-4)continue;
+   const axis=FACES[df.panel].n;
+   for(const q of FPX[df.panel])vtx(1,(x+q[0])*16-axis[0]*8,(y+q[1])*16-axis[1]*16,
+    (z+q[2])*16-axis[2]*8,T.PANEL+64*q[3],245,0);
+   continue;
+  }
   const pass=df.trans?1:0,aoOn=df.kind==='o',dropTop=b===B.WATER&&PAD[pi+324]!==B.WATER;
   for(let f=0;f<6;f++){
    if(f===5&&y===0)continue;
    const nb=PAD[pi+FND[f]];
-   if(OPQ[nb]||(df.trans&&nb===b))continue;
+   if(OPQ[nb]||(df.trans&&nb===b)||(b===B.WATER&&DEFS[nb].panel===(f&~1)))continue;
    if(nv[pass]>MV-8)break;
    const fa=FACES[f],t=df.t[fa.k],px=FPX[f],fo=FAO[f];
    for(let c4=0;c4<4;c4++){

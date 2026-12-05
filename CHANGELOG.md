@@ -311,3 +311,19 @@ Change: `SAEE_CROWD` holds twenty people in the hall, seeded once from `SEED+151
 Test: `test_the_masaa_walks_its_middle_and_runs_its_sides` draws the crowd with the player in the lane and reads eight walkers inside the middle, twelve runners on the sides faster than the walkers, every figure inside the hall, and walking legs in the middle against running legs and swinging arms on the sides.
 
 Future: the crowd passes through the player and can clip the rail or the arcade piers at its lanes' edges; a world's people could also join the hall from the two courts, and the crowd is seeded from SEED, so a world rebuilt with a new seed needs `saeeCrowdReady` reset the same way the tawaf crowd does.
+
+## 2026-12-05: Expand Masjid al-Haram and add the aquarium and world editor
+Keywords: masjid al-haram, haram, mataf, king fahd gate, minaret, prayer gallery, aquarium, water stairs, glass panels, editor, github pages
+Context: The mosque's single-level galleries and thin minarets missed key features of the real building. The aquarium and editor were also pending locally.
+Change: Layered the mosque galleries, opened the upper arches, added tiered minarets and three western domes based on Saudipedia's description of the King Fahd expansion. The Dubai Aquarium landmark includes an underwater tunnel, thin glass panels, water stairs and a swim-up lift. The /editor page edits and saves the active world.
+Future: The mosque remains a scaled voxel interpretation.
+
+## 2026-12-05: Merge the Masaa work with the expanded Haram, the aquarium and the editor
+
+Keywords: merge, conflict, haram, prayer gallery, upper deck, two storeys, haramDomes, HARAM_DOMES, haramMinaret, minaret, expansion minarets, Masaa, haramSaee, east arcade, west arcade, map pins, MAP_PLACES, mapTravel, arrival, editor, TestAquarium, TestOwnersPalace, test_haram_has_open_upper_arcades_and_the_three_western_domes, test_the_mataf_is_ringed_by_a_double_arcade_under_domes, test_map_pin_travels_to_the_named_gate
+
+Context: `main` had moved on with the two-storey Haram galleries, the Dubai Aquarium, the Owners House palace and the /editor page while this branch carried the Masaa (Safa to Marwa) hall, its crowd and the fast e2e boot, so the push was refused and the two sides had to be reconciled by hand. Git stopped on six files, and the test file conflicted as a whole because the local copy had been written with CRLF line endings.
+
+Change: the test file was merged with a line-ending-normalised `git merge-file` (no conflicts, LF kept). `mapTravel` now takes all three arrivals: the Saee's `travel`, a gate's beside-point and the palace's `arrival` array. `loadStep` keeps both early exits, the fast test boot first and the editor second. The frame keeps `talbiyyahTick` and gains `aquariumLabels`; the figure pass keeps `saeeDraw` and gains `aquariumFishDraw`. The galleries arrived two storeys tall (deck at y 17), so the small domes that crowned the old single-storey roof moved up with it: `haramDomes` now runs y 17..20. The four plain expansion minarets at the north corners were dropped in favour of the taller `haramMinaret` towers the expansion builds at the gates and beside the hall. The Saee still takes the mataf's whole east side, so the upper-arcade test reads the west arcade instead, and the map-pin count follows the two new places (15).
+
+Future: the small domes sit on the galleries' upper deck rather than inside its roof, so a roof terrace or skylight there has to leave their seven spots clear; the gallery's upper arches at the east end now look onto the Masaa's roof, where its west arcade used to be.
