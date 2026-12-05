@@ -287,3 +287,15 @@ Change: `haramSaee` is now one hall 17 blocks wide taking the mataf's whole east
 Test: the four Saee tests now read the wide hall, the two tiers of the arcade, the round courts with their railed rock hills, the open circle, the lantern and the single green crown, and that nothing inside is green or gold; the mataf ring test reads the west arcade because the hall now replaces the east one, and the expansion and map-pin tests follow the new roof and pin.
 
 Future: the hall still overlaps the King Abdullah expansion's south-east corner, which it clears; each round court is paved in the running lane's setts so the circle reads on the floor, and a long green light line down the ceiling (as the real Masaa has) is the next detail if it reads too plain.
+
+## 2026-12-05: Make the Masaa's hills rise out of the floor and light the hall green
+
+Keywords: haram, Saee, Masaa, Safa, Marwa, hill, rock, round court, rail, oculus, ceiling, green light strip, lane, saeeRock, SAEE_PAVE, saeeCourt, haramSaee, test_the_round_courts_hold_the_hills_of_safa_and_marwa, test_the_green_crown_and_ceiling_strip_light_the_masaa, issue 11
+
+Context: each round court held a small grey pyramid five blocks tall standing on the paving, so from the lane it read as a bump rather than the rocky hills of Safa and Marwa, and the ceiling above the running lane was a plain lime deck with nothing on it.
+
+Change: `saeeRock` replaces the hand-written terraces. Each hill's widest course is now the ground itself (stone out to radius 5 in the y 0 floor course), so the rock starts under the floor and steps up through 1, 2, 3, 5, 6, 7 to a summit 8 blocks above the lane. The courts grew with them: paving radius 6.4, the rail moved out to 5.3..6.3 and the roof oculus to 6.6, so there is still a rail between the walk and the rock. The ceiling carries a green light strip two blocks wide down the middle of the running lane for the whole hall, and the floor answers it with one green course down the middle of a 3-block tan lane, so the light reads on the ground too.
+
+Test: the court test reads the rock in the ground course, a wide skirt at radius 4 and the summit clearing at y 9; the green test reads the ceiling strip and its single line on the floor with nothing else green on the rock, rail or marble; the map-pin test samples the roof beside the strip.
+
+Future: the strip is plain green tile because the world has no light propagation; a glowing green block would let the marble under it take the tint instead of a painted line.

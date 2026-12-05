@@ -3736,12 +3736,13 @@ class TestPortals:
         g.page.get_by_role("dialog", name="World map").wait_for(state="hidden")
         r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram'),x=Math.floor(player.x),z=Math.floor(player.z);
           return {dx:player.x-(l.x+38),dz:player.z-l.z,y:player.y,y0:l.y0,floor:getB(x,l.y0,z),
-                  roof:getB(Math.floor(l.x+38),l.y0+14,Math.floor(l.z)),air:getB(x,l.y0+1,z),
+                  roof:getB(Math.floor(l.x+34),l.y0+14,Math.floor(l.z)),strip:getB(Math.floor(l.x+38),l.y0+14,Math.floor(l.z)),air:getB(x,l.y0+1,z),
                   coll:collides(player.x,player.y,player.z)}})()""")
         assert abs(r["dx"]) < 5 and abs(r["dz"]) < 5, f"Expected to land on the Saee's lanes, observed {r}"
         assert r["air"] == 0 and r["floor"] != 0 and abs(r["y"] - (r["y0"] + 1)) <= 1, f"Expected to stand on the hall floor, observed {r}"
         assert not r["coll"], f"The player must not land inside blocks, observed {r}"
-        assert r["roof"] == g.ev("B.LIMEP"), f"Expected the hall's roof over the lanes, observed {r}"
+        assert r["roof"] == g.ev("B.LIMEP") and r["strip"] == g.ev("B.GREEN"), \
+            f"Expected the hall's roof and its green light strip over the lanes, observed {r}"
         assert "Saee" in g.ev("document.getElementById('toast').textContent")
 
     def test_signs_and_builders_keep_off_the_gate_pads(self, started):
@@ -4651,12 +4652,14 @@ class TestSaee:
         r = loaded.ev("""(()=>{const l=fixedList().find(l=>l.t==='haram');
           forceLoad(Math.floor(l.x/16),Math.floor(l.z/16),2);
           const at=(lx,y,lz)=>getB(Math.floor(l.x+lx),l.y0+y,Math.floor(l.z+lz));
-          return {lane:at(37,0,8),floor:at(33,0,3),door:at(30,1,3),pier:at(30,1,8),lowArch:at(30,7,3),
+          return {lane:at(37,0,8),light:at(38,0,8),strip:at(38,14,8),floor:at(33,0,3),door:at(30,1,3),pier:at(30,1,8),lowArch:at(30,7,3),
                   spandrel:at(30,9,3),glass:at(30,10,3),eastWall:at(45,3,3),roof:at(33,14,3),
                   crown:at(30,15,3),crownEnd:at(30,16,5),above:at(33,17,3),wideAir:at(36,3,6),wideFloor:at(42,0,6),
                   kaaba:at(0,3,0),outside:at(20,4,0)}})()""")
+        assert r["light"] == loaded.ev("B.GREEN") and r["strip"] == loaded.ev("B.GREEN"), \
+            f"Expected the green light strip down the ceiling and its line on the ground below, observed {r}"
         assert r["lane"] == loaded.ev("B.PATH") and r["floor"] == loaded.ev("B.MARBLE"), \
-            f"Expected the marble floor with the lane down the middle, observed {r}"
+            f"Expected the running lane's paving and the marble hall floor beside it, observed {r}"
         assert r["door"] == 0 and r["pier"] != 0, f"Expected open bays between the piers on the mataf side, observed {r}"
         assert r["lowArch"] == loaded.ev("B.ARCH") and r["spandrel"] == loaded.ev("B.MARBLE") and r["glass"] == loaded.ev("B.GLASS"), \
             f"Expected two tiers of arches over the open arcade, observed {r}"
@@ -4670,13 +4673,18 @@ class TestSaee:
 
     def test_the_round_courts_hold_the_hills_of_safa_and_marwa(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
-          return {hill:h(38,1,36),step:h(38,2,36),peak:h(38,4,36),top:h(38,6,36),south:h(38,1,-36),
-                  rail:h(38,1,41),fence:h(38,2,41),cap:h(38,3,41),floor:h(38,0,36),outside:h(33,0,30),
+          return {ground:h(38,0,36),hill:h(38,1,36),step:h(38,2,33),peak:h(38,8,36),top:h(38,9,36),south:h(38,1,-36),
+                  skirt:h(42,1,36),flank:h(40,3,36),clear:h(42,4,36),walk:h(38,1,41),
+                  rail:h(38,1,42),fence:h(38,2,42),cap:h(38,3,42),pave:h(35,0,41),outside:h(33,0,30),
                   oculus:h(38,14,36),roof:h(30,14,36),lantern:h(38,11,36),chat:h(38,13,36)}})()""")
         stone = loaded.ev("B.STONE")
         assert r["hill"] == stone and r["step"] == stone and r["peak"] == stone and r["south"] == stone, \
-            f"Expected small rock hills inside the round courts at both ends, observed {r}"
-        assert r["top"] == 0 and r["floor"] == loaded.ev("B.PATH") and r["outside"] == loaded.ev("B.MARBLE"), \
+            f"Expected rock hills inside the round courts at both ends, observed {r}"
+        assert r["ground"] == stone, \
+            f"Expected each hill to start under the floor, with rock in the ground course itself, observed {r}"
+        assert r["skirt"] == stone and r["flank"] == stone and r["clear"] == 0 and r["walk"] == 0, \
+            f"Expected hills wider than they are tall, stopping clear of the rail, observed {r}"
+        assert r["top"] == 0 and r["pave"] == loaded.ev("B.PATH") and r["outside"] == loaded.ev("B.MARBLE"), \
             f"Expected a round paved court at each end with the hills under it, observed {r}"
         assert r["rail"] == loaded.ev("B.LIMEP") and r["fence"] == loaded.ev("B.LATTICE") and r["cap"] == 0, \
             f"Expected a waist-high rail around the hills so nobody climbs them, observed {r}"
@@ -4684,17 +4692,22 @@ class TestSaee:
         assert r["lantern"] == loaded.ev("B.LANTERN") and r["chat"] == loaded.ev("B.LIMEP"), \
             f"Expected a lantern hanging over each court, observed {r}"
 
-    def test_the_green_crown_marks_the_masaa_and_nothing_inside_is_green_or_gold(self, loaded):
+    def test_the_green_crown_and_ceiling_strip_light_the_masaa(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
           return {crown:h(30,15,3),top:h(30,16,9),ends:h(30,16,44),inner:h(38,15,3),
-                  floor:h(33,0,20),pier:h(30,1,8),hill:h(38,1,36),rail:h(38,2,41),
+                  strip:h(38,14,3),stripEnd:h(37,14,25),ceiling:h(33,14,3),lane:h(38,0,20),path:h(37,0,20),beside:h(41,0,20),
+                  hill:h(38,1,36),rail:h(38,1,42),pier:h(30,1,8),
                   gold:[h(38,13,36),h(38,12,36),h(30,1,8),h(45,3,3),h(30,7,3)]}})()""")
         green = loaded.ev("B.GREEN")
         gold = loaded.ev("B.GOLD")
         assert r["crown"] == green and r["top"] == green and r["ends"] == green and r["inner"] != green, \
-            f"Expected one green crown along the roof and nothing green inside, observed {r}"
-        assert all(v != green for v in [r["floor"], r["pier"], r["hill"], r["rail"]]), \
-            f"Expected no green inside the hall, observed {r}"
+            f"Expected one green crown along the roof, observed {r}"
+        assert r["strip"] == green and r["stripEnd"] == green and r["ceiling"] != green, \
+            f"Expected one green light strip down the middle of the ceiling, observed {r}"
+        assert r["lane"] == green and r["beside"] != green and r["path"] != green, \
+            f"Expected the strip's narrow light line on the ground under it, observed {r}"
+        assert all(v != green for v in [r["hill"], r["rail"], r["pier"], r["beside"], r["ceiling"]]), \
+            f"Expected no green on the rock, the rail or the marble, observed {r}"
         assert all(v != gold for v in r["gold"]), f"Expected no gold inside the hall, observed {r}"
 
     def test_the_masaa_opens_onto_the_mataf_through_its_arcade(self, loaded):
