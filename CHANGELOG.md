@@ -179,3 +179,15 @@ Change: `lockFailed` replaces both latches. It counts a refusal only while `want
 Test: `test_a_refused_capture_after_esc_does_not_disable_the_mouse` refuses the first `requestPointerLock` and resolves the second: the first click leaves `noLock` false, and the next click captures the mouse.
 
 Future: the click that asks for the lock is still swallowed, so the first click on a headless browser only tries to capture the mouse; asking and acting in the same click would be friendlier.
+
+## 2026-12-05: The Saee between Safa and Marwa, and the Talbiyyah beside the Kaaba
+
+Keywords: haram, Masjid al-Haram, Kaaba, Saee, Sa'i, Safa, Marwa, haramSaee, placeBase, saeePlace, placesNear, signposts, Talbiyyah, Labbayk, talbiyyahTick, talbiyyahLevel, kaabaSpot, tVoice, 1-head, 5e-places, 5f-portals, issue 11, issue 25, test_the_saee_gallery_stands_between_safa_and_marwa_east_of_the_kaaba, test_the_saee_is_a_place_that_signposts_can_name, test_the_talbiyyah_is_heard_beside_the_kaaba_and_fades_away
+
+Context: Issues #11 and #25 - the Haram had the Kaaba and the mataf, but no Saee (the walk between Safa and Marwa) and nothing of the Talbiyyah could be heard there.
+
+Change: `haramSaee` builds a roofed gallery east of the Kaaba from Safa to Marwa: the running lanes down the middle, piers with open arches along the sides, a roof, lanterns and the green markers at both ends, all inside the protected Haram. `saeePlace` adds "Saee (Safa to Marwa)" to the places the signposts name. `talbiyyahTick` raises a soft, wordless synthesised chant (like every other sound, nothing is downloaded) within 40 blocks of the Kaaba, and shows "Labbayk Allahumma Labbayk" in Arabic and Latin on a chip that fades in and out.
+
+Test: `test_the_saee_gallery_stands_between_safa_and_marwa_east_of_the_kaaba` reads the lanes, piers, arches and green markers off the world blocks; `test_the_saee_is_a_place_that_signposts_can_name`; `test_the_talbiyyah_is_heard_beside_the_kaaba_and_fades_away` stands by the Kaaba and then walks away.
+
+Future: the chant is a hum, not a recitation - a recorded Talbiyyah would need an audio file, and the build cannot download one. The Saee is one straight gallery rather than the real two-lane mas'a with its moving crowd.

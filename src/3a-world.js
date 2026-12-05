@@ -357,10 +357,28 @@ function haramHotel(lx,y,lz){
  }
  return -1;
 }
+function haramSaee(lx,y,lz){
+ const az=Math.abs(lz);
+ if(lx<9||lx>15||az>15)return -1;
+ /* the Saee: a roofed gallery between Safa and Marwa east of the Kaaba, with the two running lanes down its middle */
+ if(y===0)return lx>=11&&lx<=13?B.PATH:B.MARBLE;
+ if(y===9)return B.LIMEP;
+ if(y<1)return -1;
+ if(lx===9||lx===15){
+  if(az===0||az===15)return -1;
+  if(az%6===0)return y<=1?B.MARBLE:B.LIMEP;
+  if(y<=2||y>=7)return B.MARBLE;
+  return B.AIR;
+ }
+ if((lx===11||lx===13)&&az===14&&y<=3)return B.GREEN;
+ if(lx===12&&az%5===0&&y<=1)return B.LANTERN;
+ return -1;
+}
 function haram(l,lx,y,lz){
  const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az);
  const gate=haramGate(lx,y,lz);if(gate>=0)return gate;
  const hotel=haramHotel(lx,y,lz);if(hotel>=0)return hotel;
+ const saee=haramSaee(lx,y,lz);if(saee>=0)return saee;
  /* broad marble mataf with the northern expansion and its four minarets */
  if(y===0){if(m<=56)return m>=54?B.ARCH:(m>21&&(lx%8===0||lz%8===0)?B.PATH:B.MARBLE);
   return lx>=-95&&lx<-56&&az<=33?(lx%5===0||lz%5===0?B.PATH:B.MARBLE):-1}

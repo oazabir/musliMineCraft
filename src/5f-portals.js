@@ -271,6 +271,33 @@ const psfx={
  arrive:()=>{const a=pAudio();if(!a)return;try{const t=a.currentTime;whoosh(a,t,.8,2600,260,.22);sweep(a,t,.5,140,46,'sine',.2);
   [784,988,1175,1568,1976].forEach((f,i)=>sweep(a,t+.2+i*.06,.7,f,f*1.01,'triangle',.05))}catch(e){}}
 };
+/* the Talbiyyah by the Kaaba: a soft wordless chant, synthesised like every other sound, and the words on screen */
+let tVoice=null,talbEl=null,talbD=1e9;
+function kaabaSpot(){const l=fixedList().find(q=>q.t==='haram');return l?{x:l.x,z:l.z}:null}
+function talbiyyahLevel(d){return d<40?+(.05*clamp(1-d/40,0,1)).toFixed(3):0}
+function talbiyyahTick(dt){
+ const k=kaabaSpot();
+ talbD=k?Math.hypot(player.x-k.x,player.z-k.z):1e9;
+ if(!talbEl)talbEl=$('talbiyyah');
+ const near=playing&&!curModal&&talbD<40;
+ if(talbEl)talbEl.classList.toggle('on',near);
+ const a=pAudio();
+ if(!a||!near){if(tVoice)try{tVoice.g.gain.setTargetAtTime(0,tVoice.a.currentTime,.2)}catch(e){};return}
+ try{
+  if(!tVoice){
+   const g=a.createGain();g.gain.value=0;g.connect(a.destination);
+   const o1=a.createOscillator(),o2=a.createOscillator(),o3=a.createOscillator(),lfo=a.createOscillator(),lg=a.createGain(),f1=a.createBiquadFilter(),f2=a.createBiquadFilter();
+   o1.type='sawtooth';o1.frequency.value=110;f1.type='bandpass';f1.frequency.value=520;f1.Q.value=5;
+   o2.type='sawtooth';o2.frequency.value=164.8;f2.type='bandpass';f2.frequency.value=790;f2.Q.value=6;
+   o3.type='sine';o3.frequency.value=55;
+   lfo.frequency.value=.22;lg.gain.value=2.5;lfo.connect(lg);lg.connect(o1.frequency);
+   o1.connect(f1);f1.connect(g);o2.connect(f2);f2.connect(g);o3.connect(g);
+   o1.start();o2.start();o3.start();lfo.start();tVoice={a,g};
+  }
+  tVoice.g.gain.setTargetAtTime(talbiyyahLevel(talbD),a.currentTime,.8);
+ }catch(e){}
+}
+window.__talbiyyah=()=>({at:kaabaSpot(),d:Math.round(talbD),on:!!(talbEl&&talbEl.classList.contains('on')),level:talbiyyahLevel(talbD)});
 /* a soft two-note hum near a gate */
 function portalHum(dt,d){
  const a=pAudio();

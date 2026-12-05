@@ -4,8 +4,13 @@ const LM_NAME={museum:'Museum of Islamic Heritage',charbagh:'Charbagh Garden',vi
 for(const f of FEATURED_LMS)LM_NAME[f.t]=f.name;
 const lmName=l=>l.t==='mosque'?(l.id<100?MQ_NAME[l.v]:'Mosque'):LM_NAME[l.t];
 let placeBase=null;
+/* the Saee runs east of the Kaaba, inside Masjid al-Haram */
+function saeePlace(){
+ const l=fixedList().find(q=>q.t==='haram');
+ return l?{n:'Saee (Safa to Marwa)',x:l.x+12,z:l.z}:null;
+}
 function placesNear(x,z){
- if(!placeBase)placeBase=fixedList().map(l=>({n:lmName(l),x:l.x,z:l.z})).concat([{n:'Lake',x:LAKE.x,z:LAKE.z},{n:'Open Air Prison',x:GZ.x,z:GZ.z}]);
+ if(!placeBase){placeBase=fixedList().map(l=>({n:lmName(l),x:l.x,z:l.z})).concat([{n:'Lake',x:LAKE.x,z:LAKE.z},{n:'Open Air Prison',x:GZ.x,z:GZ.z}]);const s=saeePlace();if(s)placeBase.push(s)}
  const out=placeBase.slice(),rx=Math.floor(x/RG),rz=Math.floor(z/RG);
  for(let a=rx-2;a<=rx+2;a++)for(let b=rz-2;b<=rz+2;b++){const l=lmCell(a,b);if(l)out.push({n:lmName(l),x:l.x,z:l.z})}
  for(const p of out)p.d=Math.hypot(p.x-x,p.z-z);

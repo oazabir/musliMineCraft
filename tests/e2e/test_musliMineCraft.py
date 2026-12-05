@@ -4621,3 +4621,35 @@ class TestMouseLock:
         assert not r["first"]["noLock"], f"A refused capture must not disable the mouse, observed {r['first']}"
         assert r["after"]["clicks"] == 2 and r["after"]["locked"], f"The next click should capture the mouse, observed {r['after']}"
         assert not r["after"]["noLock"], f"The mouse must stay usable, observed {r['after']}"
+
+
+class TestSaee:
+    def test_the_saee_gallery_stands_between_safa_and_marwa_east_of_the_kaaba(self, loaded):
+        r = loaded.ev("""(()=>{const l=fixedList().find(l=>l.t==='haram');
+          forceLoad(Math.floor(l.x/16),Math.floor(l.z/16),2);
+          const at=(lx,y,lz)=>getB(Math.floor(l.x+lx),l.y0+y,Math.floor(l.z+lz));
+          return {lane:at(12,0,6),pier:at(9,4,6),opening:at(9,4,3),roof:at(12,9,0),
+                  green:at(11,2,14),kaaba:at(0,3,0),outside:at(20,4,0),above:at(12,10,0)}})()""")
+        assert r["lane"] == loaded.ev("B.PATH"), f"The Saee lanes should run down the middle, observed {r}"
+        assert r["roof"] == loaded.ev("B.LIMEP") and r["above"] == 0, f"Expected a roof over the Saee with open air above, observed {r}"
+        assert r["pier"] != 0 and r["opening"] == 0, f"Expected piers with open arches along the sides, observed {r}"
+        assert r["green"] == loaded.ev("B.GREEN"), f"Expected green markers at the ends, observed {r}"
+        assert r["kaaba"] == loaded.ev("B.STONE") and r["outside"] == 0, f"The Saee should stand beside the Kaaba in the courtyard, observed {r}"
+
+    def test_the_saee_is_a_place_that_signposts_can_name(self, loaded):
+        assert loaded.ev("""(()=>{placesNear(0,0);const s=placeBase.find(p=>p.n==='Saee (Safa to Marwa)'),l=fixedList().find(l=>l.t==='haram');
+          return !!s&&Math.abs(s.x-(l.x+12))<1&&Math.abs(s.z-l.z)<1&&protectedLandmarkBlock(s.x,l.y0+1,s.z)})()"""), \
+            "Expected the Saee as a protected place east of the Kaaba"
+
+
+class TestTalbiyyah:
+    def test_the_talbiyyah_is_heard_beside_the_kaaba_and_fades_away(self, desktop):
+        g = desktop
+        k = g.ev("(()=>{const l=fixedList().find(l=>l.t==='haram');return {x:l.x,z:l.z}})()")
+        g.ev(f"__tp({k['x']}+24,{k['z']},0,0,true)")
+        g.wait("__talbiyyah().on&&__talbiyyah().level>0", "the Talbiyyah beside the Kaaba", timeout=10000, observe="__talbiyyah()")
+        near = g.ev("__talbiyyah()")
+        assert near["d"] < 26 and near["level"] > 0, f"Expected the chant at the Kaaba, observed {near}"
+        assert "Labbayk Allahumma Labbayk" in g.ev("document.getElementById('talbiyyah').textContent")
+        g.ev(f"__tp({k['x']}+80,{k['z']},0,0,true)")
+        g.wait("!__talbiyyah().on&&__talbiyyah().level===0", "the chant to fade away from the Kaaba", timeout=10000, observe="__talbiyyah()")
