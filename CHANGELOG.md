@@ -221,3 +221,14 @@ Change: `haramRing` builds the double arcade round the mataf (30-33 blocks out, 
 Test: `test_the_mataf_is_ringed_by_a_double_arcade_under_domes` reads the walkway, piers, openings, cornice, parapet, a dome and the Kaaba band and door off the world blocks.
 
 Future: the recreation is at two metres per block, so the arches are single blocks and the long King Abdullah wing still has no projecting bays or canopies; the model's 387,269 polygons are far too fine for a block world.
+## 2026-12-05: Open the Saee's long walls into arcades so it is walked into from the mataf
+
+Keywords: haram, Saee, Sa'i, Safa, Marwa, arcade, access, haramSaee, Al-Fath Gate, blank wall, walk in, issue 11, test_the_saee_gallery_is_an_arcade_walked_into_from_the_mataf
+
+Context: The Saee gallery could not be reached from the tawaf floor. Its long walls at local x 34 and 39 were solid marble from the floor up to y 2, so the only ways in were a one-block gap on the Al-Fath Gate axis or a walk round to the open ends; from the mataf it read as a blank wall, and the gallery could not be found or entered. The prayer gallery beside it is already an open arcade at ground level, so the Saee's own walls did not match their building.
+
+Change: `haramSaee` now builds the long walls as ground-level arcades: marble piers every six blocks with lime capitals at 11, arches at 7 and 8 over open bays from the floor (y 1 to 6) under a solid band up to the roof at 12, no pier on the Al-Fath Gate axis so an eleven-block portal opens straight from the gate corridor into the lanes, and both ends open. From the mataf you now see the lanes through the arches and can walk in anywhere along the gallery.
+
+Test: `test_the_saee_gallery_is_an_arcade_walked_into_from_the_mataf` reads the gate corridor, the doorway, a bay, an arch head, the band, a pier with its capital and the lanes, all off the world blocks; the existing Saee, place and recreation tests still pass.
+
+Future: The arches are one block deep and the gallery has no markings on the running lanes beyond B.PATH.

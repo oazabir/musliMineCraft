@@ -4643,6 +4643,17 @@ class TestSaee:
         assert r["green"] == loaded.ev("B.GREEN"), f"Expected green markers at the ends, observed {r}"
         assert r["kaaba"] == loaded.ev("B.STONE") and r["outside"] == 0, f"The Saee should stand beside the Kaaba in the courtyard, observed {r}"
 
+    def test_the_saee_gallery_is_an_arcade_walked_into_from_the_mataf(self, loaded):
+        r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
+          return {gate:h(33,1,0),door:h(34,1,0),bay:h(34,1,3),head:h(34,7,3),band:h(34,10,3),
+                  pier:h(34,4,6),cap:h(34,11,6),lane:h(36,1,0)}})()""")
+        air = loaded.ev("B.AIR")
+        assert r["gate"] == air and r["door"] == air and r["bay"] == air and r["lane"] == air, \
+            f"The Saee must open from the Al-Fath corridor and the mataf onto its lanes, observed {r}"
+        assert r["pier"] != air and r["band"] != air, f"Expected piers and a solid band, observed {r}"
+        assert r["head"] == loaded.ev("B.ARCH"), f"Expected arches over the open bays, observed {r}"
+        assert r["cap"] == loaded.ev("B.LIMEP"), f"Expected lime capitals over the piers, observed {r}"
+
     def test_the_saee_is_a_place_that_signposts_can_name(self, loaded):
         assert loaded.ev("""(()=>{placesNear(0,0);const s=placeBase.find(p=>p.n==='Saee (Safa to Marwa)'),l=fixedList().find(l=>l.t==='haram');
           return !!s&&Math.abs(s.x-(l.x+36))<1&&Math.abs(s.z-l.z)<1&&protectedLandmarkBlock(s.x,l.y0+1,s.z)})()"""), \
