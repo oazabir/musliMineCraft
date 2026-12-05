@@ -327,3 +327,15 @@ Context: `main` had moved on with the two-storey Haram galleries, the Dubai Aqua
 Change: the test file was merged with a line-ending-normalised `git merge-file` (no conflicts, LF kept). `mapTravel` now takes all three arrivals: the Saee's `travel`, a gate's beside-point and the palace's `arrival` array. `loadStep` keeps both early exits, the fast test boot first and the editor second. The frame keeps `talbiyyahTick` and gains `aquariumLabels`; the figure pass keeps `saeeDraw` and gains `aquariumFishDraw`. The galleries arrived two storeys tall (deck at y 17), so the small domes that crowned the old single-storey roof moved up with it: `haramDomes` now runs y 17..20. The four plain expansion minarets at the north corners were dropped in favour of the taller `haramMinaret` towers the expansion builds at the gates and beside the hall. The Saee still takes the mataf's whole east side, so the upper-arcade test reads the west arcade instead, and the map-pin count follows the two new places (15).
 
 Future: the small domes sit on the galleries' upper deck rather than inside its roof, so a roof terrace or skylight there has to leave their seven spots clear; the gallery's upper arches at the east end now look onto the Masaa's roof, where its west arcade used to be.
+
+## 2026-12-05: Dig a trench round the foot of each hill of Safa and Marwa
+
+Keywords: haram, Saee, Masaa, Safa, Marwa, hill, rock, trench, five blocks deep, round court, SAEE_FOOT, SAEE_TRENCH, haramSaee, ymin, test_the_round_courts_hold_the_hills_of_safa_and_marwa, issue 11
+
+Context: each hill rose straight off the court's paving, its widest course being the floor itself, so the foot of the mountain met the walk flat and the rock had no base below the floor.
+
+Change: the rock's foot is now inset to `SAEE_FOOT` (3) and the court out to `SAEE_TRENCH` (5) is a pit five blocks below the floor, so a trench two blocks wide runs 360 degrees round the base of each mountain, its inner half under the rock's overhanging brow, open to the sky like the ring of a moat. The rail that used to fence the whole court now rings the rock down at the pit's floor. The hill's rock carries on down into the pit (`haramSaee` answers y -5..-1), only the Saee reaches below the floor (`haram` returns -1 for y < 0 after the Saee), and the haram landmark's `ymin` drops from 0 to -5 so the pit is cut in `genChunk`. The round court's paving, lantern, oculus and green crown are unchanged.
+
+Test: `test_the_round_courts_hold_the_hills_of_safa_and_marwa` now reads the pit and its fill, the pit's floor at y -5, the rail at the pit's floor and the rock under the hill; the hills, paving and crown assertions are unchanged.
+
+Future: the pit is two blocks wide because the court's paving ends at radius 6.4; a wider trench would need the court and its galleries to grow.
