@@ -357,38 +357,42 @@ function haramHotel(lx,y,lz){
  }
  return -1;
 }
-/* the Saee: a long roofed gallery from Safa to Marwa east of the mataf, with green markers at both ends and a green light band down its middle */
+/* the Saee: a long roofed gallery from Safa to Marwa east of the mataf. Its one marker is the green
+   crown of the east arcade (saeeCrown), the band you see above the wall from the tawaf floor */
 const SAEE_EZ=44;
 function haramSaee(lx,y,lz){
  const az=Math.abs(lz);
  if(lx<34||lx>39||az>SAEE_EZ)return -1;
- const end=az>SAEE_EZ-6,mid=lx>=36&&lx<=37;
- if(y===0)return mid?(end||az%8===0?B.GREEN:B.PATH):end?B.GREEN:B.MARBLE;
+ const end=az>SAEE_EZ-6;
+ if(y===0)return lx>=36&&lx<=37&&(end||az%8===0)?B.PATH:B.MARBLE;
  if(y===12)return B.LIMEP;
  if(end){
-  /* Safa and Marwa: green pavilions shut the gallery, under green drums with gold finials over the roof */
+  /* Safa and Marwa: marble pavilions shut the gallery, under marble drums with gold finials over the roof */
   const dx=Math.abs(lx-36.5),dz=Math.abs(az-41);
-  if(y===13)return dx<=2&&dz<=2.5?B.GREEN:-1;
-  if(y===14)return dx<=1.5&&dz<=1.5?B.GREEN:-1;
+  if(y===13)return dx<=2&&dz<=2.5?B.MARBLE:-1;
+  if(y===14)return dx<=1.5&&dz<=1.5?B.MARBLE:-1;
   if(y===15)return dx<=1&&dz<=1?B.MARBLE:-1;
   if(y===16)return dx<=.5&&dz<=1.5?B.GOLD:-1;
   if(y>12)return -1;
-  if(az===SAEE_EZ)return y===1?B.GOLD:y<=8?B.GREEN:y<=10?B.ARCH:y===11?B.LIMEP:B.MARBLE;
-  if(lx===34||lx===39)return y===1?B.GOLD:y<=6?B.GREEN:y<=8?B.ARCH:y===11?B.LIMEP:B.MARBLE;
+  if(az===SAEE_EZ)return y===1?B.GOLD:y<=8?B.MARBLE:y<=10?B.ARCH:y===11?B.LIMEP:B.MARBLE;
+  if(lx===34||lx===39)return y===1?B.GOLD:y<=6?B.MARBLE:y<=8?B.ARCH:y===11?B.LIMEP:B.MARBLE;
   return -1;
  }
- if(y===11&&mid)return B.GREEN;
  if(y<1)return -1;
- /* the long walls are ground-level arcades: you walk into the gallery from the mataf, and their
-    green frieze and pier bases are the markers seen from outside, not hidden behind them */
+ /* the long walls are ground-level arcades: you walk into the gallery from the mataf between their piers */
  if(lx===34||lx===39){
-  if(az%6===0&&az!==0)return y===1?B.GREEN:y===9?B.GREEN:y===11?B.LIMEP:B.MARBLE;
-  if(y===9)return B.GREEN;
+  if(az%6===0&&az!==0)return y===11?B.LIMEP:B.MARBLE;
   if(y>=10)return y===11?B.LIMEP:B.MARBLE;
   if(y===7||y===8)return B.ARCH;
   return B.AIR;
  }
  return -1;
+}
+/* the Saee's one green marker: the crown of the east arcade from Safa to Marwa, seen over the mataf
+   the whole length of the hall behind it, right above the wall that hides the hall from across the court */
+function saeeCrown(lx,y,lz){
+ if(lx<30||lx>33||Math.abs(lz)>SAEE_EZ)return -1;
+ return y>=9&&y<=11?B.GREEN:-1;
 }
 /* the double arcade round the mataf, as the TurboSquid model shows it: piers, two tiers of arches, a walkway between them and a parapet */
 function haramRing(lx,y,lz){
@@ -422,6 +426,7 @@ function haram(l,lx,y,lz){
  const saee=haramSaee(lx,y,lz);if(saee>=0)return saee;
  const gate=haramGate(lx,y,lz);if(gate>=0)return gate;
  const hotel=haramHotel(lx,y,lz);if(hotel>=0)return hotel;
+ const crown=saeeCrown(lx,y,lz);if(crown>=0)return crown;
  const ring=haramRing(lx,y,lz);if(ring>=0)return ring;
  const domes=haramDomes(lx,y,lz);if(domes>=0)return domes;
  /* broad marble mataf with the northern expansion and its four minarets */

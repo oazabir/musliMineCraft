@@ -4651,19 +4651,31 @@ class TestSaee:
         r = loaded.ev("""(()=>{const l=fixedList().find(l=>l.t==='haram');
           forceLoad(Math.floor(l.x/16),Math.floor(l.z/16),2);
           const at=(lx,y,lz)=>getB(Math.floor(l.x+lx),l.y0+y,Math.floor(l.z+lz));
-          return {lane:at(36,0,6),mark:at(36,0,24),ceil:at(36,11,0),roof:at(36,12,0),above:at(36,13,0),
+          return {lane:at(36,0,8),floor:at(36,0,6),ceil:at(36,11,0),roof:at(36,12,0),above:at(36,13,0),
                   pavilion:at(34,4,41),drum:at(36,13,41),tip:at(36,16,41),frieze:at(34,9,3),base:at(34,1,6),
                   pier:at(34,4,6),opening:at(34,4,3),kaaba:at(0,3,0),outside:at(20,4,0)}})()""")
         assert r["lane"] == loaded.ev("B.PATH"), f"The Saee lanes should run down the middle, observed {r}"
-        assert r["mark"] == loaded.ev("B.GREEN") and r["ceil"] == loaded.ev("B.GREEN"), \
-            f"Expected green markers along the lane and the light band under the roof, observed {r}"
+        assert r["floor"] == loaded.ev("B.MARBLE"), f"The Saee floor should be plain marble, observed {r}"
         assert r["roof"] == loaded.ev("B.LIMEP") and r["above"] == 0, f"Expected a roof over the Saee with open air above, observed {r}"
-        assert r["pavilion"] == loaded.ev("B.GREEN") and r["drum"] == loaded.ev("B.GREEN") and r["tip"] == loaded.ev("B.GOLD"), \
-            f"Expected green Safa and Marwa pavilions with gold finials, observed {r}"
-        assert r["frieze"] == loaded.ev("B.GREEN") and r["base"] == loaded.ev("B.GREEN"), \
-            f"Expected the green frieze and pier bases on the hall's own walls, observed {r}"
+        assert r["pavilion"] == loaded.ev("B.MARBLE") and r["drum"] == loaded.ev("B.MARBLE") and r["tip"] == loaded.ev("B.GOLD"), \
+            f"Expected marble Safa and Marwa pavilions with gold finials, observed {r}"
+        green = loaded.ev("B.GREEN")
+        assert r["frieze"] != green and r["base"] != green and r["ceil"] != green, \
+            f"Expected one green crown only, no markers inside the hall, observed {r}"
         assert r["pier"] != 0 and r["opening"] == 0, f"Expected piers with open arches along the sides, observed {r}"
         assert r["kaaba"] == loaded.ev("B.STONE") and r["outside"] == 0, f"The Saee should stand beside the Kaaba in the courtyard, observed {r}"
+
+    def test_one_green_crown_marks_the_saee_over_the_east_arcade(self, loaded):
+        r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
+          return {inner:h(30,9,3),cap:h(31,10,3),top:h(33,11,-3),ends:h(30,9,44),past:h(30,9,45),
+                  hill:h(36,12,0),floor:h(34,0,3),bay:h(34,1,3)}})()""")
+        green = loaded.ev("B.GREEN")
+        assert r["inner"] == green and r["cap"] == green and r["top"] == green, \
+            f"Expected the east arcade crowned green from Safa to Marwa, observed {r}"
+        assert r["ends"] == green and r["past"] != green, \
+            f"Expected the green crown to stop at the Saee's ends, observed {r}"
+        assert r["hill"] != green and r["floor"] != green and r["bay"] != green, \
+            f"Expected no other green in the Saee, observed {r}"
 
     def test_the_saee_gallery_is_an_arcade_walked_into_from_the_mataf(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);

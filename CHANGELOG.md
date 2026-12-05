@@ -265,3 +265,14 @@ Change: The Saee's long walls now carry the markers themselves: a continuous gla
 Test: the Saee test now also reads the frieze at y 9 and a pier's green base off the world blocks, so a regression that hides the green behind the arcade fails.
 
 Future: The frieze is one course high; a wider hall (the real Masaa is about 20 blocks across, this is 6) is still the biggest fidelity gap.
+## 2026-12-05: Cut the Saee's green to one crown you can see from the tawaf floor
+
+Keywords: haram, Saee, green, marker, crown, arcade, parapet, haramSaee, saeeCrown, tawaf, test_the_saee_gallery_stands_between_safa_and_marwa_east_of_the_kaaba, test_one_green_crown_marks_the_saee_over_the_east_arcade, issue 11
+
+Context: Seven green touches (pavilions, drums, ceiling band, friezes, pier bases, lane bars, end floors) still hid behind the east arcade from the tawaf floor: its solid parapet at y 9-11 stands between the court and the hall, so looking east you saw the wall first and small green scraps through its bays.
+
+Change: the Saee now has exactly one green marker, `saeeCrown`: the crown of the east arcade, y 9-11 and x 30-33, green from Safa to Marwa, right above the wall the tawaf floor sees. Every other green in the hall is gone: the floor is marble with brown running-lane setts, the friezes and pier bases are marble, the ceiling band and the lane bars are removed, and the Safa and Marwa pavilions are marble drums under gold finials.
+
+Test: new `test_one_green_crown_marks_the_saee_over_the_east_arcade` reads the crown on the arcade's inner face, cap and top and that it stops at the hall's ends, plus no green left in the hall; the gallery test now expects the marble floor and pavilions instead of the old green.
+
+Future: if one crown is still hard to find, the next step is a tall green gatehouse over the hall's middle bay, rising clear above the arcade; the green is on the arcade, so the hall itself still reads as plain marble from inside.
