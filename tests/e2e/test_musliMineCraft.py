@@ -5,6 +5,10 @@ Run:   pytest            (see README.md for env vars: GAME_URL, HEADED, SLOW)
 
 Design notes
   * One Chromium per session, one fresh browser context (clean localStorage) per test.
+  * Booting the game is most of a test's run time, so tests open it with ?e2e=fast: the welcome
+    buttons appear as soon as the spawn ring is built, the menu panorama (RAD 6, ~160 chunks) is
+    skipped, graphics stay on Low, and Play puts the player down at once instead of gliding for a
+    second. Tests that are about the menu/welcome screen pass menu=True and boot the real way.
   * Every test fails if the page logs a console error or throws an uncaught error
     (checked in fixture teardown).
   * No fixed sleeps for progress: everything waits on a condition with a timeout.
@@ -28,6 +32,7 @@ from playwright.sync_api import sync_playwright
 # --------------------------------------------------------------------------- config
 HERE = Path(__file__).resolve().parent
 GAME_URL = os.environ.get("GAME_URL") or (HERE.parent.parent / "dist" / "musliMineCraft.html").as_uri()
+FAST_URL = GAME_URL + ("&" if "?" in GAME_URL else "?") + "e2e=fast"   # the game's test boot, see E2E_FAST in src/7-ui.js
 HEADED = os.environ.get("HEADED") == "1"
 SLOW = os.environ.get("SLOW") == "1"
 SAVE_KEY = "musliMineCraft_save_v1"          # compact fallback copy (only used when IndexedDB is unavailable)
@@ -248,9 +253,10 @@ JS_HELPERS = r"""
 
 # --------------------------------------------------------------------------- Game wrapper
 class Game:
-    def __init__(self, browser, vp=PHONE, init_scripts=(), dsf=None):
+    def __init__(self, browser, vp=PHONE, init_scripts=(), dsf=None, menu=False):
         _id, w, h, touch = vp
         self.vp = vp
+        self.url = GAME_URL if menu else FAST_URL
         self.w, self.h, self.touch = w, h, touch
         self.ctx = browser.new_context(
             viewport={"width": w, "height": h},
@@ -307,7 +313,7 @@ class Game:
             pytest.fail(f"Expected {what} within {T(timeout)} ms, but observed: {json.dumps(seen, default=str)[:600]}")
 
     def goto(self, url=None):
-        self.page.goto(url or GAME_URL, wait_until="commit")
+        self.page.goto(url or self.url, wait_until="commit")
 
     def ready(self):
         self.wait("!!document.querySelector('[data-a=play]') && document.querySelector('[data-a=play]').offsetParent !== null",
@@ -447,10 +453,11 @@ def browser():
 
 @pytest.fixture
 def game(browser):
-    """Factory: game(vp=PHONE, save=<legacy save dict|str|None>, prog=<new progress record>, init=[js,...]) -> Game. Fresh context per call."""
+    """Factory: game(vp=PHONE, save=<legacy save dict|str|None>, prog=<new progress record>, init=[js,...], menu=True) -> Game.
+    Fresh context per call. The page boots fast unless menu=True (the tests of the welcome screen and its live panorama)."""
     made = []
 
-    def make(vp=PHONE, save=None, init=(), dsf=None, prog=None):
+    def make(vp=PHONE, save=None, init=(), dsf=None, prog=None, menu=False):
         scripts = list(init)
         if save is not None:
             raw = save if isinstance(save, str) else json.dumps(save)
@@ -458,7 +465,7 @@ def game(browser):
             scripts.append(f"try{{if(!localStorage.getItem({json.dumps(PROG_KEY)}))localStorage.setItem({json.dumps(OLD_KEY)},{json.dumps(raw)})}}catch(e){{}}")
         if prog is not None:
             scripts.append(f"try{{if(!sessionStorage.getItem('__seeded'))localStorage.setItem({json.dumps(PROG_KEY)},{json.dumps(prog if isinstance(prog,str) else json.dumps(prog))});sessionStorage.setItem('__seeded','1')}}catch(e){{}}")
-        g = Game(browser, vp, scripts, dsf)
+        g = Game(browser, vp, scripts, dsf, menu)
         made.append(g)
         return g
 
@@ -567,7 +574,7 @@ class TestStartup:
         g.ev("input.jy=0")
         g.page.click("#btnSet")
         g.close_modal("ok")
-        base = lambda u: u.split("#")[0]
+        base = lambda u: u.split("?")[0].split("#")[0]   # the test boot adds ?e2e=fast to the game file
         extra = [u for u in g.requests if base(u) != base(GAME_URL) and not u.startswith(("data:", "blob:", "about:"))]
         assert g.requests, "Expected at least the game file to be requested, observed no requests"
         assert not extra, f"Expected no requests other than the game file, but observed: {extra[:5]}"
@@ -1992,7 +1999,7 @@ class TestSaveV3:
 
 class TestWelcome:
     def test_welcome_shows_title_tagline_and_buttons_then_goes_live(self, game):
-        g = game(PHONE)
+        g = game(PHONE, menu=True)
         g.goto()
         g.ready()
         assert g.ev("getComputedStyle(document.getElementById('welcome')).display!=='none'")
@@ -2010,7 +2017,7 @@ class TestWelcome:
         assert not g.ev("document.getElementById('app').classList.contains('pre')")
 
     def test_tip_rotates(self, game):
-        g = game(PHONE)
+        g = game(PHONE, menu=True)   # the tips rotate in the menu loop
         g.goto()
         g.ready()
         a = g.ev("document.getElementById('wtip').textContent")
@@ -2219,7 +2226,7 @@ class TestWelcomeLive:
 
     def test_live_world_is_shown_behind_the_menu_and_the_camera_moves(self, game):
         """After loading, the illustration fades out so the real world shows, and the camera slowly moves."""
-        g = game(("phone-360x740", 360, 740, True))
+        g = game(("phone-360x740", 360, 740, True), menu=True)
         g.goto(); g.ready()
         g.wait("document.getElementById('welcome').classList.contains('live')", "the live panorama to show", observe="document.getElementById('welcome').className")
         a = g.ev("[player.x,player.z,player.yaw,W.t]")
@@ -2229,7 +2236,7 @@ class TestWelcomeLive:
 
     def test_twelve_sampled_frames_show_the_real_mosque_builders_and_terrain(self, game):
         """At least 9 of 12 evenly spaced frames of the loop show the real grand mosque, 2-4 builders and terrain, with a clear camera."""
-        g = game(("phone-360x740", 360, 740, True))
+        g = game(("phone-360x740", 360, 740, True), menu=True)
         g.goto(); g.ready()
         g.wait("__wm().ready", "the menu scene to be ready", observe="__wm()")
         g.wait("menuK>0.99", "the menu light to be fully on", observe="menuK")
@@ -2241,7 +2248,7 @@ class TestWelcomeLive:
 
     def test_loop_returns_seamlessly_to_its_start_pose(self, game):
         """The camera pose at the end of the period equals the pose at the start."""
-        g = game(("phone-360x740", 360, 740, True))
+        g = game(("phone-360x740", 360, 740, True), menu=True)
         g.goto(); g.ready()
         g.wait("__wm().ready", "the menu scene", observe="__wm()")
         a = g.ev("(()=>{__wset(0);return [player.x,player.y,player.z,player.yaw,player.pitch]})()")
@@ -2251,7 +2258,7 @@ class TestWelcomeLive:
     @pytest.mark.parametrize("vp", VIEWPORTS, ids=[v[0] for v in VIEWPORTS])
     def test_menu_elements_do_not_overlap(self, game, vp):
         """Title, tagline, buttons, badges and tip line do not overlap each other at any viewport."""
-        g = game(vp)
+        g = game(vp, menu=True)
         g.goto(); g.ready()
         r = g.ev("""(()=>{const o={};for(const [k,s] of [['title','.wtitle'],['tag','.wtag'],['play','#wready .play'],['r2','#wready .r2'],['feat','#wfeat'],['tip','#wtip']]){const e=document.querySelector(s);if(!e||!e.offsetParent){continue}const b=e.getBoundingClientRect();o[k]=[b.left,b.top,b.right,b.bottom]}return o})()""")
         names = list(r)
@@ -2263,7 +2270,7 @@ class TestWelcomeLive:
 
     def test_play_ends_the_panorama_and_controls_work(self, game):
         """Play removes the menu builders and the menu light, the player is on the ground and the joystick walks."""
-        g = game(PHONE)
+        g = game(PHONE, menu=True)
         g.start()
         assert g.ev("!__wm().on && WM.act.length>=0 && !(W.on&&!playing)"), "Expected the menu scene to be off after Play"
         x0, z0 = g.ev("[player.x,player.z]")
@@ -3287,7 +3294,7 @@ class TestOpenAirPrison:
 # --------------------------------------------------------------------------- loader image, signposts, quests
 class TestLoaderImage:
     def test_the_builders_picture_shows_behind_the_loader_then_gives_way_to_the_live_view(self, game):
-        g = game(PHONE)
+        g = game(PHONE, menu=True)
         g.goto()
         g.wait("!!document.getElementById('wshot')&&!!document.getElementById('wtrack')", "the loader picture and progress bar", timeout=5000)
         r = g.ev("""(()=>{const e=document.getElementById('wshot'),c=getComputedStyle(e),b=e.getBoundingClientRect();
