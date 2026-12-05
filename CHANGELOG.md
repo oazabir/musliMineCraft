@@ -243,3 +243,14 @@ Change: The World map gets a pin of its own, "Saee (Safa to Marwa)" in Makkah, S
 Test: `test_the_map_pin_lands_the_player_in_the_saee_lanes` taps the pin and checks the landing is on the gallery floor under its roof, out of blocks, with the arrival toast; the pin count in `test_map_pin_travels_to_the_named_gate` is now 13.
 
 Future: Only the Saee has a `travel` position; other interior places could get one. The pin numbers after the Haram's shift by one.
+## 2026-12-05: Make the Saee a long gallery with green Safa and Marwa pavilions
+
+Keywords: haram, Saee, Sa'i, Safa, Marwa, green, markers, pavilion, drum, finial, SAEE_EZ, haramSaee, green light band, lanes, PATH, test_the_saee_gallery_stands_between_safa_and_marwa_east_of_the_kaaba, issue 11
+
+Context: The Saee was 56 blocks long and marked only by two small green tiles at its ends, set back in the side bays, so nobody walking its lanes saw any green at all; it read as a plain marble corridor.
+
+Change: `haramSaee` now runs 89 blocks (local z -44 to 44) and marks the whole way: green Safa and Marwa pavilions close both ends (green panelled walls with gold trim and a gold base course, sealed end walls with arches, green floors), green drums and gold finials over their roofs, a green light band under the ceiling down the middle of the lanes between the pavilions (y 11), and a green line across the running lanes every eight blocks. The arcades, piers, arches and the roof are unchanged.
+
+Test: `test_the_saee_gallery_stands_between_safa_and_marwa_east_of_the_kaaba` now reads the lane marks, the ceiling band, the pavilion wall, its drum and gold finial as well as the lane, the arcade and the roof.
+
+Future: The green band is one course deep under the roof; the pavilion drums are a stepped block approximation of a dome, and the hall is still 6 blocks wide where the real Masaa is about 20.
