@@ -4747,14 +4747,20 @@ class TestSaee:
         r = loaded.ev("""(()=>{const l=fixedList().find(l=>l.t==='haram');
           forceLoad(Math.floor(l.x/16),Math.floor(l.z/16),2);
           const at=(lx,y,lz)=>getB(Math.floor(l.x+lx),l.y0+y,Math.floor(l.z+lz));
-          return {lane:at(37,0,8),light:at(38,0,8),strip:at(38,14,8),floor:at(33,0,3),door:at(30,1,3),pier:at(30,1,8),lowArch:at(30,7,3),
+          return {lane:at(37,0,4),light:at(38,0,4),strip:at(38,14,8),floor:at(33,0,3),door:at(30,1,3),pier:at(30,1,8),lowArch:at(30,7,3),
                   spandrel:at(30,9,3),glass:at(30,10,3),eastWall:at(45,3,3),roof:at(33,14,3),
                   crown:at(30,15,3),crownEnd:at(30,16,5),above:at(33,17,3),wideAir:at(36,3,6),wideFloor:at(42,0,6),
+                  start:at(38,0,8),startBack:at(38,0,-8),past:at(38,0,9),short:at(38,0,7),
                   kaaba:at(0,3,0),outside:at(20,4,0)}})()""")
         assert r["light"] == loaded.ev("B.MARBLE") and r["strip"] == loaded.ev("B.GREEN"), \
             f"Expected the green light strip down the ceiling and plain marble on the ground below, observed {r}"
         assert r["lane"] == loaded.ev("B.MARBLE") and r["floor"] == loaded.ev("B.MARBLE"), \
             f"Expected plain marble down the lane and beside it, observed {r}"
+        green = loaded.ev("B.GREEN")
+        assert r["start"] == green and r["startBack"] == green, \
+            f"Expected a green line on the floor where the run begins at each end of the middle, observed {r}"
+        assert r["past"] != green and r["short"] != green and r["lane"] != green, \
+            f"Expected those green lines to be narrow, not to flood the lane, observed {r}"
         assert r["door"] == 0 and r["pier"] != 0, f"Expected open bays between the piers on the mataf side, observed {r}"
         assert r["lowArch"] == loaded.ev("B.ARCH") and r["spandrel"] == loaded.ev("B.MARBLE") and r["glass"] == loaded.ev("B.GLASS"), \
             f"Expected two tiers of arches over the open arcade, observed {r}"
@@ -4803,7 +4809,7 @@ class TestSaee:
           return {crown:h(30,15,3),top:h(30,16,9),ends:h(30,16,44),inner:h(38,15,3),
                   strip:h(38,14,3),stripA:h(35,14,4),stripB:h(41,14,4),plain:h(37,14,4),stripEnd:h(37,14,25),stripFar:h(38,14,20),ceiling:h(33,14,3),
                   lane:h(38,0,20),path:h(37,0,20),beside:h(41,0,20),
-                  midLine:h(38,0,3),midPath:h(37,0,3),midEdge:h(38,0,8),midOuter:h(38,0,9),
+                  midLine:h(38,0,3),midPath:h(37,0,3),midMark:h(38,0,8),midMarkBack:h(38,0,-8),midOuter:h(38,0,9),
                   hill:h(38,1,36),rail:h(38,-4,41),pier:h(30,1,8),
                   gold:[h(38,13,36),h(38,12,36),h(30,1,8),h(45,3,3),h(30,7,3)]}})()""")
         green = loaded.ev("B.GREEN")
@@ -4815,8 +4821,10 @@ class TestSaee:
             f"Expected a few green light strips down the middle of the ceiling, observed {r}"
         assert r["plain"] != green and r["ceiling"] != green and r["stripEnd"] != green and r["stripFar"] != green, \
             f"Expected plain lime panels between the strips and past the middle, observed {r}"
-        assert all(r[k] == marble for k in ["lane", "path", "beside", "midLine", "midPath", "midEdge", "midOuter"]), \
+        assert all(r[k] == marble for k in ["lane", "path", "beside", "midLine", "midPath", "midOuter"]), \
             f"Expected the lane's floor to be plain marble right through the middle, observed {r}"
+        assert r["midMark"] == green and r["midMarkBack"] == green, \
+            f"Expected a green line on the floor at each start of the green middle, observed {r}"
         assert all(v != green for v in [r["hill"], r["rail"], r["pier"], r["beside"], r["ceiling"]]), \
             f"Expected no green on the rock, the rail or the marble, observed {r}"
         assert all(v != gold for v in r["gold"]), f"Expected no gold inside the hall, observed {r}"

@@ -395,8 +395,9 @@ function haramSaee(lx,y,lz){
   if(court<=SAEE_TRENCH)return y===-5?B.STONE:B.AIR;
  }
  /* the floor: the rock's buried base, the trench's mouth and the round paving are all it carries;
-    the lane between the two hills is plain marble, so the only green there is the light in the ceiling */
- if(y===0)return court<=SAEE_FOOT?B.STONE:court<=SAEE_TRENCH?B.AIR:court<=SAEE_PAVE?B.PATH:B.MARBLE;
+    the lane between the two hills is plain marble, but a green line crosses it at each end of the
+    green middle, the checkpoint where the run begins, so the pace changes are drawn on the ground */
+ if(y===0)return court<=SAEE_FOOT?B.STONE:court<=SAEE_TRENCH?B.AIR:court<=SAEE_PAVE?B.PATH:az===SAEE_MID?B.GREEN:B.MARBLE;
  /* the rail at the rim: a two-course fence right round the pit's mouth on the court's paving, so nobody
     steps from the court down into the trench; the green running lane stops at it */
  if(y>0&&y<=2&&az>=30&&az<SAEE_EZ-1&&court>=SAEE_TRENCH&&court<=SAEE_PAVE)return y===1?B.LATTICE:B.LIMEP;

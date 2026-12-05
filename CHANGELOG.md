@@ -387,3 +387,13 @@ Change: `haramSaee`'s floor is plain `B.MARBLE` right through the lane (the rock
 Test: `test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba` reads the lane's floor as marble, and `test_the_green_crown_and_ceiling_strip_light_the_masaa` checks the three ceiling strips, the lime panels between them and the plain floor right through the middle. `test_the_masaa_crowd_swings_its_arms_slowly` samples the running arms twice and holds their pace under 4 rad/s.
 
 Future: the strips are one block wide; a soft glow on the floor below them could follow if the hall wants the light to reach the ground after all.
+
+## 2026-12-05: Green checkpoint lines on the Masaa floor where the run begins
+
+Keywords: haram, Saee, Masaa, green, floor, ground, checkpoint, line, start, run, pace, SAEE_MID, haramSaee, test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba, test_the_green_crown_and_ceiling_strip_light_the_masaa
+
+Context: the lane's floor was plain marble right through the green middle, so nothing on the ground showed where the run begins and where it goes back to a walk.
+
+Change: `haramSaee` lays a one-block green line across the lane's plain floor at `|lz| === SAEE_MID`, the two starts of the green middle, so the checkpoint sits directly under the ends of the ceiling strips. The rock, the trench, the paving and the rest of the floor are untouched.
+
+Test: `test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba` reads green on the floor at `lz ±8` and marble a block either side of it; `test_the_green_crown_and_ceiling_strip_light_the_masaa` checks both green markers and keeps the plain floor between them.
