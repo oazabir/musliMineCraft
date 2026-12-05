@@ -4598,3 +4598,26 @@ class TestMachineGun:
         g.wait("__machinePost().on", "the player to mount the machine gun once it is free", observe="__machinePost()")
         g.ev("leaveMachinePost()")
         g.wait("!__machinePost().on", "the player to leave the machine gun", observe="__machinePost()")
+
+
+class TestMouseLock:
+    def test_a_refused_capture_after_esc_does_not_disable_the_mouse(self, desktop):
+        """Chrome can refuse one capture right after Esc; the click after that must bring the mouse back."""
+        g = desktop
+        r = g.ev("""(() => {
+          const c=document.querySelector('canvas');
+          let calls=0;
+          Object.defineProperty(document,'pointerLockElement',{configurable:true,get:()=>calls>1?c:null});
+          HTMLCanvasElement.prototype.requestPointerLock=function(){calls++;return calls>1?Promise.resolve():Promise.reject(new Error('cooldown'))};
+          curModal=null;mapDialog.open=false;playing=true;noLock=false;lockFails=0;wantLock=false;
+          c.dispatchEvent(new PointerEvent('pointerdown',{pointerType:'mouse',button:0}));
+          return new Promise(res=>setTimeout(()=>{
+            const first={noLock,wantLock,fails:lockFails,locked:!!document.pointerLockElement,clicks:calls};
+            c.dispatchEvent(new PointerEvent('pointerdown',{pointerType:'mouse',button:0}));
+            setTimeout(()=>res({first,after:{noLock,wantLock,fails:lockFails,locked:!!document.pointerLockElement,clicks:calls}}),0);
+          },0));
+        })()""")
+        assert r["first"]["clicks"] == 1 and not r["first"]["locked"], f"Test set-up: the first click should be refused, observed {r['first']}"
+        assert not r["first"]["noLock"], f"A refused capture must not disable the mouse, observed {r['first']}"
+        assert r["after"]["clicks"] == 2 and r["after"]["locked"], f"The next click should capture the mouse, observed {r['after']}"
+        assert not r["after"]["noLock"], f"The mouse must stay usable, observed {r['after']}"

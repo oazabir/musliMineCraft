@@ -167,3 +167,15 @@ Keywords: builder bots, botStep, botJail, gzD, open air prison, rafah crossing, 
 Context: Issue #27 - the prison is joined to the mainland by the Rafah Crossing, so a wandering builder could stroll in through the open gate (site picking already kept `GZ.clr+3` clear). Issue #26 - the name tags over the builders reached 26 blocks through walls, so a distant "looking for a spot" label covered the view and swallowed taps meant for looking around.
 Change: new `botJail(x,z)` (`gzD(x,z)<0`, the inside of the walled strip) in `4b-bots.js`. `botStep` refuses a step into the strip from outside it, so a builder caught inside can still walk out; wander targets and `botRespawn` skip the strip too. New `TAG_RANGE=12` replaces the 26-block reach of `updateTags`, so a builder shows a tag only at hand. Tests: a builder in front of the Rafah gate is stepped at the strip and must stop outside it, and a builder 14 blocks away shows no tag until it is back at hand.
 Future: nothing keeps the people of the prison (`5d-prison`) out of a build site or the museum; a builder respawned near a player standing inside the strip walks out again, which is allowed by design.
+
+## 2026-12-05: Keep the mouse lockable after Esc instead of losing it for good
+
+Keywords: pointer lock, mouse, Esc, escape, lockhint, wantLock, relock, tryLock, lockFailed, lockFails, noLock, pointerlockerror, 7-ui, issue 28, test_a_refused_capture_after_esc_does_not_disable_the_mouse
+
+Context: Issue #28 - once the player pressed Esc the mouse never came back, even after clicking again. `pointerlockerror` set `noLock=true`, and `tryLock` did the same on a rejected request, so one refused capture - Chrome refuses one right after Esc, and a request can be refused too - turned the mouse off for the rest of the session.
+
+Change: `lockFailed` replaces both latches. It counts a refusal only while `wantLock` is set and latches `noLock` after five refusals in a row, which is a browser where pointer lock cannot work at all (headless); `pointerlockchange` clears the count whenever the lock is captured. A click after Esc therefore asks again and the mouse comes back.
+
+Test: `test_a_refused_capture_after_esc_does_not_disable_the_mouse` refuses the first `requestPointerLock` and resolves the second: the first click leaves `noLock` false, and the next click captures the mouse.
+
+Future: the click that asks for the lock is still swallowed, so the first click on a headless browser only tries to capture the mouse; asking and acting in the same click would be friendlier.

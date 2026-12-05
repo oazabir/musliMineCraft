@@ -332,10 +332,12 @@ function breakReminder(){
 }
 
 /* ===== 11. Input ===== */
-function tryLock(){try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{noLock=true})}catch(e){noLock=true}}
-let noLock=false,aim=null,aimTime=0,hintTimer=0;
+function tryLock(){try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(lockFailed)}catch(e){lockFailed()}}
+let noLock=false,aim=null,aimTime=0,hintTimer=0,lockFails=0;
 /* wantLock: the mouse should be captured whenever no card is open. Esc clears it, so the player is never forced back in. */
 let wantLock=false;
+/* a refused capture (Esc, a card closing, the browser's short cooldown) must never disable the mouse for good; only five refusals in a row mean the browser cannot lock here */
+function lockFailed(){if(!wantLock)return;if(++lockFails>=5)noLock=true}
 function relock(){
  if(!wantLock||touchMode||noLock||!playing||curModal||mapDialog.open||LIFT_RIDE||document.pointerLockElement)return;
  try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}
@@ -343,6 +345,7 @@ function relock(){
 document.addEventListener('pointerlockchange',()=>{
  const h=$('lockhint');clearTimeout(hintTimer);
  if(document.pointerLockElement===canvas){
+  lockFails=0;
   /* a card opened while the lock request was pending: give the mouse back so its buttons can be clicked */
   if(curModal||mapDialog.open||LIFT_RIDE){document.exitPointerLock();return}
   h.classList.add('on');hintTimer=setTimeout(()=>h.classList.remove('on'),6000);
@@ -409,7 +412,7 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('contextmenu',e=>e.preventDefault());
 for(const ev of['gesturestart','gesturechange','dblclick'])document.addEventListener(ev,e=>e.preventDefault());
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
-document.addEventListener('pointerlockerror',()=>{noLock=true});
+document.addEventListener('pointerlockerror',lockFailed);
 window.addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();
  if(LIFT_RIDE)return;
@@ -677,6 +680,7 @@ function boot(){
 }
 /* ---- hooks for automated tests ---- */
 window.__stats=()=>{const m=memBytes();return{loadedChunks:loaded.length,meshedChunks:m[1],queue:Math.max(0,qList.length-qPos)+dirtySet.size,radius:RAD,dpr:Math.min(window.devicePixelRatio||1,dprCur),approxBytes:m[0],fps:Math.round(1/Math.max(.001,emaDt)),bots:bots.filter(b=>b.on).length,phase:LD.phase,hold:player.hold}};
+window.__lock=()=>({noLock,wantLock,fails:lockFails,locked:!!document.pointerLockElement});
 window.__tp=(x,z,yaw,pitch,sync)=>{rawTeleport(x,z,yaw,pitch);if(sync){const cx=Math.floor(x/16),cz=Math.floor(z/16);forceLoad(cx,cz,2);qCx=-9999;stepPlayer(.016);player.hold=false;let n=0;while(collides(player.x,player.y,player.z)&&n++<44)player.y+=1;player.vy=0}};
 window.__find=(type,x,z)=>{
  x=x===undefined?player.x:x;z=z===undefined?player.z:z;let best=null,bd=1e12;
