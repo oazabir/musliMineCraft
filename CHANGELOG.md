@@ -232,3 +232,14 @@ Change: `haramSaee` now builds the long walls as ground-level arcades: marble pi
 Test: `test_the_saee_gallery_is_an_arcade_walked_into_from_the_mataf` reads the gate corridor, the doorway, a bay, an arch head, the band, a pier with its capital and the lanes, all off the world blocks; the existing Saee, place and recreation tests still pass.
 
 Future: The arches are one block deep and the gallery has no markings on the running lanes beyond B.PATH.
+## 2026-12-05: Put the Saee on the World map so it can be travelled to
+
+Keywords: map, world map, MAP_PLACES, mapTravel, saeePin, travel, Saee (Safa to Marwa), Masjid al-Haram, issue 11, test_map_pin_travels_to_the_named_gate, test_the_map_pin_lands_the_player_in_the_saee_lanes
+
+Context: The Saee can only be reached on foot inside Masjid al-Haram, 1.2 km from the start, and the World map's only Makkah pin lands at the Haram's return gate on its east side, 65 blocks from the gallery. Players who used that pin kept asking where the Saee was.
+
+Change: The World map gets a pin of its own, "Saee (Safa to Marwa)" in Makkah, Saudi Arabia, added by `saeePin` in `5f-portals` right after the Haram's. A map place may now carry a `travel` position with the floor height, and `mapTravel` in `7-ui` uses it to land inside the building on its own floor and face along it, instead of landing beside a gate; the Saee pin lands on its lanes at the Haram's `y0+1`, facing north.
+
+Test: `test_the_map_pin_lands_the_player_in_the_saee_lanes` taps the pin and checks the landing is on the gallery floor under its roof, out of blocks, with the arrival toast; the pin count in `test_map_pin_travels_to_the_named_gate` is now 13.
+
+Future: Only the Saee has a `travel` position; other interior places could get one. The pin numbers after the Haram's shift by one.

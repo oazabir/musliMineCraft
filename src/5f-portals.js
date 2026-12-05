@@ -25,9 +25,15 @@ function portalList(){
  return PORT;
 }
 portalList();
+/* the Saee sits inside Masjid al-Haram, out of sight of the Haram's return gate, so it gets its own pin that lands in its lanes */
+function saeePin(){
+ const s=saeePlace(),l=lmOf('haram');
+ return s&&l?[{name:s.n,region:'Makkah, Saudi Arabia',x:s.x,z:s.z,travel:{x:s.x,z:s.z,y:l.y0+1}}]:[];
+}
 const MAP_PLACES=[{name:'Abu Dhabi spawn',region:'Abu Dhabi, UAE',x:START.x,z:START.z},
  ...[['Abu Dhabi, UAE',museumLm()],['Abu Dhabi, UAE',lmOf('mosque',0)],['Island',GZ],['Makkah, Saudi Arabia',lmOf('haram')]]
  .map(([region,l],i)=>({name:PORT[i].name,region,x:l.x,z:l.z,gate:PORT[PORT[i].to]})),
+ ...saeePin(),
  ...FEATURED_LMS.map(f=>{const l=lmOf(f.t),p=PORT.find(g=>g.name===f.name);return{name:f.name,region:f.region,x:l.x,z:l.z,gate:PORT[p.to]}})];
 /* the gate's marble pad (5 x 9, carved border) with the space above it cleared */
 function portalPad(x,z,m){for(const p of PORT){const dx=x+.5-p.x,dz=z+.5-p.z;if(Math.abs(dx*p.tx+dz*p.tz)<=2.6+m&&Math.abs(dx*p.nx+dz*p.nz)<=4.1+m)return p}return null}

@@ -3718,7 +3718,7 @@ class TestPortals:
         g = desktop
         g.page.keyboard.press("m")
         g.page.get_by_role("dialog", name="World map").wait_for(state="visible")
-        assert g.ev("mapPins.length === MAP_PLACES.length && mapPins.length === 12")
+        assert g.ev("mapPins.length === MAP_PLACES.length && mapPins.length === 13")
         g.page.keyboard.press("Escape")
         g.page.get_by_role("dialog", name="World map").wait_for(state="hidden")
         g.page.get_by_role("button", name="Expand world map").click()
@@ -3727,6 +3727,22 @@ class TestPortals:
         r = g.ev("""(()=>{const p=MAP_PLACES.find(p=>p.name==='The Treasury at Petra').gate;
           return [Math.hypot(player.x-p.x,player.z-p.z),collides(player.x,player.y,player.z)]})()""")
         assert 1.5 < r[0] < 4.5 and not r[1], f"Expected dry land beside Petra's gate, observed {r}"
+
+    def test_the_map_pin_lands_the_player_in_the_saee_lanes(self, desktop):
+        g = desktop
+        g.page.get_by_role("button", name="Expand world map").click()
+        g.page.get_by_role("dialog", name="World map").wait_for(state="visible")
+        g.page.get_by_role("button", name="Travel to Saee (Safa to Marwa)").click()
+        g.page.get_by_role("dialog", name="World map").wait_for(state="hidden")
+        r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram'),x=Math.floor(player.x),z=Math.floor(player.z);
+          return {dx:player.x-(l.x+36),dz:player.z-l.z,y:player.y,y0:l.y0,floor:getB(x,l.y0,z),
+                  roof:getB(Math.floor(l.x+36),l.y0+12,Math.floor(l.z)),air:getB(x,l.y0+1,z),
+                  coll:collides(player.x,player.y,player.z)}})()""")
+        assert abs(r["dx"]) < 5 and abs(r["dz"]) < 5, f"Expected to land on the Saee's lanes, observed {r}"
+        assert r["air"] == 0 and r["floor"] != 0 and abs(r["y"] - (r["y0"] + 1)) <= 1, f"Expected to stand on the gallery floor, observed {r}"
+        assert not r["coll"], f"The player must not land inside blocks, observed {r}"
+        assert r["roof"] == g.ev("B.LIMEP"), f"Expected the gallery's roof over the lanes, observed {r}"
+        assert "Saee" in g.ev("document.getElementById('toast').textContent")
 
     def test_signs_and_builders_keep_off_the_gate_pads(self, started):
         g = started

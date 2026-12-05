@@ -4303,9 +4303,14 @@ PORT.push(hub(i+4,f.name,j+1),mk(l.x+dx,l.z+dz,-dx,-dz,'the start',j));
 return PORT;
 }
 portalList();
+function saeePin(){
+const s=saeePlace(),l=lmOf('haram');
+return s&&l?[{name:s.n,region:'Makkah, Saudi Arabia',x:s.x,z:s.z,travel:{x:s.x,z:s.z,y:l.y0+1}}]:[];
+}
 const MAP_PLACES=[{name:'Abu Dhabi spawn',region:'Abu Dhabi, UAE',x:START.x,z:START.z},
 ...[['Abu Dhabi, UAE',museumLm()],['Abu Dhabi, UAE',lmOf('mosque',0)],['Island',GZ],['Makkah, Saudi Arabia',lmOf('haram')]]
 .map(([region,l],i)=>({name:PORT[i].name,region,x:l.x,z:l.z,gate:PORT[PORT[i].to]})),
+...saeePin(),
 ...FEATURED_LMS.map(f=>{const l=lmOf(f.t),p=PORT.find(g=>g.name===f.name);return{name:f.name,region:f.region,x:l.x,z:l.z,gate:PORT[p.to]}})];
 function portalPad(x,z,m){for(const p of PORT){const dx=x+.5-p.x,dz=z+.5-p.z;if(Math.abs(dx*p.tx+dz*p.tz)<=2.6+m&&Math.abs(dx*p.nx+dz*p.nz)<=4.1+m)return p}return null}
 function genPortals(x0,z0){
@@ -6202,8 +6207,8 @@ mapDialog.showModal();layoutMapPins();mapT=-1000;drawMap(performance.now());
 function mapTravel(p){
 if(!playing||!mapDialog.open)return;
 if(MG.on)leaveMachinePost();
-const g=p.gate;
-const arrived=g?teleport(g.x+g.nx*2.8,g.z+g.nz*2.8,Math.atan2(-g.nx,-g.nz),-.08,g.base+1):spawnPlayer();
+const g=p.gate,t=p.travel;
+const arrived=t?teleport(t.x,t.z,Math.PI,-.08,t.y):g?teleport(g.x+g.nx*2.8,g.z+g.nz*2.8,Math.atan2(-g.nx,-g.nz),-.08,g.base+1):spawnPlayer();
 setMapOpen(false);toast(arrived?`Arrived at ${p.name}`:'Could not find a safe place nearby.');
 }
 for(let i=0;i<MAP_PLACES.length;i++){
