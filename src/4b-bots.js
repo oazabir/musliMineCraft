@@ -412,7 +412,8 @@ function saeeDraw(){
   if(d2>lim2||vx*fw[0]+(base+1-eye[1])*fw[1]+vz*fw[2]<-3)continue;
   if(d2>24*24&&i%2)continue;
   const f=p.fig;f.x=x;f.y=base;f.z=z;f.yaw=(p.dir>0?Math.PI:0)+Math.sin(tm*.7+p.sw)*.06;
-  f.ph=tm*(p.run?7:4)+p.sw;f.leg=p.run?1:.5;f.arm=p.run?tm*9:0;
+  /* the arm pumps with the stride, not a blur: a slow phase into drawBotFig's swing */
+  f.ph=tm*(p.run?7:4)+p.sw;f.leg=p.run?1:.5;f.arm=p.run?tm*.9+p.sw:0;
   drawBotFig(f);
  }
 }

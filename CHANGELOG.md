@@ -375,3 +375,15 @@ Change: `haramSaee`'s floor line now paints the green line and its patterned pav
 Test: `test_the_green_crown_and_ceiling_strip_light_the_masaa` now reads `lane`/`path` at 20 blocks out as plain marble and adds `midLine`/`midPath`/`midEdge` (green at |z| 3 and 8) and `midOuter` (marble at 9), so both the middle and its edge are pinned.
 
 Future: the green zone's edge is a hard line; a soft transition or a second strip of tiles near each court could follow if the hall wants more green light.
+
+## 2026-12-05: Plain ground, a few green ceiling strips and calm arms in the Masaa
+
+Keywords: haram, Saee, Masaa, green, tiles, floor, ground, marble, ceiling, lights, strips, green lights, arm, arms, hand, swing, animation, run, walk, crowd, SAEE_MID, haramSaee, saeeDraw, drawBotFig, test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba, test_the_green_crown_and_ceiling_strip_light_the_masaa, test_the_masaa_crowd_swings_its_arms_slowly, issue 11
+
+Context: after the green was pulled into the middle, the lane floor still carried green tiles, and the runners' hands blurred: `saeeDraw` fed `f.arm=tm*9` into `drawBotFig`'s `1.3+Math.sin(b.arm*9)*.5`, which swung the arms about thirteen times a second. The middle is meant to be plain floor under a few strips of light.
+
+Change: `haramSaee`'s floor is plain `B.MARBLE` right through the lane (the rock's base, the trench's mouth and the round paving stay), and the ceiling's green lights are three narrow strips down the lane (lx 35..36, 38..39, 41..42) over `|lz| <= SAEE_MID`, plain lime between and beyond them; the crown is untouched. `saeeDraw` gives a runner `f.arm=tm*.9+p.sw`, so the arm pumps about once a stride (roughly 1.3 swings a second), and a walker keeps `f.arm=0` and swings gently with its leg.
+
+Test: `test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba` reads the lane's floor as marble, and `test_the_green_crown_and_ceiling_strip_light_the_masaa` checks the three ceiling strips, the lime panels between them and the plain floor right through the middle. `test_the_masaa_crowd_swings_its_arms_slowly` samples the running arms twice and holds their pace under 4 rad/s.
+
+Future: the strips are one block wide; a soft glow on the floor below them could follow if the hall wants the light to reach the ground after all.
