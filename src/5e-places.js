@@ -7,7 +7,7 @@ let placeBase=null;
 /* the Saee runs east of the mataf, inside Masjid al-Haram */
 function saeePlace(){
  const l=fixedList().find(q=>q.t==='haram');
- return l?{n:'Saee (Safa to Marwa)',x:l.x+36,z:l.z}:null;
+ return l?{n:'Saee (Safa to Marwa)',x:l.x+38,z:l.z}:null;
 }
 function placesNear(x,z){
  if(!placeBase){placeBase=fixedList().map(l=>({n:lmName(l),x:l.x,z:l.z})).concat([{n:'Lake',x:LAKE.x,z:LAKE.z},{n:'Open Air Prison',x:GZ.x,z:GZ.z}]);const s=saeePlace();if(s)placeBase.push(s)}

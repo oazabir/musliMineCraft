@@ -276,3 +276,14 @@ Change: the Saee now has exactly one green marker, `saeeCrown`: the crown of the
 Test: new `test_one_green_crown_marks_the_saee_over_the_east_arcade` reads the crown on the arcade's inner face, cap and top and that it stops at the hall's ends, plus no green left in the hall; the gallery test now expects the marble floor and pavilions instead of the old green.
 
 Future: if one crown is still hard to find, the next step is a tall green gatehouse over the hall's middle bay, rising clear above the arcade; the green is on the arcade, so the hall itself still reads as plain marble from inside.
+## 2026-12-05: Rebuild the Masaa as one tall, wide, straight hall with round Safa and Marwa courts
+
+Keywords: haram, Saee, Masaa, hall, arcade, Safa, Marwa, hill, round court, oculus, railing, lantern, crown, green, gold, beams, prayer gallery, haramSaee, saeeCourt, SAEE_X0, SAEE_X1, SAEE_TOP, saeePlace, test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba, test_the_round_courts_hold_the_hills_of_safa_and_marwa, test_the_green_crown_marks_the_masaa_and_nothing_inside_is_green_or_gold, test_the_masaa_opens_onto_the_mataf_through_its_arcade, issue 11
+
+Context: the Saee was 6 blocks wide behind the mataf's east arcade, its interior left open so the east prayer gallery's y 9-10 lime and ashlar roof beams ran straight across it, with rows of gallery columns at x 34, 42 and 52 in front: from the tawaf floor it read as a narrow parkour of pillars and random gold beams, and the hills of Safa and Marwa were only hinted at by drums and finials.
+
+Change: `haramSaee` is now one hall 17 blocks wide taking the mataf's whole east side (x 30..46, z -44..44, 14 tall), so the court walks straight in between its wide piers. Its own volume is claimed (air), so no gallery beam or column cuts it; its west arcade has two tiers of arches over open bays, its east wall is plain marble and its roof carries the one green crown. Each end holds an open round court (a hole in the roof, radius 5.6) with a stepped rock hill (5 tall) railed off behind a lattice fence so nobody can climb it, and a lantern hangs over it. No gold is left in the hall. The Saee place and its map pin move to the hall's middle (x +38).
+
+Test: the four Saee tests now read the wide hall, the two tiers of the arcade, the round courts with their railed rock hills, the open circle, the lantern and the single green crown, and that nothing inside is green or gold; the mataf ring test reads the west arcade because the hall now replaces the east one, and the expansion and map-pin tests follow the new roof and pin.
+
+Future: the hall still overlaps the King Abdullah expansion's south-east corner, which it clears; each round court is paved in the running lane's setts so the circle reads on the floor, and a long green light line down the ceiling (as the real Masaa has) is the next detail if it reads too plain.
