@@ -2916,12 +2916,13 @@ class TestNameTags:
         assert 0 < near[0] < 12 and near[1] and not near[2] and near[4], f"Test set-up: builder {i} should be close, on screen and tagged, observed {near}"
         far = g.ev("""(i)=>{const b=bots[i];b.z=player.z-14;
           return [Math.hypot(b.x-player.x,b.z-player.z),!!project(b.x,b.y+2.25,b.z)]}""", i)
-        g.settle()
         assert far[0] > 12 and far[1], f"Test set-up: builder {i} should be far but still on screen, observed {far}"
-        assert not g.ev("(i)=>tagEls[i].shown||tagEls[i].hid", i), f"Expected no tag for builder {i} 14 blocks away"
+        # settling the world does not promise a frame after the move, so wait for the tag to go
+        g.wait("(i)=>!tagEls[i].shown&&!tagEls[i].hid", f"builder {i} 14 blocks away to lose its tag", timeout=8000, arg=i,
+               observe="(i)=>({d:Math.hypot(bots[i].x-player.x,bots[i].z-player.z),shown:tagEls[i].shown,hid:tagEls[i].hid})")
         g.ev("(i)=>{bots[i].z=1056.5}", i)
-        g.settle()
-        assert g.ev("(i)=>tagEls[i].shown&&!tagEls[i].hid", i), f"Expected the tag back for builder {i} at hand again"
+        g.wait("(i)=>tagEls[i].shown&&!tagEls[i].hid", f"the tag back for builder {i} at hand again", timeout=8000, arg=i,
+               observe="(i)=>({d:Math.hypot(bots[i].x-player.x,bots[i].z-player.z),shown:tagEls[i].shown,hid:tagEls[i].hid})")
 
     def test_overlapping_tags_are_stacked_at_most_three_full_the_rest_name_chips_and_none_cut_off(self, started):
         g = started
