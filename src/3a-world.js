@@ -359,26 +359,54 @@ function haramHotel(lx,y,lz){
 }
 function haramSaee(lx,y,lz){
  const az=Math.abs(lz);
- if(lx<9||lx>15||az>15)return -1;
- /* the Saee: a roofed gallery between Safa and Marwa east of the Kaaba, with the two running lanes down its middle */
- if(y===0)return lx>=11&&lx<=13?B.PATH:B.MARBLE;
- if(y===9)return B.LIMEP;
+ if(lx<34||lx>39||az>28)return -1;
+ /* the Saee: the long roofed gallery between Safa and Marwa east of the mataf, with the running lanes down its middle */
+ if(y===0)return lx>=36&&lx<=37?B.PATH:B.MARBLE;
+ if(y===12)return B.LIMEP;
  if(y<1)return -1;
- if(lx===9||lx===15){
-  if(az===0||az===15)return -1;
-  if(az%6===0)return y<=1?B.MARBLE:B.LIMEP;
-  if(y<=2||y>=7)return B.MARBLE;
+ if(lx===34||lx===39){
+  if(az===0||az===28)return -1;
+  if(az%6===0)return y===11?B.LIMEP:B.MARBLE;
+  if(y<=2||y>=8)return B.MARBLE;
   return B.AIR;
  }
- if((lx===11||lx===13)&&az===14&&y<=3)return B.GREEN;
- if(lx===12&&az%5===0&&y<=1)return B.LANTERN;
+ if((lx===35||lx===38)&&az===27&&y<=3)return B.GREEN;
  return -1;
 }
+/* the double arcade round the mataf, as the TurboSquid model shows it: piers, two tiers of arches, a walkway between them and a parapet */
+function haramRing(lx,y,lz){
+ const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az),d=ax+az;
+ if(!((m>=30&&m<=33)||(d>=56&&d<=62))||y<1)return -1;
+ if(y===10)return B.LIMEP;
+ if(y===11)return (ax+az)&1?B.LIMEP:B.ARCH;
+ const along=ax>=az?lz:lx;
+ if(y===5)return B.MARBLE;
+ if((along&3)===0)return y===4||y===9?B.ARCH:B.MARBLE;
+ if(y===4||y===9)return B.ARCH;
+ return B.AIR;
+}
+/* small domes along the gallery roofs, one of the model's clearest sights from above */
+function haramDomes(lx,y,lz){
+ if(y<10||y>13)return -1;
+ for(const [cx,cz] of HARAM_DOMES){
+  const r=Math.hypot(lx-cx,lz-cz);
+  if(r>4)continue;
+  if(y===10)return r>3?B.LIMEP:B.MARBLE;
+  if(y===11)return r>2.4?B.LIMEP:B.MARBLE;
+  if(y===12)return r>1.4?B.LIMEP:B.TURQ;
+  return r<1?B.GOLD:-1;
+ }
+ return -1;
+}
+const HARAM_DOMES=[[40,40],[40,-40],[-40,40],[-40,-40],[48,0],[-48,0],[0,48]];
 function haram(l,lx,y,lz){
  const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az);
+ /* the Saee comes before the gates: the east gates open onto its gallery, not through it */
+ const saee=haramSaee(lx,y,lz);if(saee>=0)return saee;
  const gate=haramGate(lx,y,lz);if(gate>=0)return gate;
  const hotel=haramHotel(lx,y,lz);if(hotel>=0)return hotel;
- const saee=haramSaee(lx,y,lz);if(saee>=0)return saee;
+ const ring=haramRing(lx,y,lz);if(ring>=0)return ring;
+ const domes=haramDomes(lx,y,lz);if(domes>=0)return domes;
  /* broad marble mataf with the northern expansion and its four minarets */
  if(y===0){if(m<=56)return m>=54?B.ARCH:(m>21&&(lx%8===0||lz%8===0)?B.PATH:B.MARBLE);
   return lx>=-95&&lx<-56&&az<=33?(lx%5===0||lz%5===0?B.PATH:B.MARBLE):-1}
@@ -413,7 +441,8 @@ function haram(l,lx,y,lz){
   if(y>=2&&y<=27)return y%6===0?B.ARCH:B.MARBLE;
   if(y===28)return B.GOLD;if(y===29)return B.TURQ;if(y===30)return B.GOLD;
  }
- if(ax<=3&&az<=3&&y>=1&&y<=7)return B.STONE;
+ /* the Kaaba: the gold band round the top of the kiswah and the gold door on its east face */
+ if(ax<=3&&az<=3&&y>=1&&y<=8)return y===6||y===7?B.GOLD:lx===3&&az<=1&&y<=3?B.GOLD:B.STONE;
  return -1;
 }
 const LMT={

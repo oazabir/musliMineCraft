@@ -4635,8 +4635,8 @@ class TestSaee:
         r = loaded.ev("""(()=>{const l=fixedList().find(l=>l.t==='haram');
           forceLoad(Math.floor(l.x/16),Math.floor(l.z/16),2);
           const at=(lx,y,lz)=>getB(Math.floor(l.x+lx),l.y0+y,Math.floor(l.z+lz));
-          return {lane:at(12,0,6),pier:at(9,4,6),opening:at(9,4,3),roof:at(12,9,0),
-                  green:at(11,2,14),kaaba:at(0,3,0),outside:at(20,4,0),above:at(12,10,0)}})()""")
+          return {lane:at(36,0,6),pier:at(34,4,6),opening:at(34,4,3),roof:at(36,12,0),
+                  green:at(35,2,27),kaaba:at(0,3,0),outside:at(20,4,0),above:at(36,13,0)}})()""")
         assert r["lane"] == loaded.ev("B.PATH"), f"The Saee lanes should run down the middle, observed {r}"
         assert r["roof"] == loaded.ev("B.LIMEP") and r["above"] == 0, f"Expected a roof over the Saee with open air above, observed {r}"
         assert r["pier"] != 0 and r["opening"] == 0, f"Expected piers with open arches along the sides, observed {r}"
@@ -4645,7 +4645,7 @@ class TestSaee:
 
     def test_the_saee_is_a_place_that_signposts_can_name(self, loaded):
         assert loaded.ev("""(()=>{placesNear(0,0);const s=placeBase.find(p=>p.n==='Saee (Safa to Marwa)'),l=fixedList().find(l=>l.t==='haram');
-          return !!s&&Math.abs(s.x-(l.x+12))<1&&Math.abs(s.z-l.z)<1&&protectedLandmarkBlock(s.x,l.y0+1,s.z)})()"""), \
+          return !!s&&Math.abs(s.x-(l.x+36))<1&&Math.abs(s.z-l.z)<1&&protectedLandmarkBlock(s.x,l.y0+1,s.z)})()"""), \
             "Expected the Saee as a protected place east of the Kaaba"
 
 
@@ -4660,3 +4660,15 @@ class TestTalbiyyah:
         assert "Labbayk Allahumma Labbayk" in g.ev("document.getElementById('talbiyyah').textContent")
         g.ev(f"__tp({k['x']}+80,{k['z']},0,0,true)")
         g.wait("!__talbiyyah().on&&__talbiyyah().level===0", "the chant to fade away from the Kaaba", timeout=10000, observe="__talbiyyah()")
+
+
+class TestHaramRecreation:
+    def test_the_mataf_is_ringed_by_a_double_arcade_under_domes(self, loaded):
+        r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(x,y,z)=>haram(l,x,y,z);
+          return {walk:h(31,5,0),pier:h(32,3,8),arch:h(32,4,8),opening:h(32,2,2),cornice:h(31,10,0),
+                  parapet:h(31,11,0),dome:h(48,11,3),tip:h(48,13,0),clear:h(48,14,0),kaaba:h(0,6,0),door:h(3,2,0)}})()""")
+        assert r["walk"] == loaded.ev("B.MARBLE") and r["cornice"] == loaded.ev("B.LIMEP"), f"Expected a raised walkway and a cornice, observed {r}"
+        assert r["opening"] == 0 and r["pier"] != 0 and r["arch"] != 0, f"Expected piers with open arches, observed {r}"
+        assert r["parapet"] != 0, f"Expected a parapet over the arcade, observed {r}"
+        assert r["dome"] == loaded.ev("B.LIMEP") and r["tip"] == loaded.ev("B.GOLD") and r["clear"] == -1, f"Expected small domes on the roofs, observed {r}"
+        assert r["kaaba"] == loaded.ev("B.GOLD") and r["door"] == loaded.ev("B.GOLD"), f"Expected the gold band and the gold door on the Kaaba, observed {r}"

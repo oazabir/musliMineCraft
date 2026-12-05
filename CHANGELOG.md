@@ -209,3 +209,15 @@ Change:
 Checked locally: `./build.sh` (dist rebuilt), `node --check` on every `src/*.js`, `py_compile` on the test module and conftest, `--collect-only` for each shard (81/81/80/80 = 322) and an invalid shard exits with a message; `pytest -k "TestStartup or TestWelcome or TestLoaderImage or TestSkyline"` 33 passed, and `pytest -k "TestWelcomeLive or TestSaveResume or TestMissions or TestStartViewAndHud"` 30 passed, both including the menu tests that still boot the real way. `shellcheck` is not installed on this machine, so that check was not run.
 
 Future: `dsf=2` on touch contexts is still there and no longer buys much: the game caps its own device pixel ratio at 1 on Low, so the phone tests could drop to `dsf=1` for a little more time without changing layout, if a test that reads real pixels ever needs the difference. The 4 shards are equal by count, not by duration: `E2E_SHARD` splits collection order round robin, which mixes the slow groups (missions, prison, lobby) but does not balance them. If one shard turns out consistently slower, add a duration histogram to conftest.py.
+
+## 2026-12-05: Recreate Masjid al-Haram from the TurboSquid model previews
+
+Keywords: haram, Masjid al-Haram, Kaaba, mataf, tawaf, haramRing, haramDomes, HARAM_DOMES, double arcade, piers, parapet, dome, gold band, kiswah, gold door, model previews, TurboSquid 1163528, issue 29, test_the_mataf_is_ringed_by_a_double_arcade_under_domes
+
+Context: Issue #29 - the Haram was a plain marble court with one arcade and galleries; the TurboSquid previews (and its 360 turntable) show the parts it was missing: the octagonal double arcade around the mataf with piers and two tiers of arches, a walkway and a parapet between them, small domes along the roofs, and the gold band and gold door on the Kaaba.
+
+Change: `haramRing` builds the double arcade round the mataf (30-33 blocks out, octagonal at the corners) with a marble walkway at 5, arch heads at 4 and 9, a cornice at 10 and a parapet at 11. `haramDomes` sets seven small domes on the roofs at 10-13 with gold finials. The Kaaba got its gold band and east gold door, and the Saee moved out of the tawaf floor to the east hall (34-39), so the tawaf circle stays open.
+
+Test: `test_the_mataf_is_ringed_by_a_double_arcade_under_domes` reads the walkway, piers, openings, cornice, parapet, a dome and the Kaaba band and door off the world blocks.
+
+Future: the recreation is at two metres per block, so the arches are single blocks and the long King Abdullah wing still has no projecting bays or canopies; the model's 387,269 polygons are far too fine for a block world.
