@@ -372,8 +372,8 @@ function haramHotel(lx,y,lz){
    you walk in from the court between its piers. Each end holds an open round court with the rocky
    hill of Safa or Marwa, railed off so nobody can climb it; its one green marker is the crown */
 const SAEE_EZ=44,SAEE_X0=30,SAEE_X1=46,SAEE_TOP=14,SAEE_PAVE=6.4;
-/* the trench round each hill: the rock's foot is inset to SAEE_FOOT, the pit runs out to SAEE_TRENCH five deep
-   and the rail rings the rock at the pit's floor */
+/* the trench round each hill: the rock's foot is inset to SAEE_FOOT, the pit runs out to SAEE_TRENCH five deep,
+   the rail rings the rock at the pit's floor and a low fence rings the pit's rim so nobody steps in */
 const SAEE_FOOT=3,SAEE_TRENCH=5;
 const saeeCourt=(lx,az)=>Math.hypot(lx-38,az-36);
 /* Safa and Marwa are broad rock mounds: their widest course is the ground itself, so each hill starts
@@ -393,6 +393,9 @@ function haramSaee(lx,y,lz){
  }
  /* the floor: the rock's buried base, the trench's mouth, the green line of the running lane, the round paving */
  if(y===0)return court<=SAEE_FOOT?B.STONE:court<=SAEE_TRENCH?B.AIR:lx===38?B.GREEN:(lx>=37&&lx<=39||court<=SAEE_PAVE)?B.PATH:B.MARBLE;
+ /* the rail at the rim: a two-course fence right round the pit's mouth on the court's paving, so nobody
+    steps from the court down into the trench; the green running lane stops at it */
+ if(y>0&&y<=2&&az>=30&&az<SAEE_EZ-1&&court>=SAEE_TRENCH&&court<=SAEE_PAVE)return y===1?B.LATTICE:B.LIMEP;
  /* the roof, open over each round end court, with the green light strip down the lane and the crown */
  if(y===SAEE_TOP)return court<=6.6?B.AIR:lx>=37&&lx<=38?B.GREEN:B.LIMEP;
  if(y===SAEE_TOP+1)return edge?B.GREEN:B.AIR;

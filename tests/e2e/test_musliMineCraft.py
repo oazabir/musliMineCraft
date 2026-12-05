@@ -4769,18 +4769,19 @@ class TestSaee:
     def test_the_round_courts_hold_the_hills_of_safa_and_marwa(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
           return {ground:h(38,0,36),hill:h(38,1,36),step:h(38,2,33),peak:h(38,8,36),top:h(38,9,36),south:h(38,1,-36),
-                  skirt:h(42,1,36),flank:h(40,3,36),clear:h(42,4,36),walk:h(38,1,41),
+                  skirt:h(42,1,36),flank:h(40,3,36),clear:h(42,4,36),rimLane:h(38,1,41),rimLaneTop:h(38,2,41),
                   rail:h(38,-4,41),railBase:h(38,-5,41),pave:h(35,0,41),outside:h(33,0,30),
                   trench:h(38,0,41),trenchFill:h(38,0,40),trenchDeep:h(38,-4,40),trenchFloor:h(38,-5,40),
                   base:h(38,-4,36),lip:h(38,1,40),
+                  rim:h(41,1,41),rimTop:h(41,2,41),rimClear:h(41,3,41),rimSide:h(44,1,36),
                   oculus:h(38,14,36),roof:h(30,14,36),lantern:h(38,11,36),chat:h(38,13,36)}})()""")
         stone = loaded.ev("B.STONE")
         assert r["hill"] == stone and r["step"] == stone and r["peak"] == stone and r["south"] == stone, \
             f"Expected rock hills inside the round courts at both ends, observed {r}"
         assert r["ground"] == stone, \
             f"Expected each hill to start under the floor, with rock in the ground course itself, observed {r}"
-        assert r["skirt"] == stone and r["flank"] == stone and r["clear"] == 0 and r["walk"] == 0, \
-            f"Expected hills wider than they are tall, stopping clear of the rail, observed {r}"
+        assert r["skirt"] == stone and r["flank"] == stone and r["clear"] == 0 and r["rimLane"] == loaded.ev("B.LATTICE"), \
+            f"Expected hills wider than they are tall, stopping clear at a railed lane, observed {r}"
         assert r["top"] == 0 and r["pave"] == loaded.ev("B.PATH") and r["outside"] == loaded.ev("B.MARBLE"), \
             f"Expected a round paved court at each end with the hills under it, observed {r}"
         assert r["rail"] == loaded.ev("B.LATTICE") and r["railBase"] == loaded.ev("B.LIMEP"), \
@@ -4789,6 +4790,10 @@ class TestSaee:
             f"Expected a trench two blocks wide and five deep dug round each hill's foot, observed {r}"
         assert r["base"] == stone and r["lip"] == stone, \
             f"Expected the hills' rock to carry on down into the trench and overhang its inner edge, observed {r}"
+        assert r["rim"] == loaded.ev("B.LATTICE") and r["rimTop"] == loaded.ev("B.LIMEP") and r["rimClear"] == 0, \
+            f"Expected a rail round the rim of the trench, observed {r}"
+        assert r["rimSide"] == loaded.ev("B.LATTICE") and r["rimLaneTop"] == loaded.ev("B.LIMEP"), \
+            f"Expected the rail to ring the whole trench and close over the lane, observed {r}"
         assert r["oculus"] == 0 and r["roof"] == loaded.ev("B.LIMEP"), f"Expected an open circle over each court, observed {r}"
         assert r["lantern"] == loaded.ev("B.LANTERN") and r["chat"] == loaded.ev("B.LIMEP"), \
             f"Expected a lantern hanging over each court, observed {r}"

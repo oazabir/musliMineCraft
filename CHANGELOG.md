@@ -339,3 +339,15 @@ Change: the rock's foot is now inset to `SAEE_FOOT` (3) and the court out to `SA
 Test: `test_the_round_courts_hold_the_hills_of_safa_and_marwa` now reads the pit and its fill, the pit's floor at y -5, the rail at the pit's floor and the rock under the hill; the hills, paving and crown assertions are unchanged.
 
 Future: the pit is two blocks wide because the court's paving ends at radius 6.4; a wider trench would need the court and its galleries to grow.
+
+## 2026-12-05: Fence the rim of the Saee trench
+
+Keywords: haram, Saee, Masaa, Safa, Marwa, hill, trench, pit, rail, fence, rim, LATTICE, LIMEP, haramSaee, test_the_round_courts_hold_the_hills_of_safa_and_marwa, issue 11
+
+Context: the pit round each hill's foot is open to the sky, so anyone crossing the round court could step from the paving straight into the five-block drop.
+
+Change: a two-course fence now stands right at the pit's mouth: `haramSaee` puts `B.LATTICE` at y 1 and its `B.LIMEP` cap at y 2 on the court's paving between radius `SAEE_TRENCH` and `SAEE_PAVE` (5..6.4), in the same az 30..43 stretch as the pit, so the whole 360-degree ring is closed and the green running lane stops at the fence instead of running into the pit. The rail at the pit's floor is unchanged.
+
+Test: `test_the_round_courts_hold_the_hills_of_safa_and_marwa` now reads the fence at the rim (`rim`), its cap (`rimTop`), the clear air above it (`rimClear`), the same fence on the far side of the pit (`rimSide`) and the fence closing over the lane (`rimLane`/`rimLaneTop`); the rail assertions are unchanged.
+
+Future: the fence is two blocks tall and cannot be climbed; the green running lane now stops at it instead of running up to the pit.
