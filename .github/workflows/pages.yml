@@ -34,11 +34,13 @@ jobs:
       - name: Build the site
         run: |
           ./build.sh
-          mkdir -p public
+          mkdir -p public/editor
           cp dist/musliMineCraft.html public/musliMineCraft.html
           mkdir -p public/assets
           cp -R landing/assets/. public/assets/
           cp landing/index.html public/index.html
+          cp dist/musliMineCraft.html public/editor/index.html
+          test -s public/editor/index.html
           test -s public/index.html
           test -s public/musliMineCraft.html
           test -s public/assets/haram-plate.jpg

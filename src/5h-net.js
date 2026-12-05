@@ -76,15 +76,39 @@ function conRun(text){
  if(!cmd){conLog('There is no command /'+name+'. Type /help.','er');return}
  try{cmd(raw.slice(sp[0].length).trim())}catch(e){conLog('That command did not work.','er')}
 }
+const editorPage=/\/editor(?:\/index\.html)?\/?$/.test(location.pathname)||new URLSearchParams(location.search).get('editor')==='1';
+let editorOn=editorPage;
+const editorActive=()=>editorOn&&!netGuest()&&SV.writer===true;
+function editorCommand(args){
+ if(!playing||netGuest()||SV.writer!==true){conLog('Open your own world to use the editor.','er');return}
+ if(!args||args==='off'){
+  editorOn=args==='off'?false:!editorOn;
+  buildHotbar();
+  const message=editorOn?'World editor on. Open the block inventory to build.':'World editor off.';
+  conLog(message);toast(message);conOpen(false);
+  if(!editorOn)saveNow(true);
+  return;
+ }
+ const match=/^set\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(.+)$/i.exec(args);
+ if(!editorOn||!match){conLog('Turn on /editor, then use /editor set X Y Z BLOCK. Use air to remove a block.','er');return}
+ const x=Number(match[1]),y=Number(match[2]),z=Number(match[3]),name=match[4].toLowerCase();
+ const b=[B.AIR,...HOTBAR_IDS].find(id=>String(id)===name||DEFS[id].name.toLowerCase()===name);
+ if(!inb(x,y,z)||y===0||y>=H-1||b===undefined){conLog('Use valid world coordinates and a block name from the inventory.','er');return}
+ if(protectedLandmarkBlock(x,y,z)||portalPad(x,z,0)||machinePostBlock(x,y,z)||liftProtected(x,y,z)||
+    DEFS[b].solid&&overlapsPlayer(x,y,z)){conLog('That cell is protected or occupied.','er');return}
+ if(setBlock(x,y,z,b,0))conLog(DEFS[b].name+' at '+[x,y,z].join(', ')+' updated.');
+}
 const CMDS={
  help(){
   conLog('Commands:');
+  conLog('/editor: toggle world editing. /editor set X Y Z BLOCK changes a cell.');
   conLog('/share: get an invite code for a friend (type it again for another friend)');
   conLog('/join <code>: paste a reply code a friend sends back (one /join per friend)');
   conLog('/players: who is in the lobby');
   conLog('/endstream: close the lobby (you can keep playing alone)');
   conLog('/leave: leave a friend\'s lobby and go back to your world');
  },
+ editor(a){editorCommand(a)},
  share(){netShare()},
  join(a){netAccept(a)},
  players(){netWho()},

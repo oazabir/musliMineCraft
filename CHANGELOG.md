@@ -167,3 +167,9 @@ Keywords: builder bots, botStep, botJail, gzD, open air prison, rafah crossing, 
 Context: Issue #27 - the prison is joined to the mainland by the Rafah Crossing, so a wandering builder could stroll in through the open gate (site picking already kept `GZ.clr+3` clear). Issue #26 - the name tags over the builders reached 26 blocks through walls, so a distant "looking for a spot" label covered the view and swallowed taps meant for looking around.
 Change: new `botJail(x,z)` (`gzD(x,z)<0`, the inside of the walled strip) in `4b-bots.js`. `botStep` refuses a step into the strip from outside it, so a builder caught inside can still walk out; wander targets and `botRespawn` skip the strip too. New `TAG_RANGE=12` replaces the 26-block reach of `updateTags`, so a builder shows a tag only at hand. Tests: a builder in front of the Rafah gate is stepped at the strip and must stop outside it, and a builder 14 blocks away shows no tag until it is back at hand.
 Future: nothing keeps the people of the prison (`5d-prison`) out of a build site or the museum; a builder respawned near a player standing inside the strip walks out again, which is allowed by design.
+
+## 2026-12-05: Expand Masjid al-Haram and add the aquarium and world editor
+Keywords: masjid al-haram, haram, mataf, king fahd gate, minaret, prayer gallery, aquarium, water stairs, glass panels, editor, github pages
+Context: The mosque's single-level galleries and thin minarets missed key features of the real building. The aquarium and editor were also pending locally.
+Change: Layered the mosque galleries, opened the upper arches, added tiered minarets and three western domes based on Saudipedia's description of the King Fahd expansion. The Dubai Aquarium landmark includes an underwater tunnel, thin glass panels, water stairs and a swim-up lift. The /editor page edits and saves the active world.
+Future: The mosque remains a scaled voxel interpretation.

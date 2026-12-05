@@ -42,9 +42,9 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random
 
 /* ===== 2. Blocks and texture atlas ===== */
 const B={AIR:0,SAND:1,SANDSTONE:2,STONE:3,DIRT:4,GRASS:5,WOOD:6,LEAVES:7,WATER:8,MUD:9,MARBLE:10,BLUE:11,GREEN:12,STAR:13,GOLD:14,LANTERN:15,GLASS:16,CARPET:17,LATTICE:18,SHELF:19,CHEST:20,
- PATH:21,ARCH:22,TURQ:23,RROCK:24,TRELLIS:25,ORANGE:26,POM:27,OLIVE:28,GRAPE:29,VINE:30,DATES:31,AWR:32,AWB:33,AWG:34,AWY:35,FL0:36,TUFT:42,REED:43,LIME:44,LIMEP:45,SIGN:46};
+ PATH:21,ARCH:22,TURQ:23,RROCK:24,TRELLIS:25,ORANGE:26,POM:27,OLIVE:28,GRAPE:29,VINE:30,DATES:31,AWR:32,AWB:33,AWG:34,AWY:35,FL0:36,TUFT:42,REED:43,LIME:44,LIMEP:45,SIGN:46,PANEL_X:47,PANEL_Z:48,PANEL_Y:49};
 const T={SAND:0,SSIDE:1,STOP:2,STONE:3,DIRT:4,GTOP:5,GSIDE:6,WSIDE:7,WTOP:8,LEAF:9,WATER:10,MUD:11,MARBLE:12,BLUE:13,GREEN:14,STAR:15,GOLD:16,LANT:17,GLASS:18,CARPET:19,LATTICE:20,SHELF:21,PLANK:22,CHEST:23,
- PATH:24,ARCH:25,TURQ:26,RROCK:27,TRELLIS:28,ORANGE:29,POM:30,OLIVE:31,GRAPE:32,VINE:33,DATES:34,AWR:35,AWB:36,AWG:37,AWY:38,FL0:39,TUFT:45,REED:46,LIME:47,LIMEP:48,SIGN:49};
+ PATH:24,ARCH:25,TURQ:26,RROCK:27,TRELLIS:28,ORANGE:29,POM:30,OLIVE:31,GRAPE:32,VINE:33,DATES:34,AWR:35,AWB:36,AWG:37,AWY:38,FL0:39,TUFT:45,REED:46,LIME:47,LIMEP:48,SIGN:49,PANEL:50};
 const DEFS=[];
 const OPQ=new Uint8Array(256);
 DEFS[0]={name:'Air',t:[0,0,0],kind:'a',trans:false,emis:false,solid:false,h:16};
@@ -69,6 +69,9 @@ def(B.VINE,'Grapevine',T.VINE,T.VINE,T.VINE,'c');def(B.DATES,'Dates',T.DATES,T.D
 ['Red tulip','Yellow flower','Purple flower','White daisy','Pink rose','Blue flower'].forEach((n,i)=>def(B.FL0+i,n,T.FL0+i,T.FL0+i,T.FL0+i,'x',i%2?11:12));
 def(B.LIME,'Limestone',T.LIME,T.LIME,T.LIME,'o');def(B.LIMEP,'Carved limestone',T.LIMEP,T.LIMEP,T.LIMEP,'o');
 def(B.SIGN,'Signpost',T.PLANK,T.PLANK,T.SIGN,'o');
+[B.PANEL_X,B.PANEL_Z,B.PANEL_Y].forEach((id,i)=>{
+ def(id,'Glass panel',T.PANEL,T.PANEL,T.PANEL,'t');DEFS[id].panel=i*2;
+});
 def(B.TUFT,'Grass tuft',T.TUFT,T.TUFT,T.TUFT,'x',9);def(B.REED,'Reeds',T.REED,T.REED,T.REED,'x',16);
 const DECOR_IDS=[21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,8];
 const HOTBAR_IDS=[1,2,3,4,5,6,7,9,10,11,12,13,14,15,16,17,18,19].concat(DECOR_IDS,[44,45]);
@@ -97,6 +100,7 @@ function buildAtlas(){
  paint(T.GOLD,(x,y)=>{const e=x===0||y===0||x===15||y===15;return jit(e?[178,134,30]:[232,184,48],12,T.GOLD,x,y).map((v,i)=>i<3&&(x+y)%9===0&&!e?v+28:v)});
  paint(T.LANT,(x,y)=>{if(x<2||x>13||y<2||y>13||((x===7||x===8)&&y%5===0))return[86,56,24];
   const k=1-Math.hypot(x-7.5,y-7.5)/10;return[255,150+k*90,60+k*110]});
+ paint(T.PANEL,()=>[214,241,250,22]);
  paint(T.GLASS,(x,y)=>x===0||y===0||x===15||y===15?[205,238,248,215]:(x+y===9||x+y===11)&&x>2&&x<8?[255,255,255,150]:[190,225,240,55]);
  paint(T.CARPET,(x,y)=>{const e=Math.min(x,y,15-x,15-y);if(e<=1)return[222,172,52];if(e===2)return[100,16,28];
   return(x+y)%4===0||(x-y+16)%4===0?[196,64,64]:jit([150,28,40],10,T.CARPET,x,y)});

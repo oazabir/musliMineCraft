@@ -19,7 +19,7 @@ function portalList(){
   mk(GZ.x+3,GZ.z+GZ.hz-6,0,-1,'the start',2),mk(haram.x+haram.ex+8,haram.z+4,-1,0,'the start',3)];
  for(let i=0;i<FEATURED_LMS.length;i++){
   const f=FEATURED_LMS[i],l=lmOf(f.t),j=PORT.length;
-  const dx=f.t==='petra'?8:l.ex+10,dz=l.ez+10;
+  const dx=f.t==='petra'?8:f.t==='aquarium'?12:l.ex+10,dz=l.ez+10;
   PORT.push(hub(i+4,f.name,j+1),mk(l.x+dx,l.z+dz,-dx,-dz,'the start',j));
  }
  return PORT;

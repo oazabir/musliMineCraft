@@ -357,6 +357,15 @@ function render(time){
   visD[j]=dist;visC[j]=c;
  }
  for(let pass=0;pass<2;pass++){
+  if(pass){
+   /* The glass and water must tint fish and other opaque models behind them. */
+   gl.useProgram(progC.p);const cu=progC.u;gl.uniformMatrix4fv(cu.u_vp,false,VP);gl.uniform3fv(cu.u_cam,cam.e);gl.uniform3fv(cu.u_fog,hzV);
+   gl.uniform1f(cu.u_near,farFog*.38);gl.uniform1f(cu.u_far,farFog);
+   gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.disableVertexAttribArray(2);
+   drawUpperTowers();
+   if(botN){botObj.b=botBuf;botObj.n=botN;gl.bindBuffer(gl.ARRAY_BUFFER,botBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,botGeo.subarray(0,botN*7));drawColor(botObj,gl.TRIANGLES,1,1)}
+   gl.useProgram(progT.p);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,idxBuf);
+  }
   gl.uniform1f(u.u_pass,pass);
   if(pass){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
   for(let k=0;k<on;k++){
@@ -367,11 +376,7 @@ function render(time){
    gl.drawElements(gl.TRIANGLES,c.cnt[pass]/4*6,gl.UNSIGNED_SHORT,0);}
  }
  gl.depthMask(true);gl.disable(gl.BLEND);
- gl.useProgram(progC.p);const cu=progC.u;gl.uniformMatrix4fv(cu.u_vp,false,VP);gl.uniform3fv(cu.u_cam,cam.e);gl.uniform3fv(cu.u_fog,hzV);
- gl.uniform1f(cu.u_near,farFog*.38);gl.uniform1f(cu.u_far,farFog);
- gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.disableVertexAttribArray(2);
- drawUpperTowers();
- if(botN){botObj.b=botBuf;botObj.n=botN;gl.bindBuffer(gl.ARRAY_BUFFER,botBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,botGeo.subarray(0,botN*7));drawColor(botObj,gl.TRIANGLES,1,1)}
+ gl.useProgram(progC.p);
  portalDraw(time);drawLandmarkPhotos();
  gl.enable(gl.BLEND);
  const pulse=.75+.25*Math.sin(time*.003);
