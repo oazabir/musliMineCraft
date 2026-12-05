@@ -351,3 +351,15 @@ Change: a two-course fence now stands right at the pit's mouth: `haramSaee` puts
 Test: `test_the_round_courts_hold_the_hills_of_safa_and_marwa` now reads the fence at the rim (`rim`), its cap (`rimTop`), the clear air above it (`rimClear`), the same fence on the far side of the pit (`rimSide`) and the fence closing over the lane (`rimLane`/`rimLaneTop`); the rail assertions are unchanged.
 
 Future: the fence is two blocks tall and cannot be climbed; the green running lane now stops at it instead of running up to the pit.
+
+## 2026-12-05: Light the green middle of the Masaa and run it
+
+Keywords: haram, Saee, Masaa, Safa, Marwa, green, middle, middle area, ceiling, green lights, light strip, run, walk, walking sides, SAEE_MID, haramSaee, saeeDraw, saeeCrowd, test_the_masaa_runs_its_green_middle_and_walks_its_sides, test_the_green_crown_and_ceiling_strip_light_the_masaa, issue 11
+
+Context: the one green strip ran the whole length of the ceiling and the crowd was split by its lane (eight walkers down the middle, twelve runners along the sides), so the hall's middle had no place of its own.
+
+Change: the ceiling over the hall's middle (local `|z|` within `SAEE_MID` 8 of 44) now carries the green lights: the strip down the lane's centre plus a green band across the lanes every four blocks (lx 36..40), with plain lime panels beyond them toward the two courts. `saeeDraw` no longer picks walkers and runners: each of the twenty keeps its own place along the lane (`p.s`, turning back at the two courts) and `p.run` is `|p.s| <= SAEE_MID`, so they break into a run under the green lights and walk both sides of them, 1-1.4 against 2.5-3.4 blocks a second. `__saeeCrowd` reports the middle (`mid`), each person's place (`s`) and direction (`dir`) and the speed it keeps.
+
+Test: `test_the_masaa_runs_its_green_middle_and_walks_its_sides` replaces `test_the_masaa_walks_its_middle_and_runs_its_sides`: it reads the seeded crowd, then sets everyone in the middle and everyone at ±20 blocks and reads the running, the walking, the legs and the arms each time; `test_the_green_crown_and_ceiling_strip_light_the_masaa` now reads the band across the middle and that the strip stops at the middle.
+
+Future: the green lights cover the middle of the lane only, so the rest of the ceiling stays lime; the crowd can still clip the arcade piers at the lane's edges.

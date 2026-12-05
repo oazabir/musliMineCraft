@@ -375,6 +375,9 @@ const SAEE_EZ=44,SAEE_X0=30,SAEE_X1=46,SAEE_TOP=14,SAEE_PAVE=6.4;
 /* the trench round each hill: the rock's foot is inset to SAEE_FOOT, the pit runs out to SAEE_TRENCH five deep,
    the rail rings the rock at the pit's floor and a low fence rings the pit's rim so nobody steps in */
 const SAEE_FOOT=3,SAEE_TRENCH=5;
+/* the green middle of the hall: between the two courts the ceiling is lit green over the lanes, and
+   only there do the people break into their run */
+const SAEE_MID=8;
 const saeeCourt=(lx,az)=>Math.hypot(lx-38,az-36);
 /* Safa and Marwa are broad rock mounds: their widest course is the ground itself, so each hill starts
    under the floor and steps up to a low summit; the court's rail keeps everyone off the rock */
@@ -397,7 +400,9 @@ function haramSaee(lx,y,lz){
     steps from the court down into the trench; the green running lane stops at it */
  if(y>0&&y<=2&&az>=30&&az<SAEE_EZ-1&&court>=SAEE_TRENCH&&court<=SAEE_PAVE)return y===1?B.LATTICE:B.LIMEP;
  /* the roof, open over each round end court, with the green light strip down the lane and the crown */
- if(y===SAEE_TOP)return court<=6.6?B.AIR:lx>=37&&lx<=38?B.GREEN:B.LIMEP;
+ /* the ceiling: green lights over the middle (a strip down the lane with a band across it every four
+    blocks), plain lime panels beyond them toward the two courts */
+ if(y===SAEE_TOP)return court<=6.6?B.AIR:az>SAEE_MID?B.LIMEP:lx>=37&&lx<=38||az%4<=1&&lx>=36&&lx<=40?B.GREEN:B.LIMEP;
  if(y===SAEE_TOP+1)return edge?B.GREEN:B.AIR;
  if(y===SAEE_TOP+2)return edge?B.GREEN:-1;
  if(y>SAEE_TOP+2||y<1)return -1;

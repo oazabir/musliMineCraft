@@ -4801,41 +4801,60 @@ class TestSaee:
     def test_the_green_crown_and_ceiling_strip_light_the_masaa(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
           return {crown:h(30,15,3),top:h(30,16,9),ends:h(30,16,44),inner:h(38,15,3),
-                  strip:h(38,14,3),stripEnd:h(37,14,25),ceiling:h(33,14,3),lane:h(38,0,20),path:h(37,0,20),beside:h(41,0,20),
+                  strip:h(38,14,3),band:h(36,14,4),stripEnd:h(37,14,25),stripFar:h(38,14,20),ceiling:h(33,14,3),
+                  lane:h(38,0,20),path:h(37,0,20),beside:h(41,0,20),
                   hill:h(38,1,36),rail:h(38,-4,41),pier:h(30,1,8),
                   gold:[h(38,13,36),h(38,12,36),h(30,1,8),h(45,3,3),h(30,7,3)]}})()""")
         green = loaded.ev("B.GREEN")
         gold = loaded.ev("B.GOLD")
         assert r["crown"] == green and r["top"] == green and r["ends"] == green and r["inner"] != green, \
             f"Expected one green crown along the roof, observed {r}"
-        assert r["strip"] == green and r["stripEnd"] == green and r["ceiling"] != green, \
-            f"Expected one green light strip down the middle of the ceiling, observed {r}"
+        assert r["strip"] == green and r["band"] == green and r["ceiling"] != green, \
+            f"Expected green lights over the middle of the ceiling, observed {r}"
+        assert r["stripEnd"] != green and r["stripFar"] != green, \
+            f"Expected the green lights to stop at the middle and leave the rest of the ceiling plain, observed {r}"
         assert r["lane"] == green and r["beside"] != green and r["path"] != green, \
             f"Expected the strip's narrow light line on the ground under it, observed {r}"
         assert all(v != green for v in [r["hill"], r["rail"], r["pier"], r["beside"], r["ceiling"]]), \
             f"Expected no green on the rock, the rail or the marble, observed {r}"
         assert all(v != gold for v in r["gold"]), f"Expected no gold inside the hall, observed {r}"
 
-    def test_the_masaa_walks_its_middle_and_runs_its_sides(self, started):
+    def test_the_masaa_runs_its_green_middle_and_walks_its_sides(self, started):
+        """Under the green lights on the hall's ceiling the people run; either side of them they walk."""
         g = started
         r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');player.x=l.x+38.5;player.y=l.y0+1;player.z=l.z+.5;updateCamera();
           botN=0;saeeCrowdReady=false;saeeDraw();
-          const c=__saeeCrowd(),w=[],run=[];
-          for(let i=0;i<c.n;i++)(c.runs[i]?run:w).push(i);
-          const drawn=c.ph.map((v,i)=>v>0?i:-1).filter(i=>i>=0),drun=drawn.filter(i=>c.runs[i]),dwalk=drawn.filter(i=>!c.runs[i]);
-          return {n:c.n,walk:w.length,run:run.length,
-                  wmid:Math.max(...w.map(i=>Math.abs(c.ox[i]))),rmid:Math.min(...run.map(i=>Math.abs(c.ox[i]))),
-                  whi:Math.max(...w.map(i=>c.sp[i])),rlo:Math.min(...run.map(i=>c.sp[i])),
-                  drawn:drawn.length,drun:drun.length,dwalk:dwalk.length,
-                  across:drawn.length?Math.max(...drawn.map(i=>Math.abs(c.x[i]-(l.x+38.5)))):0,
-                  along:drawn.length?Math.max(...drawn.map(i=>Math.abs(c.z[i]-(l.z+.5)))):0,
-                  legs:drun.every(i=>c.leg[i]===1)&&dwalk.every(i=>c.leg[i]===.5),
-                  arms:drun.every(i=>c.arm[i]>0)}})()""")
-        assert r["n"] == 20 and r["walk"] == 8 and r["run"] == 12, f"Expected eight walkers and twelve runners in the Masaa, observed {r}"
-        assert r["wmid"] <= 1 and r["rmid"] >= 2, f"Expected the walkers down the middle and the runners along the sides, observed {r}"
-        assert r["whi"] < 1.6 and r["rlo"] > 2.2, f"Expected the middle to walk and the sides to run, observed {r}"
+          const c=__saeeCrowd(),zone=c.s.map(v=>Math.abs(v)<=c.mid),w=[],run=[],drawn=[];
+          for(let i=0;i<c.n;i++){if(c.ph[i]>0)drawn.push(i);(c.runs[i]?run:w).push(i)}
+          return {n:c.n,mid:c.mid,walk:w.length,run:run.length,zone,drawn:drawn.length,
+                  pace:c.runs.every((v,i)=>v===zone[i]),
+                  wsp:Math.max(1,...w.map(i=>c.sp[i])),rsp:Math.min(3,...run.map(i=>c.sp[i])),
+                  across:Math.max(0,...drawn.map(i=>Math.abs(c.x[i]-(l.x+38.5)))),
+                  along:Math.max(0,...drawn.map(i=>Math.abs(c.z[i]-(l.z+.5))))}})()""")
+        assert r["n"] == 20 and 0 < r["mid"] < 20, f"Expected twenty people under a green middle in the Masaa, observed {r}"
+        assert r["zone"].count(True) and r["zone"].count(False), \
+            f"Expected people both under the green lights and out on its sides, observed {r}"
+        assert r["pace"] and r["run"] == r["zone"].count(True) and r["walk"] == r["zone"].count(False), \
+            f"Expected them to run under the green lights and walk its sides, observed {r}"
+        assert r["wsp"] < 1.6 and r["rsp"] > 2.2, f"Expected the sides to walk and the green middle to run, observed {r}"
         assert r["drawn"] > 0 and r["across"] < 5 and r["along"] < 29, f"Expected the people inside the hall, observed {r}"
-        assert r["dwalk"] and r["drun"] and r["legs"] and r["arms"], f"Expected walking middle and running sides with swinging arms, observed {r}"
+        mid = g.ev("""(()=>{SAEE_CROWD.forEach(p=>{p.s=0;p.tm=0});botN=0;saeeDraw();const c=__saeeCrowd();
+          return {run:c.run,walk:c.walk,legs:c.leg.every(v=>v===1),arms:c.arm.every(v=>v>0)}})()""")
+        assert mid["run"] == 20 and mid["walk"] == 0, f"Expected all twenty to run under the green lights, observed {mid}"
+        assert mid["legs"] and mid["arms"], f"Expected running legs and swinging arms under the lights, observed {mid}"
+        side = g.ev("""(()=>{const out=[];
+          for(const d of [1,-1]){
+            player.yaw=d>0?Math.PI:0;updateCamera();
+            SAEE_CROWD.forEach(p=>{p.s=d*20;p.tm=0});botN=0;saeeDraw();
+            const c=__saeeCrowd(),i=c.ph.map((v,k)=>v>0?k:-1).filter(k=>k>=0);
+            out.push({dir:d,run:c.run,walk:c.walk,drawn:i.length,
+              legs:i.every(k=>c.leg[k]===.5),arms:i.every(k=>c.arm[k]===0)});
+          }
+          return out})()""")
+        for s in side:
+            assert s["run"] == 0 and s["walk"] == 20, \
+                f"Expected all twenty to walk on both sides of the green lights, observed {side}"
+            assert s["legs"] and s["arms"], f"Expected walking legs and still arms on its sides, observed {side}"
 
     def test_the_masaa_opens_onto_the_mataf_through_its_arcade(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);

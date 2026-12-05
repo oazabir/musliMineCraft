@@ -384,30 +384,34 @@ function haramDraw(){
   drawBotFig(f);
  }
 }
-/* The Masaa's people: eight walk down its middle under the green light strip, twelve run along its
-   sides, and everyone turns back at the two courts like the pilgrims between Safa and Marwa */
+/* The Masaa's people: everyone walks its sides, but under the green lights over its middle they break
+   into a run, and everyone turns back at the two courts like the pilgrims between Safa and Marwa */
 const SAEE_CROWD=[];let saeeCrowdReady=false;
 function saeeDraw(){
  if(!playing)return;const l=fixedList().find(q=>q.t==='haram');if(!l)return;
  const dx=l.x-player.x,dz=l.z-player.z,lim=farFog+22;if(dx*dx+dz*dz>lim*lim)return;
+ const tm=performance.now()*.001,L=28.4;
  if(!saeeCrowdReady){saeeCrowdReady=true;const rnd=mulberry(SEED+1517);
   for(let i=0;i<20;i++){
-   const run=i>=8,n=run?i-8:i,
-    ox=run?(n%6<3?n%3+2.5:-n%3-2.5):(n%2?-.55:.55),
-    look=Object.assign({},BLOOK[Math.floor(rnd()*MAXB)]);
+   const look=Object.assign({},BLOOK[Math.floor(rnd()*MAXB)]);
    if(look.m){look.dress=[.96,.95,.9];look.pants=[.9,.89,.84];look.sash=[.72,.71,.67]}
-   const p={run,ox,sp:run?2.5+rnd()*.9:1+rnd()*.4,ph:rnd()*56.8,sw:rnd()*6.283};
+   const p={ox:(i%2?1:-1)*(.4+(i>>1)%5*.35),ws:1+rnd()*.4,rs:2.5+rnd()*.9,
+    s:rnd()*2*L-L,dir:rnd()<.5?1:-1,sw:rnd()*6.283,run:false,tm:0};
    p.fig={x:0,y:0,z:0,yaw:0,ph:0,leg:0,arm:0,st:BS.WANDER,look};SAEE_CROWD.push(p)}
  }
- const tm=performance.now()*.001,eye=cam.e,fw=cam.fw,base=l.y0+1,z0=l.z+.5,L=28.4,lim2=farFog*farFog*1.1;
+ const eye=cam.e,fw=cam.fw,base=l.y0+1,z0=l.z+.5,lim2=farFog*farFog*1.1;
  for(let i=0;i<SAEE_CROWD.length;i++){
   const p=SAEE_CROWD[i];if(botN+720>botGeo.length/7)break;
-  const u=(tm*p.sp+p.ph)%(2*L),fwd=u<L?1:-1,
-   x=l.x+38.5+p.ox+Math.sin(tm*.5+p.sw)*.22,z=z0+(u<L?u:2*L-u)-L;
+  const dt=p.tm?Math.min(.1,tm-p.tm):0;p.tm=tm;
+  /* the green lights set the pace: they run under them and walk the sides beyond them */
+  p.run=Math.abs(p.s)<=SAEE_MID;
+  p.s+=p.dir*(p.run?p.rs:p.ws)*dt;
+  if(p.s>L){p.s=2*L-p.s;p.dir=-1}else if(p.s<-L){p.s=-2*L-p.s;p.dir=1}
+  const x=l.x+38.5+p.ox+Math.sin(tm*.5+p.sw)*.22,z=z0+p.s;
   const vx=x-eye[0],vz=z-eye[2],d2=vx*vx+vz*vz;
   if(d2>lim2||vx*fw[0]+(base+1-eye[1])*fw[1]+vz*fw[2]<-3)continue;
   if(d2>24*24&&i%2)continue;
-  const f=p.fig;f.x=x;f.y=base;f.z=z;f.yaw=(fwd>0?Math.PI:0)+Math.sin(tm*.7+p.sw)*.06;
+  const f=p.fig;f.x=x;f.y=base;f.z=z;f.yaw=(p.dir>0?Math.PI:0)+Math.sin(tm*.7+p.sw)*.06;
   f.ph=tm*(p.run?7:4)+p.sw;f.leg=p.run?1:.5;f.arm=p.run?tm*9:0;
   drawBotFig(f);
  }
@@ -476,7 +480,7 @@ function botPortrait(i){
  g.fillStyle='#a03a3a';g.fillRect(20,32,8,2);g.fillRect(18,31,2,2);g.fillRect(28,31,2,2);
  return portraits[i]=c.toDataURL();
 }
-window.__saeeCrowd=()=>({n:SAEE_CROWD.length,walk:SAEE_CROWD.filter(p=>!p.run).length,run:SAEE_CROWD.filter(p=>p.run).length,runs:SAEE_CROWD.map(p=>!!p.run),ox:SAEE_CROWD.map(p=>p.ox),sp:SAEE_CROWD.map(p=>p.sp),ph:SAEE_CROWD.map(p=>p.fig.ph),leg:SAEE_CROWD.map(p=>p.fig.leg),arm:SAEE_CROWD.map(p=>p.fig.arm),x:SAEE_CROWD.map(p=>p.fig.x),z:SAEE_CROWD.map(p=>p.fig.z)});
+window.__saeeCrowd=()=>({n:SAEE_CROWD.length,mid:SAEE_MID,walk:SAEE_CROWD.filter(p=>!p.run).length,run:SAEE_CROWD.filter(p=>p.run).length,runs:SAEE_CROWD.map(p=>!!p.run),s:SAEE_CROWD.map(p=>p.s),dir:SAEE_CROWD.map(p=>p.dir),ox:SAEE_CROWD.map(p=>p.ox),sp:SAEE_CROWD.map(p=>p.run?p.rs:p.ws),ph:SAEE_CROWD.map(p=>p.fig.ph),leg:SAEE_CROWD.map(p=>p.fig.leg),arm:SAEE_CROWD.map(p=>p.fig.arm),x:SAEE_CROWD.map(p=>p.fig.x),z:SAEE_CROWD.map(p=>p.fig.z)});
 window.__botParts=i=>{const t=getBot(i),sv=[botN,t.x,t.y,t.z,t.yaw,t.st];botN=0;plog=[];t.x=t.y=t.z=0;t.yaw=0;t.st=BS.BUILD;drawBotFig(t);const r={verts:botN,parts:plog.slice(),name:t.name};plog=null;botN=sv[0];t.x=sv[1];t.y=sv[2];t.z=sv[3];t.yaw=sv[4];t.st=sv[5];return r};
 function fillBotGeo(){
  botN=0;
