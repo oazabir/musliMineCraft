@@ -234,7 +234,7 @@ function silMuseum(l,add,pk,lod){
 }
 const BMAT={10:2,11:4,23:5,12:6,14:3};
 const SILF={mosque:silMosque,charbagh:silCharbagh,village:silVillage,caravan:silCaravan,museum:silMuseum,
- burj:silBurjKhalifa,sail:silBurjAlArab,dohaMia:silDohaMia,petra:silPetraTreasury,kuwait:silKuwaitTowers,hegra:silHegraTomb};
+ burj:silBurjKhalifa,sail:silBurjAlArab,dohaMia:silDohaMia,petra:silPetraTreasury,kuwait:silKuwaitTowers,hegra:silHegraTomb,showcase:silShowcase};
 SILF.palace=silOwnersPalace;
 const isIslamic=l=>!!SILF[l.t];
 /* local cell -> world cell (inverse of the generator's rotation) */

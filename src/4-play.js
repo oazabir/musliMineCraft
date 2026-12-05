@@ -145,7 +145,7 @@ function cast(o,d,max,selBlock,plants){
  while(t<=max){
   if(inb(x,y,z)){
    const b=getB(x,y,z);
-   if(b&&b!==B.WATER&&(plants||DEFS[b].kind!=='x')){castR.x=x;castR.y=y;castR.z=z;castR.b=b;castR.ghost=false;castR.t=t;return castR}
+   if(b&&(b!==B.WATER||plants===2)&&(plants||DEFS[b].kind!=='x')){castR.x=x;castR.y=y;castR.z=z;castR.b=b;castR.ghost=false;castR.t=t;return castR}
    if(selBlock){const k=gkey(x,y,z);if(ghostMap.get(k)===selBlock||(joinMap.get(k)===selBlock)){castR.x=x;castR.y=y;castR.z=z;castR.b=0;castR.ghost=true;castR.t=t;return castR}}
   }else if(y<0||y>=H&&d[1]>=0)return null;
   castN[0]=castN[1]=castN[2]=0;

@@ -3,9 +3,14 @@ const WORLDS_KEY='musliMineCraft_worlds_v1',ACTIVE_KEY='musliMineCraft_active_v1
 let WORLDS=[],WACT='';
 const CON={on:false,hist:[],hi:0};
 /* NET is a var so the guards in earlier parts (netGuest) are safe before this line has run */
-var NET={on:false,role:'',guest:false,me:'',peers:[],players:new Map(),lanes:new Map(),pending:null,invite:'',tick:0,q:[],sent:[],sim:false,seq:0,laneSeq:0,lane:0,entered:false};
+var NET={on:false,role:'',guest:false,me:'',peers:[],players:new Map(),lanes:new Map(),pending:null,invite:'',tick:0,q:[],sent:[],sim:false,seq:0,laneSeq:0,lane:0,entered:false,lost:0,ka:0,gen:0};
 /* one lane is one invite: every friend answers its own, so a lobby can hold many players */
-const NET_MAX=8,NET_SEND=.07,NET_LANE_TTL=300000;
+const NET_MAX=8,NET_SEND=.07,NET_LANE_TTL=1800000,NET_GRACE=15000,NET_STALE=45000,NET_CONNECT=25000,NET_WAIT=90000;
+/* a line is left alone while it has this much unsent, so the queue keeps the edits and tries again next tick;
+   one message carries at most NET_EDIT edits, so a long queue can never grow past the channel's message limit */
+const NET_BUFFER=1048576,NET_EDIT=64;
+/* the guest's reconnection watchdog; a module let so it can be cleared from anywhere */
+let NET_LOST_T=0;
 /* an invite that arrived in a #join= link, waiting for the join card to show it */
 let NET_PRE='';
 function netGuest(){return !!(NET&&NET.guest)}
@@ -322,8 +327,16 @@ function netPack(sdp,ans,lane){
  netStr(A,f.ufrag);netStr(A,f.pwd);
  for(const b of fb)netU8(A,b);
  const at=A.length;netU8(A,0);
- let n=0;
- for(const c of f.c){if(n>=10)break;if(netCandPack(A,c))n++}
+ let n=0,loc=0;
+ /* a code is capped at ten addresses, and a machine with virtual adapters gathers many local ones:
+    send the network (srflx/relay) addresses first so the cap can never throw away the only usable one.
+    The local ones are all names for the same machine, so four of them are enough to reach any same-Wi-Fi friend */
+ const rank=c=>/ typ (srflx|prflx|relay)/.test(c)?0:1;
+ for(const c of f.c.slice().sort((a,b)=>rank(a)-rank(b))){
+  if(n>=10||(rank(c)&&loc>=4))continue;
+  if(!netCandPack(A,c))continue;
+  n++;if(rank(c))loc++;
+ }
  if(!n)return '';
  A[at]=n;
  return 'MM2.'+netB64(A);
@@ -344,15 +357,30 @@ const netNum=v=>{const n=Number(v);return isFinite(n)?n:0};
 function netName(n){const s=String(n||'').replace(/[^\w \-'.]/g,'').slice(0,16).trim();return s||'Friend'}
 /* the guest gets its channel from ondatachannel, so send and close always read p.dc, never the value passed in */
 function netPeer(pc,dc){
- return{pc:pc,dc:dc,id:'',name:'Friend',
-  send(o){const ch=this.dc;try{if(ch&&ch.readyState==='open')ch.send(JSON.stringify(o));else if(NET.sim)NET.sent.push(o)}catch(e){}},
+ return{pc:pc,dc:dc,id:'',name:'Friend',at:0,
+  /* a closed or backed-up line takes nothing and says so, so the caller keeps the edit for the next tick instead of
+     losing a block that was built in that moment */
+  send(o){
+   const ch=this.dc;
+   if(!ch||ch.readyState!=='open'||(ch.bufferedAmount||0)>NET_BUFFER)return false;
+   try{ch.send(JSON.stringify(o))}catch(e){return false}
+   return true;
+  },
   close(){const ch=this.dc;try{if(ch)ch.close()}catch(e){}try{if(this.pc)this.pc.close()}catch(e){}}};
+}
+/* a phone can take a few seconds to learn its own network address, and a code sealed before that carries only
+   local addresses, which a host on another Wi-Fi can never reach: wait for a network address or the end of gathering */
+function netIceDone(pc){
+ if(pc.iceGatheringState==='complete')return true;
+ const s=pc.localDescription?pc.localDescription.sdp:'';
+ return /a=candidate:[^\n]* typ (srflx|prflx|relay)/.test(s);
 }
 function netIceWait(pc,cb){
  let done=false;const fin=()=>{if(done)return;done=true;cb()};
- if(pc.iceGatheringState==='complete'){setTimeout(fin,60);return}
+ if(netIceDone(pc)){setTimeout(fin,60);return}
+ try{pc.addEventListener('icecandidate',()=>{if(netIceDone(pc))fin()})}catch(e){}
  try{pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete')fin()})}catch(e){}
- setTimeout(fin,4000);
+ setTimeout(fin,8000);
 }
 function netLaneNext(){
  const lu=NET.lanes||new Map();
@@ -371,6 +399,7 @@ function netShare(){
  if(!NET.lanes)NET.lanes=new Map();
  if(NET.lanes.size>=NET_MAX){conLog('You already have '+NET.lanes.size+' invites waiting. A friend has to type /join first.','er');return}
  NET.role='host';NET.guest=false;NET.on=true;NET.me='h';
+ netKeepAlive(document.hidden&&NET.on);
  if(!NET.players)NET.players=new Map();
  const lane=netLaneNext();if(!lane){conLog('There are no invite slots left.','er');return}
  const pc=new RTCPeerConnection({iceServers:NET_STUN});
@@ -379,7 +408,12 @@ function netShare(){
  NET.lanes.set(lane,{p:p,invite:'',ts:performance.now()});
  NET.pending=p;
  conLog('Making the invite code for friend '+(NET.peers.length+NET.lanes.size)+'…');
- pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==='failed'||s==='closed')netDropPeer(p)};
+ pc.onconnectionstatechange=()=>{
+  if(!NET.on)return;
+  const s=pc.connectionState;if(s!=='failed'&&s!=='closed')return;
+  if(NET.peers.indexOf(p)<0)conLog('That friend could not connect. Type /share for a fresh invite.','er');
+  netDropPeer(p);
+ };
  p.dc.onopen=()=>{if(NET.pending===p)NET.pending=null;netHostPeerJoin(p)};
  p.dc.onmessage=e=>netMsg(p,e.data);
  p.dc.onclose=()=>netDropPeer(p);
@@ -404,9 +438,11 @@ function netHostPeerJoin(p){
  if(NET.lanes)NET.lanes.delete(p.lane);
  NET.peers.push(p);NET.seq=(NET.seq||0)+1;
  p.id='g'+NET.seq;p.name='Friend '+NET.seq;
- NET.players.set(p.id,{id:p.id,name:p.name,x:player.x,y:player.y,z:player.z,yaw:player.yaw,tx:player.x,ty:player.y,tz:player.z,tyaw:player.yaw,k:NET.seq%6,ph:0,leg:0,ts:performance.now()});
+ NET.players.set(p.id,{id:p.id,name:p.name,x:player.x,y:player.y,z:player.z,yaw:player.yaw,tx:player.x,ty:player.y,tz:player.z,tyaw:player.yaw,k:NET.seq%6,ph:0,leg:0,mg:false,ts:performance.now()});
  p.send({t:'hi',i:p.id});
  netSendWorld(p);
+ /* the world just sent already holds everything in the queue, so this friend starts from the end of it */
+ p.at=NET.q.length;
  conLog(p.name+' joined your world. '+NET.peers.length+' friend'+(NET.peers.length===1?'':'s')+' in the lobby now; /players lists them.');
  toast(p.name+' joined your world');
 }
@@ -422,13 +458,27 @@ function netSendWorld(p){
  p.send({t:'go'});
 }
 function netAccept(text){
- if(!NET.on||NET.role!=='host'||!NET.lanes||!NET.lanes.size){conLog('There is no invite waiting. Type /share first.','er');return}
+ if(!NET.on||NET.role!=='host'){conLog('No lobby is open yet. Type /share first.','er');return}
+ if(!String(text||'').trim()){conLog('Type /join and paste the reply code a friend sent you.','er');return}
  const d=netDec(text);
  if(!d||d.t!=='answer'||typeof d.sdp!=='string'||!d.sdp){conLog('That reply code did not work. Check that you copied all of it.','er');return}
- const l=NET.lanes.get(d.lane||0),p=l?l.p:null;
- if(!p||!p.pc){conLog('That reply code belongs to an invite that is already used or closed. Type /share for a fresh invite.','er');return}
+ const l=NET.lanes?NET.lanes.get(d.lane||0):null,p=l?l.p:null;
+ /* one invite brings one friend: a second friend answering the same code needs a lane of their own, so make it here */
+ if(!p||!p.pc||!netLaneHas(p)){
+  conLog('That reply answers an invite that a friend already used or that has expired, so this friend needs a fresh one. Here it is:','er');
+  netShare();
+  return;
+ }
  p.pc.setRemoteDescription({type:'answer',sdp:d.sdp}).then(()=>{
   conLog('Connecting…');
+  const t0=performance.now();
+  const w=setInterval(()=>{
+   if(NET.peers.indexOf(p)>=0||!netLaneHas(p)){clearInterval(w);return}
+   if(performance.now()-t0<NET_CONNECT)return;
+   clearInterval(w);
+   netDropPeer(p);
+   conLog('That friend could not connect. Type /share and send the new invite code.','er');
+  },1000);
  }).catch(()=>conLog('That reply code does not fit this invite. Ask your friend for a fresh one after typing /share again.','er'));
 }
 function netGuestJoin(text){
@@ -438,12 +488,13 @@ function netGuestJoin(text){
  if(NET.on&&NET.role==='host'){toast('Close your own lobby first with /endstream.');return}
  netClose();
  NET.role='guest';NET.guest=true;NET.on=true;NET.sim=false;NET.entered=false;NET.lane=d.lane||0;
+ netKeepAlive(document.hidden&&NET.on);
  NET.players=new Map();if(!NET.q)NET.q=[];
  const pc=new RTCPeerConnection({iceServers:NET_STUN});
  const p=netPeer(pc,null);
  NET.peers=[p];
  pc.ondatachannel=e=>{p.dc=e.channel;netGuestWire(p)};
- pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==='failed'||s==='closed')netGuestLost()};
+ pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==='failed'||s==='closed')netGuestLost('lost');else if(s==='connected')netLostBack()};
  pc.setRemoteDescription({type:'offer',sdp:d.sdp})
   .then(()=>pc.createAnswer())
   .then(a=>pc.setLocalDescription(a))
@@ -455,15 +506,31 @@ function netGuestJoin(text){
   })})
   .catch(()=>{toast('That invite code did not work. Copy the whole code and try again.');netClose()});
 }
+/* a reply that has not opened a line yet is not thrown away: the host is probably still typing, and the same
+   code is still the only thing that can let the friend in. It runs on the game clock (netTick), not a wall timer. */
+function netGuestStuck(){
+ if(!NET.on||NET.role!=='guest'||NET.entered)return;
+ const code=NET.reply||'';
+ conLog('Still waiting for the host to paste your reply code. Keep this window open.','er');
+ toast('Still waiting for the host. Keep this window open.');
+ if(curModal)closeModal();
+ modal('<h2>Still waiting for the host</h2><p>Your reply code has not opened a line yet. The host types <b>/join</b> and pastes the code below, so keep this window open and send it again if it got lost. One invite code lets one friend in, so if a friend answered the same invite before you the host could not let you in; ask for a fresh code with <b>/share</b>.</p><textarea id="wcode" class="cta" rows="3" readonly aria-label="Reply code"></textarea><div class="row"><button class="btn" data-a="copy">Copy reply</button><button class="btn alt" data-a="again">New invite code</button><button class="btn alt" data-a="no">Cancel</button></div>',p=>{
+  const ta=p.querySelector('#wcode');ta.value=code;
+  p.querySelector('[data-a=copy]').onclick=e=>conCopy(code,e.target);
+  p.querySelector('[data-a=again]').onclick=()=>{closeModal();joinLobbyCard()};
+  p.querySelector('[data-a=no]').onclick=()=>{netClose();closeModal()};
+ });
+}
 function netGuestWire(p){
  const dc=p.dc;
  dc.onopen=()=>{try{dc.send(JSON.stringify({t:'hi',n:'Friend'}))}catch(e){}};
  dc.onmessage=e=>netMsg(p,e.data);
- dc.onclose=()=>netGuestLost();
+ dc.onclose=()=>netGuestLost('lost');
  if(dc.readyState==='open')dc.onopen();
 }
 function netReplyCard(reply){
  conLog('Reply code ready. Send it to the host.');
+ NET.reply=reply;NET.waiting=.001;
  if(curModal)closeModal();
  modal('<h2>Send this to the host</h2><p>Copy the reply code and send it to the host. The host types <b>/join</b> and pastes it. You join the world as soon as it fits.</p><textarea id="rcode" class="cta" rows="3" readonly aria-label="Reply code"></textarea><div class="row"><button class="btn" data-a="copy">Copy reply</button><button class="btn alt" data-a="no">Cancel</button></div>',p=>{
   const ta=p.querySelector('#rcode');ta.value=reply;
@@ -483,9 +550,23 @@ function netWho(){
   conLog(NET.players.size+' other player'+(NET.players.size===1?'':'s')+' here'+(names.length?': '+names.join(', '):'')+'.');
  }
 }
+/* /endstream closes the line, so the blocks still queued leave first: each friend is caught up from its own
+   cursor in the usual batches, and a line that will not take one keeps what it cannot hear */
+function netFlush(){
+ for(const p of NET.peers){
+  let at=p.at||0;
+  while(at<NET.q.length){
+   const batch=NET.q.slice(at,at+NET_EDIT);
+   if(!batch.length||!p.send({t:'b',l:batch}))break;
+   at+=batch.length;
+  }
+ }
+}
 function netEnd(){
  if(!NET.on){conLog('No lobby is open.');return}
  const host=NET.role==='host';
+ /* nothing built a moment before the lobby closes is thrown away: it leaves before the farewell */
+ if(host)netFlush();
  for(const p of NET.peers)p.send({t:'end'});
  netClose();
  if(host){conLog('Lobby closed. Your world is saved on this device and you can keep playing alone.');toast('Lobby closed. You are playing alone.')}
@@ -499,10 +580,20 @@ function netLeave(){
  toast('You left the lobby.');
  setTimeout(()=>location.reload(),500);
 }
+/* a hidden tab stops its frame loop, so the lobby would go quiet and a friend would look gone: keep the packets flowing */
+function netKeepAlive(on){
+ if(on&&NET.on){if(!NET.ka)NET.ka=setInterval(()=>{if(!NET.on){netKeepAlive(false);return}netTick(.25)},500)}
+ else if(NET.ka){clearInterval(NET.ka);NET.ka=0}
+}
+document.addEventListener('visibilitychange',()=>{
+ netKeepAlive(document.hidden&&NET.on);
+ if(!document.hidden&&NET.on)NET.tick=NET_SEND;
+});
 function netClose(){
+ netLostStop();netKeepAlive(false);
  if(NET.lanes){for(const l of NET.lanes.values()){try{l.p.close()}catch(e){}}NET.lanes.clear()}
  for(const p of NET.peers)p.close();
- NET.on=false;NET.role='';NET.guest=false;NET.peers=[];NET.pending=null;NET.invite='';NET.me='';NET.tick=0;NET.q=[];NET.entered=false;NET.lane=0;
+ NET.on=false;NET.role='';NET.guest=false;NET.peers=[];NET.pending=null;NET.invite='';NET.me='';NET.tick=0;NET.q=[];NET.entered=false;NET.lane=0;NET.reply='';NET.waiting=0;
  if(NET.players)NET.players.clear();
 }
 function netDropPeer(p){
@@ -512,15 +603,71 @@ function netDropPeer(p){
  const i=NET.peers.indexOf(p);
  if(i>=0)NET.peers.splice(i,1);
  if(p.id&&NET.players)NET.players.delete(p.id);
+ const wasIn=i>=0;
  p.close();
- if(NET.role==='host'&&NET.on)conLog('A friend left the lobby.');
+ if(wasIn&&NET.role==='host'&&NET.on)conLog('A friend left the lobby.');
 }
-function netGuestLost(){
+/* a dropped channel is not a cancelled game: sit it out for NET_GRACE and say so only when it stays down.
+   Only the host's own {t:'end'} (/endstream) means "cancelled". */
+function netGuestLost(why){
  if(!NET.on||NET.role!=='guest')return;
+ if(why==='end'){netGuestEnd();return}
+ if(NET.lost)return;
+ NET.lost=performance.now();
+ if(!NET_LOST_T)NET_LOST_T=setInterval(netLostCheck,700);
+ toast(NET.entered?'Reconnecting to the host…':'Connecting to the host…');
+}
+function netLostStop(){
+ if(NET_LOST_T){clearInterval(NET_LOST_T);NET_LOST_T=0}
+ NET.lost=0;
+}
+/* the channel came back: carry on, and ask for the edits that were missed while it was down */
+function netLostBack(){
+ if(!NET.lost)return;
+ netLostStop();NET.tick=NET_SEND;
+ for(const p of NET.peers)p.send({t:'sync'});
+ toast('Connected to the host again');
+}
+function netLostCheck(){
+ if(!NET.on||NET.role!=='guest'){netLostStop();return}
+ for(const p of NET.peers){
+  const st=p.pc?p.pc.connectionState:'';
+  if(p.dc&&p.dc.readyState==='open'&&(!st||st==='connected')){netLostBack();return}
+ }
+ if(!NET.lost||document.hidden)return;
+ if(performance.now()-NET.lost<NET_GRACE)return;
+ netLostStop();
+ netGuestGone();
+}
+function netGuestEnd(){
+ if(!NET.on||NET.role!=='guest')return;
+ netLostStop();
  netClose();
  toast('The host has cancelled the game');
  if(curModal)closeModal();
  modal('<h2>The host has cancelled the game</h2><p>The host has cancelled this game. Nothing you built in your own world was touched. Go back to your own world to keep playing.</p><div class="row"><button class="btn" data-a="ok">Back to my world</button></div>',p=>{
+  p.querySelector('[data-a=ok]').onclick=()=>{closeModal();location.reload()};
+ });
+}
+/* what the line looked like when it failed: a bare "could not connect" cannot say whether the phone had no
+   network address of its own or the two browsers never reached each other */
+function netDiag(){
+ const p=NET.peers[0],pc=p&&p.pc,st=pc?pc.connectionState:'none';
+ let host=0,net=0;
+ try{
+  const sdp=pc&&pc.localDescription?pc.localDescription.sdp:'';
+  for(const ln of sdp.split(/\r?\n/))if(ln.indexOf('a=candidate:')===0)(/ typ (srflx|prflx|relay)/.test(ln)?net++:host++);
+ }catch(e){}
+ return 'Line '+st+', with '+host+' local and '+net+' network address'+(net===1?'':'es')+'.';
+}
+function netGuestGone(){
+ if(!NET.on||NET.role!=='guest')return;
+ const never=!NET.entered;
+ netClose();
+ toast(never?'Could not connect to the host':'Lost the connection to the host');
+ if(curModal)closeModal();
+ modal('<h2>'+(never?'Could not connect to the host':'Lost the connection to the host')+'</h2><p>'+(never?'The invite and reply codes did not open a line to the host. The two devices can be on the same Wi-Fi, or on two home networks that can reach each other; a phone on mobile data alone needs a relay the game does not have, so share a phone\'s hotspot instead. A firewall must also let the browser in. Nothing you built in your own world was touched. Ask the host for a fresh invite code, or go back to your own world.':'The connection dropped, which a tab switch or a short network drop can cause. Nothing you built in your own world was touched. Ask the host for a fresh invite code to play together again, or go back to your own world.')+'</p><p><small>'+netDiag()+'</small></p><div class="row"><button class="btn" data-a="again">Join again</button><button class="btn alt" data-a="ok">Back to my world</button></div>',p=>{
+  p.querySelector('[data-a=again]').onclick=()=>{closeModal();joinLobbyCard()};
   p.querySelector('[data-a=ok]').onclick=()=>{closeModal();location.reload()};
  });
 }
@@ -538,14 +685,19 @@ function netHostMsg(p,m){
   return;
  }
  if(m.t==='p'&&p.id){
-  const pl=NET.players.get(p.id);
-  if(pl){pl.tx=netNum(m.x);pl.ty=netNum(m.y);pl.tz=netNum(m.z);pl.tyaw=netNum(m.yaw);pl.ts=performance.now()}
+  let pl=NET.players.get(p.id);
+  /* a guest whose tab slept past NET_STALE was pruned; its next packet must bring the figure back */
+  if(!pl){pl={id:p.id,name:p.name||'Friend',x:netNum(m.x),y:netNum(m.y),z:netNum(m.z),yaw:netNum(m.yaw),k:NET.seq%6,ph:0,leg:0,mg:!!m.mg};NET.players.set(p.id,pl)}
+  pl.tx=netNum(m.x);pl.ty=netNum(m.y);pl.tz=netNum(m.z);pl.tyaw=netNum(m.yaw);pl.ts=performance.now();
+  if(m.mg!==undefined)pl.mg=!!m.mg;
   return;
  }
+ if(m.t==='sync'){netSendWorld(p);return}
  if(m.t==='b'&&Array.isArray(m.l)){
+  /* a friend's edit is applied here and queued for the others: nothing is dropped, however long the queue is */
   for(const e of m.l)if(Array.isArray(e)){
    netApply(e[0],e[1],e[2],e[3]);
-   if(NET.q.length<600)NET.q.push([e[0],e[1],e[2],e[3]]);
+   NET.q.push([e[0],e[1],e[2],e[3]]);
   }
   return;
  }
@@ -560,7 +712,7 @@ function netGuestMsg(m){
  if(m.t==='wl'&&Array.isArray(m.e)){netApplyList(m.e);return}
  if(m.t==='ps'&&Array.isArray(m.l)){netPlayers(m.l);return}
  if(m.t==='b'&&Array.isArray(m.l)){for(const e of m.l)if(Array.isArray(e))netApply(e[0],e[1],e[2],e[3]);return}
- if(m.t==='end'){netGuestLost()}
+ if(m.t==='end'){netGuestLost('end')}
 }
 /* a remote edit is applied like any other block, but it is never sent on again and never saved as the guest's own */
 function netApply(x,y,z,b){
@@ -587,9 +739,10 @@ function netPlayers(l){
   if(!Array.isArray(r)||r.length<5)continue;
   const id=String(r[0]);
   let p=NET.players.get(id);
-  if(!p){p={id:id,name:'Friend',k:(NET.players.size+1)%6,x:netNum(r[1]),y:netNum(r[2]),z:netNum(r[3]),yaw:netNum(r[4]),ph:0,leg:0};NET.players.set(id,p)}
+  if(!p){p={id:id,name:'Friend',k:(NET.players.size+1)%6,x:netNum(r[1]),y:netNum(r[2]),z:netNum(r[3]),yaw:netNum(r[4]),ph:0,leg:0,mg:r.length>=7?!!r[6]:false};NET.players.set(id,p)}
   p.tx=netNum(r[1]);p.ty=netNum(r[2]);p.tz=netNum(r[3]);p.tyaw=netNum(r[4]);p.ts=now;
   if(Number.isInteger(r[5]))p.k=Math.abs(r[5])%6;
+  if(r.length>=7)p.mg=!!r[6];
   if(id===NET.me)NET.players.delete(id);
  }
 }
@@ -610,40 +763,52 @@ function netEase(dt){
 function netTick(dt){
  if(!NET.on)return;
  netEase(dt);
+ /* a host who is slow to relay the code must not be mistaken for a refused reply: the nudge runs on the game clock so
+    the test can move it, and it is long enough for a code to travel through a chat app */
+ if(NET.role==='guest'&&!NET.entered&&NET.waiting){NET.waiting+=dt*1000;if(NET.waiting>=NET_WAIT){NET.waiting=0;netGuestStuck()}}
  NET.tick+=dt;
  if(NET.tick<NET_SEND)return;
  NET.tick=0;
  const now=performance.now();
- if(NET.q.length){
-  const q=NET.q;NET.q=[];
-  for(const p of NET.peers)p.send({t:'b',l:q});
- }
+ /* an edit stays queued until every friend's line has taken it, so a line that closed or is backed up keeps its
+    place and the block goes out as soon as the line is back, instead of being thrown away on the closed one */
+ if(NET.q.length&&NET.peers.length){
+  let cut=NET.q.length;
+  for(const p of NET.peers){
+   const at=p.at||0,batch=NET.q.slice(at,at+NET_EDIT);
+   if(batch.length&&p.send({t:'b',l:batch}))p.at=at+batch.length;
+   if((p.at||0)<cut)cut=p.at||0;
+  }
+  if(cut>0){
+   NET.q.splice(0,cut);
+   for(const p of NET.peers)p.at=Math.max(0,(p.at||0)-cut);
+  }
+ }else if(NET.q.length)NET.q=[];
  if(NET.players){
-  for(const[id,p]of NET.players)if(now-(p.ts||now)>15000)NET.players.delete(id);
+  for(const[id,p]of NET.players)if(now-(p.ts||now)>NET_STALE)NET.players.delete(id);
  }
  if(NET.role==='host'&&NET.lanes&&NET.lanes.size){
   for(const[lane,l]of NET.lanes)if(now-(l.ts||now)>NET_LANE_TTL){NET.lanes.delete(lane);try{l.p.close()}catch(e){}}
  }
  if(NET.role==='host'){
   if(!NET.peers.length)return;
-  const l=[['h',player.x,player.y,player.z,player.yaw,0]];
-  for(const[id,p]of NET.players)l.push([id,p.tx===undefined?p.x:p.tx,p.ty===undefined?p.y:p.ty,p.tz===undefined?p.z:p.tz,p.tyaw===undefined?p.yaw:p.tyaw,p.k]);
+  const l=[['h',player.x,player.y,player.z,player.yaw,0,MG.on?1:0]];
+  for(const[id,p]of NET.players)l.push([id,p.tx===undefined?p.x:p.tx,p.ty===undefined?p.y:p.ty,p.tz===undefined?p.z:p.tz,p.tyaw===undefined?p.yaw:p.tyaw,p.k,p.mg?1:0]);
   for(const p of NET.peers)p.send({t:'ps',l:l});
  }else if(NET.role==='guest'){
   if(!NET.peers.length)return;
-  for(const p of NET.peers)p.send({t:'p',x:player.x,y:player.y,z:player.z,yaw:player.yaw});
+  for(const p of NET.peers)p.send({t:'p',x:player.x,y:player.y,z:player.z,yaw:player.yaw,mg:MG.on?1:0});
  }
 }
 /* called by setBlock; who 0 is the player, 1 a builder, 2 a remote edit that must not travel again */
 function netLocalEdit(x,y,z,b,who){
  if(!NET.on||who===2)return;
- if(NET.role==='guest'||(NET.role==='host'&&NET.peers.length)){
-  if(NET.q.length<600)NET.q.push([x,y,z,b|0]);
- }
+ /* every edit is queued and none is dropped: a line that is down keeps it here until it can be sent */
+ if(NET.role==='guest'||(NET.role==='host'&&NET.peers.length))NET.q.push([x,y,z,b|0]);
 }
 /* a guest leaves its own world untouched: the host world is only in memory, so saving stops while a guest */
 function netGuestEnter(){
- if(!NET.entered){NET.entered=true;if(curModal)closeModal();netGuestWorld()}
+ if(!NET.entered){NET.entered=true;NET.waiting=0;if(curModal)closeModal();netGuestWorld()}
 }
 function netGuestWorld(){
  if(typeof unloadAll==='function')unloadAll();
@@ -714,13 +879,16 @@ worldsInit();
 window.__con=()=>({on:CON.on,text:($('conLog')||{}).textContent||''});
 window.__cmd=t=>{conRun(String(t));return (($('conLog')||{}).textContent||'').slice(-600)};
 window.__worlds=()=>({active:WACT,list:WORLDS.map(w=>({id:w.id,name:w.name,stars:w.stars||0,mission:w.mission||0,blocks:w.blocks||0}))});
-window.__net=()=>({on:NET.on,role:NET.role,guest:NET.guest,peers:NET.peers.length,lanes:NET.lanes?NET.lanes.size:0,lane:NET.lane,players:[...NET.players.values()].map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,z:p.z,tx:p.tx===undefined?null:p.tx,ty:p.ty===undefined?null:p.ty,tz:p.tz===undefined?null:p.tz,leg:p.leg||0}))});
+window.__net=()=>({on:NET.on,role:NET.role,guest:NET.guest,peers:NET.peers.length,q:NET.q?NET.q.length:0,lanes:NET.lanes?NET.lanes.size:0,lane:NET.lane,players:[...NET.players.values()].map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,z:p.z,tx:p.tx===undefined?null:p.tx,ty:p.ty===undefined?null:p.ty,tz:p.tz===undefined?null:p.tz,leg:p.leg||0,mg:!!p.mg}))});
 window.__netCodes=()=>NET.lanes?[...NET.lanes.entries()].map(e=>({lane:e[0],invite:e[1].invite})):[];
 window.__netCode=o=>o&&typeof o==='object'&&typeof o.sdp==='string'?(netPack(o.sdp,o.t==='answer',o.lane)||netEnc(o)):'';
 window.__netParse=t=>netDec(t);
 window.__netSim=role=>{
  netClose();NET.on=true;NET.sim=true;NET.role=role;NET.guest=role==='guest';NET.me=role==='guest'?'g1':'h';NET.sent=[];
- const p={id:'g1',name:'Friend',pc:null,dc:null,send(o){NET.sent.push(o)},close(){}};
+ /* the fake channel is absent until a test opens or closes one: that is how a line that dropped is played, while
+    with no channel object at all the sends are simply recorded (the lost check reads an absent channel as down) */
+ const p={id:'g1',name:'Friend',pc:null,dc:null,
+  send(o){if(this.dc&&this.dc.readyState!=='open')return false;NET.sent.push(o);return true},close(){}};
  NET.peers=[p];
  if(role==='host')NET.players.set('g1',{id:'g1',name:'Friend',x:player.x+4,y:player.y,z:player.z,yaw:0,k:1,ts:performance.now()});
  return true;
@@ -728,3 +896,5 @@ window.__netSim=role=>{
 window.__netFeed=m=>{const p=NET.peers[0]||{id:'g1',send(){}};netMsg(p,typeof m==='string'?m:JSON.stringify(m));return true};
 window.__netSent=()=>NET.sent.slice();
 window.__netTick=dt=>netTick(dt);
+window.__netIce=()=>netDiag();
+window.__netLost=why=>{netGuestLost(why||'lost');return true};

@@ -19,7 +19,7 @@ function initGL(){
 void main(){vec3 p=a_p.xyz*.0625+vec3(u_off.x,0.,u_off.y);float c=floor(a_p.w/64.);float t=a_p.w-c*64.;float cv=floor(c/2.);float cu=c-cv*2.;float tv=floor(t/8.);float tu=t-tv*8.;
 v_uv=vec2(tu+.02+.96*cu,tv+.02+.96*cv)*.125;v_sh=a_s.xy;v_d=distance(p,u_cam);gl_Position=u_vp*vec4(p,1.);}`,
 `precision mediump float;uniform sampler2D u_tex;uniform vec3 u_fog;uniform vec3 u_amb;uniform float u_near,u_far,u_pass;uniform vec2 u_ck;varying vec2 v_uv;varying vec2 v_sh;varying float v_d;
-void main(){vec4 t=texture2D(u_tex,v_uv);if(u_pass<.5&&t.a<.5)discard;if(u_pass>.5&&u_ck.y>0.){vec2 q=floor(v_uv*128.);t.rgb+=step(.94,fract(sin(dot(q,vec2(12.9898,78.233))+u_ck.x*1.7)*43758.5))*u_ck.y*.4;}
+void main(){vec4 t=texture2D(u_tex,v_uv);if(u_pass<.5&&t.a<.5)discard;if(u_pass>.5&&u_ck.y>0.){vec2 q=floor(v_uv*${ATS*8}.);t.rgb+=step(.94,fract(sin(dot(q,vec2(12.9898,78.233))+u_ck.x*1.7)*43758.5))*u_ck.y*.4;}
 vec3 l=mix(v_sh.x*u_amb,vec3(1.15),v_sh.y);vec3 c=mix(t.rgb*l,u_fog,clamp((v_d-u_near)/(u_far-u_near),0.,1.));
 gl_FragColor=vec4(c,u_pass<.5?1.:t.a);}`,['a_p','a_s']);
  /* Negative alpha marks opaque decals and encodes their depth bias layer. */
@@ -71,27 +71,26 @@ function resize(){
  if(gl)gl.viewport(0,0,canvas.width,canvas.height);
  setProj();
 }
+/* the cockpit widens the view, because almost nothing of the aircraft is in it */
+let cockpit=false;
+function eyeFov(){return cockpit?Math.min(1.8,fovY*1.5):fovY}
 function setProj(){
- const t=1/Math.tan(fovY/2),n=.1,f=950;
+ const t=1/Math.tan(eyeFov()/2),n=.1,f=950;
  PROJ.fill(0);PROJ[0]=t/aspect;PROJ[5]=t;PROJ[10]=(f+n)/(n-f);PROJ[11]=-1;PROJ[14]=2*f*n/(n-f);
  {const n2=2,f2=900;PROJS.fill(0);PROJS[0]=t/aspect;PROJS[5]=t;PROJS[10]=(f2+n2)/(n2-f2);PROJS[11]=-1;PROJS[14]=2*f2*n2/(n2-f2)}
 }
 function mul(o,a,b){for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}}
 function updateCamera(){
- const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw),sp=Math.sin(player.pitch),cp=Math.cos(player.pitch);
+ const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
+ cockpit=!!(HELI.on);
+ /* the head goes with the airframe, so the horizon lifts as the machine leans into its speed */
+ const pt=player.pitch-(cockpit?HELI.tilt*.7:0),sp=Math.sin(pt),cp=Math.cos(pt);
  const e=cam.e,w=cam.fw,r=cam.rt,u=cam.up;
- e[0]=player.x;e[1]=player.y+1.62-player.stepOff;e[2]=player.z;
- if(HELI.on){
-  const dx=-Math.sin(HELI.yaw)*7,dz=-Math.cos(HELI.yaw)*7;
-  e[1]=HELI.y+2.8;
-  for(let t=.125;t<=1;t+=.125){
-   const x=HELI.x+dx*t,z=HELI.z+dz*t;
-   if(solidAt(Math.floor(x),Math.floor(e[1]),Math.floor(z)))break;
-   e[0]=x;e[2]=z;
-  }
- }
+ /* cockpit view: the eye sits inside the cabin, just behind the windscreen */
+ if(cockpit){e[0]=HELI.x+sy*.18;e[1]=HELI.y+1.06;e[2]=HELI.z+cy*.18}
+ else{e[0]=player.x;e[1]=player.y+1.62-player.stepOff;e[2]=player.z}
  w[0]=-sy*cp;w[1]=sp;w[2]=-cy*cp;r[0]=cy;r[1]=0;r[2]=-sy;u[0]=sy*sp;u[1]=cp;u[2]=cy*sp;
- cam.ty=Math.tan(fovY/2);cam.tx=cam.ty*aspect;
+ cam.ty=Math.tan(eyeFov()/2);cam.tx=cam.ty*aspect;
  VIEW[0]=r[0];VIEW[1]=u[0];VIEW[2]=-w[0];VIEW[3]=0;VIEW[4]=r[1];VIEW[5]=u[1];VIEW[6]=-w[1];VIEW[7]=0;
  VIEW[8]=r[2];VIEW[9]=u[2];VIEW[10]=-w[2];VIEW[11]=0;VIEW[12]=-dot(r,e);VIEW[13]=-dot(u,e);VIEW[14]=dot(w,e);VIEW[15]=1;
  mul(VP,PROJ,VIEW);mul(VPS,PROJS,VIEW);
@@ -235,42 +234,85 @@ function upperTowerSolid(x,y,z){
  }
  return false;
 }
-function drawUpperTowers(){
- if(!upperTowerMeshes)upperTowerMeshes=[['burj',burjUpper],['sail',arabUpper]].map(([type,build])=>{
-  const l=lmOf(type),verts=[],at=[0,0],levels=[];
-  const quad=(a,b,c,d,col,shade=1)=>{
-   for(const v of [a,b,c,a,c,d]){
-    lm2w(l,v[0],v[2],at);
-    verts.push(at[0]+.5,l.y0+v[1],at[1]+.5,col[0]*shade,col[1]*shade,col[2]*shade,1);
+/* A tower drawn from one cell function: cell(x,y,z) is -1 outside, 0 for air inside, else a block.
+   Its blocks (up to l.h) and this mesh come from the same cells, so the base and the top are one building.
+   Faces point outward and sit a hair outside the blocks; seen from inside they are culled, so rooms show their own blocks. */
+function towerShell(spec){
+ const l=lmOf(spec.type),{x0,x1,z0,z1,top,cell}=spec,W=x1-x0+1,N=W*(z1-z0+1),verts=[],levels=[],at=[0,0];
+ const P=(x,y,z,n)=>{lm2w(l,x-.5,z-.5,at);return[at[0]+.5+n[0]*.02,l.y0+y+n[1]*.02,at[1]+.5+n[2]*.02]};
+ const wn=n=>{const a=[0,0],b=[0,0];lm2w(l,0,0,a);lm2w(l,n[0],n[2],b);return[b[0]-a[0],n[1],b[1]-a[1]]};
+ const NS=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]].map(wn),SH=[.89,.72,.95,.78,1,.55];
+ const quad=(q,d,c)=>{
+  const n=NS[d],v=q.map(p=>P(p[0],p[1],p[2],n));
+  const ux=v[1][0]-v[0][0],uy=v[1][1]-v[0][1],uz=v[1][2]-v[0][2],wx=v[2][0]-v[0][0],wy=v[2][1]-v[0][1],wz=v[2][2]-v[0][2];
+  if((uy*wz-uz*wy)*n[0]+(uz*wx-ux*wz)*n[1]+(ux*wy-uy*wx)*n[2]<0)v.reverse();
+  for(const i of [0,1,2,0,2,3]){const p=v[i],k=SH[d]*(.9+.2*Math.min(1,(p[1]-l.y0)/top));
+   verts.push(p[0],p[1],p[2],c[0]*k,c[1]*k,c[2]*k,1)}
+ };
+ const box=(x,y,z,X,Y,Z,c)=>{
+  quad([[X,y,z],[X,y,Z],[X,Y,Z],[X,Y,z]],0,c);quad([[x,y,z],[x,y,Z],[x,Y,Z],[x,Y,z]],1,c);
+  quad([[x,y,Z],[X,y,Z],[X,Y,Z],[x,Y,Z]],2,c);quad([[x,y,z],[X,y,z],[X,Y,z],[x,Y,z]],3,c);
+  quad([[x,Y,z],[X,Y,z],[X,Y,Z],[x,Y,Z]],4,c);quad([[x,y,z],[X,y,z],[X,y,Z],[x,y,Z]],5,c);
+ };
+ const col=b=>spec.col[b]||GHOST_COL[b]||[1,1,1];
+ const side=(x,z,d,ya,yb,b)=>{const c=col(b);
+  if(d===0)quad([[x+1,ya,z],[x+1,ya,z+1],[x+1,yb,z+1],[x+1,yb,z]],0,c);
+  else if(d===1)quad([[x,ya,z],[x,ya,z+1],[x,yb,z+1],[x,yb,z]],1,c);
+  else if(d===2)quad([[x,ya,z+1],[x+1,ya,z+1],[x+1,yb,z+1],[x,yb,z+1]],2,c);
+  else quad([[x,ya,z],[x+1,ya,z],[x+1,yb,z],[x,yb,z]],3,c);
+ };
+ const fill=(a,y)=>{for(let z=z0,i=0;z<=z1;z++)for(let x=x0;x<=x1;x++,i++)a[i]=y>top?-1:cell(x,y,z)};
+ let prev=new Int8Array(N),cur=new Int8Array(N),next=new Int8Array(N);
+ const rs=new Int16Array(N*4),rc=new Int8Array(N*4).fill(-1),DX=[1,-1,0,0],DZ=[0,0,1,-1];
+ fill(cur,1);
+ for(let y=1;y<=top+1;y++){
+  fill(next,y+1);
+  for(let z=z0,i=0;z<=z1;z++)for(let x=x0;x<=x1;x++,i++){
+   const b=cur[i];
+   for(let d=0;d<4;d++){
+    const nx=x+DX[d],nz=z+DZ[d],out=nx<x0||nx>x1||nz<z0||nz>z1||cur[i+DX[d]+DZ[d]*W]<0;
+    const f=b>0&&out?b:-1,k=i*4+d;
+    if(f!==rc[k]){if(rc[k]>0)side(x,z,d,rs[k],y,rc[k]);rc[k]=f;rs[k]=y}
    }
-  };
-  const box=(x,y,z,X,Y,Z,c)=>{
-   quad([x,Y,z],[X,Y,z],[X,Y,Z],[x,Y,Z],c);
-   quad([x,y,z],[X,y,z],[X,Y,z],[x,Y,z],c,.78);
-   quad([X,y,z],[X,y,Z],[X,Y,Z],[X,Y,z],c,.89);
-   quad([X,y,Z],[x,y,Z],[x,Y,Z],[X,Y,Z],c,.95);
-   quad([x,y,Z],[x,y,z],[x,Y,z],[x,Y,Z],c,.72);
-   quad([x,y,Z],[X,y,Z],[X,y,z],[x,y,z],c,.60);
-  };
-  build(quad,(x,y,z,X,Y,Z,c)=>{
-   box(x-.5,y,z-.5,X-.5,Y,Z-.5,c);
-   const a=[],b=[];lm2w(l,x+.5,z+.5,a);lm2w(l,X-.5,Z-.5,b);
-   const cells=[Math.floor(Math.min(a[0],b[0])),Math.floor(Math.min(a[1],b[1])),Math.floor(Math.max(a[0],b[0])),Math.floor(Math.max(a[1],b[1]))];
-   for(let h=y;h<Y;h++)(levels[h]??=[]).push(cells);
-  });
-  const {summit:y,shaft:[x,z]}=type==='burj'?BURJ_LIFT:ARAB_LIFT;
-  const deck=[.60,.67,.69],rail=[.32,.47,.54],trim=[.85,.71,.40];
-  box(x-3.5,y-1,z-3.5,x+3.5,y,z+3.5,deck);
-  for(const side of [-1,1]){
-   const a=Math.min(side*2.5,side*3.5),b=a+1;
-   box(x+a,y,z-3.5,x+b,y+1,z+3.5,rail);
-   box(x-2.5,y,z+a,x+2.5,y+1,z+b,rail);
-   box(x+a,y+.88,z-3.5,x+b,y+1,z+3.5,trim);
-   box(x-2.5,y+.88,z+a,x+2.5,y+1,z+b,trim);
   }
-  return{l,levels,data:new Float32Array(verts),b:null,n:verts.length/7};
- });
+  /* roofs and undersides, merged along each row */
+  for(const [d,o,ok] of [[4,next,1],[5,prev,y>1]]){
+   if(!ok)continue;const c=spec.roof||null;
+   for(let z=z0,i=0;z<=z1;z++){
+    let run=-1,s=0;
+    for(let x=x0;x<=x1+1;x++,i++){
+     const f=x<=x1&&cur[i]>0&&o[i]<0?cur[i]:-1;
+     if(f!==run){if(run>0){const yy=d===4?y+1:y;quad([[s,yy,z],[x,yy,z],[x,yy,z+1],[s,yy,z+1]],d,c||col(run))}run=f;s=x}
+    }
+    i--;
+   }
+  }
+  if(y>l.h&&y<=top){
+   const rows=levels[y]=[],a=[0,0],b=[0,0];
+   for(let z=z0,i=0;z<=z1;z++)for(let x=x0;x<=x1;x++,i++){
+    if(cur[i]<=0||x>x0&&cur[i-1]>0)continue;
+    let e=x;while(e<x1&&cur[i+e+1-x]>0)e++;
+    lm2w(l,x,z,a);lm2w(l,e,z,b);rows.push([Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]);
+   }
+  }
+  const t=prev;prev=cur;cur=next;next=t;
+ }
+ if(spec.extra)spec.extra(box);
+ return{l,levels,data:new Float32Array(verts),b:null,n:verts.length/7};
+}
+/* the summit deck round a lift shaft: floor at y-1, a rail ring at y (matches summitSolid) */
+function summitDeck(box,[x,z],y){
+ const deck=[.60,.67,.69],rail=[.32,.47,.54],trim=[.85,.71,.40];
+ box(x-3,y-1,z-3,x+4,y,z+4,deck);
+ for(const a of [-3,3]){
+  box(x+a,y,z-3,x+a+1,y+.88,z+4,rail);box(x-2,y,z+a,x+3,y+.88,z+a+1,rail);
+  box(x+a,y+.88,z-3,x+a+1,y+1,z+4,trim);box(x-2,y+.88,z+a,x+3,y+1,z+a+1,trim);
+ }
+}
+function drawUpperTowers(){
+ if(!upperTowerMeshes)upperTowerMeshes=[towerShell(BURJ_SHELL),towerShell(ARAB_SHELL)];
  upperTowerBlocks=upperTowerMeshes;
+ gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-2);gl.enable(gl.CULL_FACE);
  for(const o of upperTowerMeshes){
   if(Math.hypot(o.l.x-cam.e[0],o.l.z-cam.e[2])>570)continue;
   if(!o.b||!gl.isBuffer(o.b)){
@@ -278,6 +320,7 @@ function drawUpperTowers(){
   }
   drawColor(o,gl.TRIANGLES,1,.30);
  }
+ gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.CULL_FACE);
 }
 function render(time){
  updateCamera();
@@ -329,7 +372,7 @@ function render(time){
  gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.disableVertexAttribArray(2);
  drawUpperTowers();
  if(botN){botObj.b=botBuf;botObj.n=botN;gl.bindBuffer(gl.ARRAY_BUFFER,botBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,botGeo.subarray(0,botN*7));drawColor(botObj,gl.TRIANGLES,1,1)}
- heliDraw(time);portalDraw(time);drawLandmarkPhotos();
+ portalDraw(time);drawLandmarkPhotos();
  gl.enable(gl.BLEND);
  const pulse=.75+.25*Math.sin(time*.003);
  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);

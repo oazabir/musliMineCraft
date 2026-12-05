@@ -2,14 +2,15 @@
 
 musliMineCraft: educational, Islamic-themed voxel block-building game for children (phones, tablets, desktop).
 One offline HTML file. Raw WebGL 1 + plain JS. No libraries, no bundler, no npm.
-Repo: github.com/oazabir/musliMineCraft. Live: https://oazabir.github.io/musliMineCraft/. Branch: `main`.
+Repo: github.com/oazabir/musliMineCraft. Live: https://oazabir.github.io/musliMineCraft/ (landing page) and https://oazabir.github.io/musliMineCraft/musliMineCraft.html (the game). Branch: `main`.
 Licence: CC BY-NC-SA 4.0 (no commercial use). Copyright Omar Al Zabir.
 
 ## Layout
 - `src/` source parts. `dist/musliMineCraft.html` is the built game (committed).
+- `landing/` the marketing front page (`index.html` + `assets/`), published as the site root. Its Play links point at `musliMineCraft.html`, the game next to it, so the game's own welcome screen still comes first.
 - `build.sh` joins parts in a fixed order (list is in the script). Needs only bash + awk.
 - `tests/e2e/` Playwright (Python, pytest) end-to-end suite. `docs/screenshots/` README images.
-- `.github/workflows/`: `e2e.yml` (dist-up-to-date check + full suite), `pages.yml` (build + deploy on push to `main`).
+- `.github/workflows/`: `e2e.yml` (dist-up-to-date check + full suite), `pages.yml` (build + deploy on push to `main`; `landing/` becomes the site root, the game becomes `musliMineCraft.html`).
 
 ## Architecture
 - All JS parts are concatenated into ONE script, one global scope, `'use strict'`. No modules, no imports.
@@ -19,7 +20,7 @@ Licence: CC BY-NC-SA 4.0 (no commercial use). Copyright Omar Al Zabir.
 - Multiplayer: host authoritative, browser-to-browser over one WebRTC data channel per guest, manual signalling (`/share` invite code, guest returns a reply code, host `/join`). Every `/share` opens one more invite lane (`NET.lanes`, at most `NET_MAX` = 8 waiting), and each code carries its lane byte, so the host can pair any number of reply codes with the invite they answer; a reply for a lane that is not open is refused with a message. There is no lobby code: the two codes are the whole handshake. They are kept short (`netPack`/`netUnpack`, prefix `MM2.`, ~200 characters) by packing only the facts that differ (ufrag, pwd, sha-256 fingerprint, setup role, lane, candidates) and rebuilding a canonical SDP on the far side (`netSdpBuild`); an SDP the packer cannot read falls back to the old `MMC1.` JSON code, which still decodes. Every `/share` also shows the invite as a `#join=` link (`netLink`) and, where the browser has one, a **Share** button that opens the share sheet; opening the link pre-fills the join card, and `netCodeText` accepts a paste that carries stray spaces, line breaks or the whole link. Never add a signalling server for this. Remote players are eased towards their last packet every frame (`netEase`, called by `netTick` before the send throttle `NET_SEND`), and their legs swing while they move, so figures look smooth at the ~14 Hz update rate. The guest rebuilds the terrain from the seed and receives only edits; it never saves, and `netGuest()` keeps `queueSave`/`saveNow` away. `/endstream` tells the guests ("The host has cancelled the game") and leaves the host playing alone.
 - The loader picture (`#wshot` in `1-head.html`) is an inline base64 JPEG: top 800 px of `docs/screenshots/builder-bots-working.png` at 540 px wide, quality 48. Keep it small; it fades out when the live panorama starts.
 - Game code sits in `<script type="text/plain" id="game">` and is evaluated after two animation frames, so the welcome screen paints first.
-- Open Air Prison (`GZ` in `2-core`, `gzD` = signed distance to its shore): terrain shaped in `raw()`, no landmarks/palms/builder sites there. Shelter spot = floor cell with a solid block 2..8 above; one person per spot. Simulated only within `GZ_ACT` blocks. Hooks `__prison`, `__prisonStep`, `__prisonRaid`, `__prisonBoom`. It is called the Open Air Prison everywhere (game text, comments, docs, tests).
+- Open Air Prison (`GZ` in `2-core`, `gzD` = signed distance to its edge, `gzSea` = to the open sea east of it, `gzWall` = the wall on its land sides with the Rafah Crossing gate `RAFAH`, built in `genChunk`): terrain shaped in `raw()`, no landmarks/palms/builder sites there. Shelter spot = floor cell with a solid block 2..8 above; one person per spot. Simulated only within `GZ_ACT` blocks. Hooks `__prison`, `__prisonStep`, `__prisonRaid`, `__prisonBoom`. It is called the Open Air Prison everywhere (game text, comments, docs, tests).
 - World: 2048 x 2048 blocks, 16x16 chunks, streamed. Edits stored per chunk (IndexedDB), progress in localStorage.
 - Quality is adaptive (`adapt`). Must run on low-end Android.
 - Public API `window.musliMineCraft` (`exportSave`, `importSave`, `onSave`, `version`), postMessage types `musliMineCraft:save|import`. Documented in the head comment of `1-head.html` and `README.md`.
@@ -59,6 +60,16 @@ GAME_URL=https://... pytest -k Startup   # test a deployed build
 - Work on `main`, small commits, imperative subject. Commit `src/` + rebuilt `dist/` together.
 - Push to `main` triggers `pages.yml` (deploy) and `e2e.yml`. Pages source is "GitHub Actions". Verify the live URL after a push.
 - Never force-push `main`. Never commit secrets, `node_modules`, venvs, `test-results/`.
+
+## Changelog
+- Every new feature or change appends an entry to the end of `CHANGELOG.md`, in the same commit as the change. Never rewrite old entries; add a new one that refers back.
+- Entry shape (copy the last entry):
+  - `## YYYY-MM-DD: <short title>` (commit subject or close to it)
+  - `Keywords:` comma-separated, lower-case grep words: feature/place names, part files (`3a4-sail`), key functions/consts (`arabCell`, `LAGOON`), test names, user-visible terms. Be generous; they are how the next agent finds this context (`grep -n -i 'keywords:.*lagoon' CHANGELOG.md`).
+  - `Context:` why: the request or bug, what was wrong, constraints found.
+  - `Change:` what was done and where, decisions and trade-offs, tests added.
+  - `Future:` known gaps, follow-ups, ideas, things to watch.
+- Before changing an area, grep `CHANGELOG.md` for its keywords to pick up past context.
 
 ## Do
 - Read the owning part and its neighbours before changing it. Reuse existing helpers.

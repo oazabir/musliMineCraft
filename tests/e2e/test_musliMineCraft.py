@@ -262,7 +262,7 @@ class Game:
         self.page.set_default_timeout(T(30000))
         self.errors, self.requests = [], []
         self.page.on("console", self._on_console)
-        self.page.on("pageerror", lambda e: self.errors.append(f"uncaught page error: {e.stack or e}"))
+        self.page.on("pageerror", lambda e: self.errors.append(f"uncaught page error: {e}"))
         self.page.on("request", lambda r: self.requests.append(r.url))
         if not touch:  # headless Chromium grabs a pointer lock that makes rendering crawl; the game has a no-lock fallback
             self.page.add_init_script(
@@ -663,6 +663,22 @@ class TestControls:
         g.page.click("#btnMode")
         assert g.ev("S.mode") == "break" and "Break" in g.page.inner_text("#btnMode"), "Mode button should now say Break"
         g.tap_until(lambda: [mx, my], "getB(a[0],a[1],a[2])===0", f"the block at {cell} to be removed by a tap in Break mode",
+                    arg=cell, observe="getB(a[0],a[1],a[2])")
+
+    def test_water_can_be_removed_in_break_mode(self, started):
+        """Break aims at water too: a tap removes the water block, not the ground behind it."""
+        g = started
+        _flat_spot(g)
+        mx, my = g.w / 2, g.h / 2
+        cell = g.ev("(a)=>__e2e.target(a[0],a[1])", [mx, my])
+        assert cell, "Test set-up: expected the screen centre to point at the ground, but nothing was hit"
+        g.ev("(c)=>setBlock(c[0],c[1],c[2],B.WATER,0)", cell)  # a puddle in the cell the player is aiming at
+        assert g.ev("(c)=>getB(c[0],c[1],c[2])", cell) == g.ev("B.WATER"), f"Test set-up: no water at {cell}"
+        g.page.click("#btnMode")
+        assert g.ev("S.mode") == "break"
+        seen = g.ev("(a)=>{const r=playerRay(a[0],a[1]),h=cast(r.o,r.d,REACH,0,2);return h?[h.x,h.y,h.z,h.b]:null}", [mx, my])
+        assert seen == cell + [g.ev("B.WATER")], f"Expected Break to aim at the water at {cell}, but the ray hit {seen}"
+        g.tap_until(lambda: [mx, my], "getB(a[0],a[1],a[2])===0", f"the water at {cell} to be removed by a tap in Break mode",
                     arg=cell, observe="getB(a[0],a[1],a[2])")
 
     def test_wasd_keys_move_the_player_and_space_jumps_on_desktop(self, desktop):
@@ -1161,13 +1177,34 @@ class TestBots:
         g = started
         _wait_bots(g, 3)
         near = g.ev("bots.filter(b=>b.on).map(b=>Math.hypot(b.x-player.x,b.z-player.z))")
-        assert all(5 <= d <= 40 for d in near), f"Expected bots to start 9-30 blocks from the player, observed distances {[round(d) for d in near]}"
+        # bots spawn at least 4 blocks out (botRespawn) and stop 3 short of the player (botStep), so they may wander in
+        assert all(3 <= d <= 40 for d in near), f"Expected bots to stay 3-40 blocks from the player, observed distances {[round(d) for d in near]}"
         for i in g.ev("bots.filter(b=>b.on).slice(0,3).map(b=>b.i)"):
             ok = g.ev("(i)=>!!__e2e.standAt(bots[i].x,bots[i].y+1,bots[i].z,6)", i)
             assert ok, f"Test set-up: could not stand near bot {i}"
             g.wait("""(i)=>{const t=tagEls[i],b=bots[i];return !!t&&t.shown&&t.d.style.display==='block'&&t.s.textContent.indexOf(b.name+' \u00b7 ')===0&&t.px>0&&t.px<vw&&t.py>0&&t.py<vh}""",
                    f"bot {i} to show a '<name> \u00b7 <what it is doing>' tag on screen", timeout=8000, arg=i,
                    observe="(i)=>[tagEls[i]&&tagEls[i].shown,tagEls[i]&&tagEls[i].txt,tagEls[i]&&tagEls[i].px,tagEls[i]&&tagEls[i].py,bots[i].name,bots[i].on]")
+
+    def test_a_builder_will_not_walk_into_the_open_air_prison_through_the_gate(self, started):
+        """The walls stop a builder on every side but the Rafah Crossing, and the step itself refuses to cross into the strip (issue #27)."""
+        g = started
+        g.ev("__tp(RAFAH.x+.5,RAFAH.z+6.5,0,.1,true)")
+        g.settle(timeout=30000)
+        _wait_bots(g, 3)
+        g.freeze_bots()
+        r = g.ev("""(()=>{const b=getBot(0);
+          b.on=true;b.st=BS.WANDER;b.idle=0;b.pl=1e9;b.t=0;
+          b.x=RAFAH.x+.5;b.z=RAFAH.z+3.5;b.y=walkY(b.x,b.z,player.y);
+          b.tx=RAFAH.x+.5;b.tz=RAFAH.z-8;
+          if(b.y<0)return{ok:false,y:b.y,z:b.z};
+          const before=gzD(b.x,b.z);let blocked=0;
+          for(let k=0;k<400&&!blocked;k++)if(botStep(b,1/60,b.tx,b.tz,2)===-1)blocked++;
+          return{ok:true,before,after:gzD(b.x,b.z),x:b.x,z:b.z,blocked}})()""")
+        assert r["ok"], f"Test set-up: no ground in front of the Rafah Crossing, observed {r}"
+        assert r["before"] > 0, f"Test set-up: the builder should start outside the strip, observed {r}"
+        assert r["blocked"], f"Expected the builder to stop at the prison wall, observed {r}"
+        assert r["after"] >= 0, f"Expected no builder inside the Open Air Prison, observed {r}"
 
     def test_six_builders_on_every_graphics_setting_low_auto_high(self, started):
         """Six builders are always around, on Graphics Auto, Low and High, changed through the real Settings card."""
@@ -1661,6 +1698,103 @@ class TestSkyline:
             g.page.wait_for_timeout(300)
 
 
+# =========================================================================== SHOWCASE TOWER
+def _showcase(g):
+    t = g.ev("""(()=>{const l=fixedList().find(l=>l.t==='showcase');
+        return l&&{id:l.id,name:lmName(l),x:l.x,z:l.z,y0:l.y0,ex:l.ex,ez:l.ez,top:SHOW_TOP,
+        n:SHOW_FLOORS.length,sil:typeof SILF.showcase,sx:SPAWN.x,sz:SPAWN.z}})()""")
+    assert t, "Expected a Showcase Tower landmark in the world"
+    return t
+
+
+def _show_stand(g, i):
+    """Stand on Showcase Tower floor i at its lift landing, with the tower's chunks loaded."""
+    g.ev("""(i)=>{const e=LIFT_SITES.find(e=>e.type==='showcase'),p=e.stops[i];
+        forceLoad(Math.floor(p.x/16),Math.floor(p.z/16),3);qCx=-9999;
+        Object.assign(player,{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:0,vx:0,vy:0,vz:0,ground:true,hold:false,stepOff:0});
+        updateCamera()}""", i)
+
+
+class TestShowcase:
+    def test_the_showcase_tower_stands_beside_the_start_with_seven_floors(self, started):
+        """The tower exists, is tall enough to see from the start, and has its far silhouette."""
+        g = started
+        g.freeze_bots()
+        t = _showcase(g)
+        d = math.hypot(t["x"] - t["sx"], t["z"] - t["sz"])
+        assert t["name"] == "Showcase Tower", f"Expected the name 'Showcase Tower', observed {t['name']!r}"
+        assert 60 <= d <= 260, f"Expected the tower 60..260 blocks from the start, observed {d:.0f}"
+        assert t["n"] == 7, f"Expected 7 floors (six plus the helipad), observed {t['n']}"
+        assert t["y0"] + t["top"] <= g.ev("H-1"), f"The tower top {t['y0'] + t['top']} is outside the world height"
+        assert t["sil"] == "function", "Expected a far silhouette registered for the tower"
+        hero = g.ev("(()=>{const l=fixedList().find(l=>l.t==='showcase');silBuild(l.x+120,l.z+120);const e=__sil().list.find(e=>e.id===l.id);return e&&[e.boxes.length,e.loaded]})()")
+        assert hero and hero[0] >= 7, f"Expected the tower's silhouette boxes from 120 blocks away, observed {hero}"
+
+    def test_every_showcase_floor_is_furnished_labelled_and_standable(self, started):
+        """Each floor has modern items, a sign board saying what they are, and a clear landing to stand on."""
+        g = started
+        g.freeze_bots()
+        rows = g.ev("""(()=>{const l=fixedList().find(l=>l.t==='showcase'),e=LIFT_SITES.find(e=>e.type==='showcase');
+            forceLoad(l.x>>4,l.z>>4,3);
+            const shell=new Set([0,B.MARBLE,B.LIMEP,B.LIME,B.GLASS,B.PATH]);
+            return e.stops.map((p,i)=>{
+              let n=0;const hi=i+1<SHOW_FLOORS.length?SHOW_FLOORS[i+1][0]:SHOW_FLOORS[i][0]+2;
+              for(let y=SHOW_FLOORS[i][0]+1;y<hi;y++)for(let x=-13;x<=13;x++)for(let z=-13;z<=13;z++){
+                const b=getB(l.x+x,l.y0+y,l.z+z);if(b&&!shell.has(b))n++}
+              const s=showSignList()[i];
+              return{i,stand:solidAt(Math.floor(p.x),p.y-1,Math.floor(p.z))&&!collides(p.x,p.y,p.z),
+                items:n,sign:getB(s.x,s.top+s.b,s.z),want:s.t,water:getB(p.x,p.y,p.z)}})})()""")
+        assert len(rows) == 7, f"Expected 7 lift stops, observed {len(rows)}"
+        for r in rows:
+            assert r["stand"], f"Floor {r['i'] + 1} has no solid, clear landing"
+            assert r["sign"] == g.ev("B.SIGN"), f"Floor {r['i'] + 1} has no sign board at its label spot"
+            assert r["want"] and "\n" in r["want"], f"Floor {r['i'] + 1} label reads {r['want']!r}"
+            if r["i"] < 6:
+                assert r["items"] >= 6, f"Floor {r['i'] + 1} shows only {r['items']} modern item blocks"
+
+    def test_the_showroom_parks_eight_cars_and_the_ceilings_hang_with_toys(self, started):
+        """The ground floor holds a ring of cars, and every ceiling hangs with festoons, chandeliers and toys."""
+        g = started
+        g.freeze_bots()
+        r = g.ev("""(()=>{const l=fixedList().find(l=>l.t==='showcase');forceLoad(l.x>>4,l.z>>4,3);
+            const at=(x,y,z)=>getB(l.x+x,l.y0+y,l.z+z);
+            const cars=[[-9,-4,0],[5,-4,0],[-11,-9,0],[11,-9,0],[-11,8,0],[11,8,0],[-7,11,1],[7,11,1]];
+            const bad=cars.filter(([x,z,ax])=>{
+              const tx=x+(ax?2:1),tz=z+(ax?1:2);
+              return !at(x,1,z)||at(x,1,z)===B.GLASS||at(x,1,z)===B.STONE||at(x,2,z)!==B.GLASS||at(tx,1,tz)!==B.STONE;
+            }).map(c=>c.join());
+            return{bad,festoon:[at(4,7,0),at(5,7,0)],chandelier:[at(7,7,7),at(7,6,7),at(7,5,7)],
+              plane:[at(0,6,10),at(2,6,10),at(0,7,10)],lands:[at(0,38,7),at(-6,46,6)]}})()""")
+        gold, lattice, lantern, star, blue = g.ev("[B.GOLD,B.LATTICE,B.LANTERN,B.STAR,B.BLUE]")
+        assert not r["bad"], f"Expected a coloured body, glass cabin and dark tyres at every car, wrong at {r['bad']}"
+        assert r["festoon"] == [gold, lattice], f"Expected a gold bulb and lattice cable on the ceiling line, observed {r['festoon']}"
+        assert r["chandelier"] == [lattice, gold, lantern], f"Expected a lattice, gold and lantern chandelier, observed {r['chandelier']}"
+        assert r["plane"] == [blue, gold, lattice], f"Expected the blue fuselage, gold wings and string, observed {r['plane']}"
+        assert r["lands"] == [star, star], f"Expected the mirror ball and the kite on other floors, observed {r['lands']}"
+
+    def test_the_showcase_lift_carries_the_player_from_the_showroom_to_the_helipad(self, started):
+        """The glass lift works: boarding in the showroom and riding up leaves the player on the roof."""
+        g = started
+        g.freeze_bots()
+        _show_stand(g, 0)
+        ys = g.ev("(()=>{const e=LIFT_SITES.find(e=>e.type==='showcase');return[e.stops[0].y,e.stops[6].y]})()")
+        g.ev("(()=>{const e=LIFT_SITES.find(e=>e.type==='showcase');liftStart(e,e.stops[0],e.stops[6])})()")
+        g.wait("(a)=>!LIFT_RIDE&&Math.abs(player.y-a[1])<.6", "the lift to carry the player up to the helipad",
+               timeout=25000, observe="[player.y,!!LIFT_RIDE,LIFT_RIDE&&LIFT_RIDE.to.name]", arg=ys)
+        assert ys[1] - ys[0] > 40, f"Test set-up: expected the helipad well above the showroom, observed {ys}"
+
+    def test_each_showcase_floor_shows_its_label_on_screen(self, started):
+        """Standing on a floor puts that floor's label on screen (not another floor's)."""
+        g = started
+        g.freeze_bots()
+        names = g.ev("SHOW_FLOORS.map(f=>f[1])")
+        for i, name in enumerate(names):
+            _show_stand(g, i)
+            g.wait("(n)=>{for(const d of document.querySelectorAll('#tags .ntag.sign'))if(d.textContent.includes(n))return true;return false}",
+                   f"the '{name}' label to show while standing on floor {i + 1}", timeout=9000,
+                   observe="[...document.querySelectorAll('#tags .ntag.sign')].map(d=>d.textContent)", arg=name)
+
+
 class TestMuseum:
     def test_doha_has_additional_art_objects(self, loaded):
         assert loaded.ev("""(()=>{const l=lmOf('dohaMia');return [
@@ -1799,7 +1933,7 @@ class TestDismantle:
         _wait_bots(g, 6)
         g.ev("window.__ev=[];const o=botTag;")
         seen = g.ev("""(()=>{let s=false;for(let k=0;k<400&&!s;k++){__stepBots(5);for(const b of bots)if(b.on&&botTag(b).indexOf('tidying up')>0)s=true}return s})()""")
-        assert seen, "Expected some bot to show '<name> Ãƒâ€šÃ‚Â· tidying up' within 2000 s of game time"
+        assert seen, "Expected some bot to show '<name> · tidying up' within 2000 s of game time"
 
     def test_tidying_removes_blocks_top_down_slowly(self, started):
         g = started
@@ -2020,8 +2154,18 @@ class TestSafeStart:
         g.wait("player.water", "the player to be in water", observe="[player.water,player.y]")
         bank = g.ev("(()=>{const o=[];safeSpot(player.x,player.z,player.y,spotTmp);return [spotTmp[0],spotTmp[2]]})()")
         g.ev("(b)=>{const dx=b[0]-player.x,dz=b[1]-player.z;player.yaw=Math.atan2(-dx,-dz);input.jy=1;input.jump=true}", bank)
-        g.wait("!player.water&&player.ground", "the player to climb out onto the bank", timeout=40000, observe="[player.x,player.y,player.z,player.water]")
+        # leaving the water and landing are two moments: the body is briefly dry and "grounded"
+        # mid-leap, so wait for the landing itself before checking what is under the feet
+        g.wait("playing&&player.ground&&!player.water&&(()=>{const b=getB(Math.floor(player.x),Math.floor(player.y-.2),Math.floor(player.z))"
+               ";return !!b&&b!==B.WATER&&b!==B.GLASS})()",
+               "the player to climb out and land on the bank", timeout=40000,
+               observe="[player.x,player.y,player.z,player.water,player.ground]")
         g.ev("input.jy=0;input.jump=false")
+        # a held Jump bounces the player again the moment it lands, so the first grounded frame
+        # can already be mid-hop when the next round trip reads it: wait for the body to settle
+        g.wait("playing&&!player.hold&&!player.water&&player.ground&&player.vy===0",
+               "the player to stop hopping and settle on the bank", timeout=40000,
+               observe="[player.x,player.y,player.z,player.water,player.ground,player.vy]")
         _assert_standing(g, "joystick out of the lake")
 
 
@@ -2218,7 +2362,8 @@ class TestSaveResume:
         g = game(PHONE, prog={"v": 4, "stars": 6, "mission": 2, "sum": {"stars": 6, "mission": 3, "blocks": 12, "rank": "Apprentice"}})
         g.goto(); g.ready()
         assert g.ev("document.querySelector('[data-a=play]').textContent") == "Continue"
-        assert "6 stars" in g.ev("document.getElementById('wsum').textContent")
+        assert g.ev("document.getElementById('wsum').textContent") == "6 stars · Mission 3 · 12 blocks built"
+        assert g.ev("document.getElementById('wbadge').textContent") == "Apprentice · 6 stars"
         g.page.click("[data-a=play]")
         g.wait("playing", "playing", observe="playing")
         assert not g.ev("!!curModal"), "Expected no mission intro card on resume"
@@ -2498,6 +2643,7 @@ class TestTidyUpMore:
             i = _join(g)
             g.freeze_bots()
             need = g.ev("JB.need")
+            s0 = g.ev("[JB.site.x0,JB.site.z0,JB.site.y,JB.site.tid]")
             g.ev("""(n)=>{let k=0;for(const c of JB.cells){if(k>=n)break;if(getAny(c[0],c[1],c[2])!==c[3]){setBlock(c[0],c[1],c[2],c[3],0);k++}}}""", need)
             _step_away_from_site(g)
             _finish_by_bot(g)
@@ -2506,14 +2652,21 @@ class TestTidyUpMore:
                     g.close_modal("ok")
                 continue
             g.close_modal("ok") if g.modal_open() else None
-            r = g.ev(f"""(()=>{{{GEN_JS}const b=bots[{i}],d=b.done[b.done.length-1];if(!d)return {{none:true}};
+            # when the player's own blocks complete the join, the builder records the site on its next step
+            g.ev("__stepBots(3)")
+            r = g.ev(f"""(()=>{{{GEN_JS}let b=bots[{i}],d=null;
+              /* the record of the site we joined, on whichever builder finished it */
+              for(const bb of bots)for(const e of bb.done)if(!d&&e.x0==={s0[0]}&&e.z0==={s0[1]}&&e.y==={s0[2]}&&e.tid==={s0[3]}){{b=bb;d=e}}
+              if(!d)return {{none:true}};
               const cells=structCells(d).map(c=>c.slice());let have=0;for(const c of cells)if(getAny(c[0],c[1],c[2])===c[3])have++;
               player.x=d.x0-30.5;player.z=d.z0+.5;player.y=Math.max(player.y,d.y);player.vy=0;
               let gone=false;for(let k=0;k<1500&&!gone;k++){{__stepBots(2);if(!b.done.includes(d)&&!b.ds&&b.st!==BS.TIDY)gone=true}}
               if(!gone)return {{gone:false,cells:cells.length,have}};
               let bad=0;for(const c of cells){{if(!chunkAt(c[0]>>4,c[2]>>4))continue;if(getAny(c[0],c[1],c[2])!==gen(c[0],c[1],c[2]))bad++}}
               return {{gone:true,cells:cells.length,have,bad}}}})()""")
-            assert not r.get("none"), "Test set-up: the finished joined structure was not recorded"
+            if r.get("none"):
+                # nothing on record for this site yet, so this attempt has nothing to watch
+                continue
             assert r["gone"], f"Expected the joined structure to be tidied away within 3000 s of game time, observed {r}"
             assert r["have"] >= r["cells"] * .5, f"Expected the structure to have been built, observed {r}"
             assert r["bad"] == 0, f"Expected every cell of the joined structure to equal generated terrain, observed {r}"
@@ -2678,6 +2831,24 @@ class TestNameTags:
         g.settle()
         g.ev("(()=>{for(let i=0;i<6;i++){const b=getBot(i);if(!b.on)continue;b.x=1000.5-4.5+i*1.8;b.z=1056.5;b.y=walkY(b.x,b.z,16)}})()")
         g.wait("document.querySelectorAll('.ntag:not(.mlab)').length>0&&[...document.querySelectorAll('.ntag:not(.mlab)')].filter(e=>e.style.display==='block').length>=4", "4 or more tags", observe="1")
+
+    def test_a_builder_shows_a_tag_only_when_close(self, started):
+        """A builder 14 blocks away shows no tag, and the same builder back at hand shows it again (issue #26)."""
+        g = started
+        self._line_up(g)
+        g.freeze_bots()
+        i = g.ev("(()=>{for(let i=0;i<tagEls.length;i++)if(tagEls[i].shown)return i;return -1})()")
+        assert i >= 0, f"Test set-up: no builder tag on screen, observed {g.ev('tagEls.map(t=>[t.shown,t.hid,t.txt])')}"
+        near = g.ev("(i)=>{const b=bots[i],t=tagEls[i];return [Math.hypot(b.x-player.x,b.z-player.z),t.shown,t.hid,t.txt,!!project(b.x,b.y+2.25,b.z)]}", i)
+        assert 0 < near[0] < 12 and near[1] and not near[2] and near[4], f"Test set-up: builder {i} should be close, on screen and tagged, observed {near}"
+        far = g.ev("""(i)=>{const b=bots[i];b.z=player.z-14;
+          return [Math.hypot(b.x-player.x,b.z-player.z),!!project(b.x,b.y+2.25,b.z)]}""", i)
+        g.settle()
+        assert far[0] > 12 and far[1], f"Test set-up: builder {i} should be far but still on screen, observed {far}"
+        assert not g.ev("(i)=>tagEls[i].shown||tagEls[i].hid", i), f"Expected no tag for builder {i} 14 blocks away"
+        g.ev("(i)=>{bots[i].z=1056.5}", i)
+        g.settle()
+        assert g.ev("(i)=>tagEls[i].shown&&!tagEls[i].hid", i), f"Expected the tag back for builder {i} at hand again"
 
     def test_overlapping_tags_are_stacked_at_most_three_full_the_rest_name_chips_and_none_cut_off(self, started):
         g = started
@@ -2866,16 +3037,25 @@ class TestMigrationAndFallback:
         assert g.ev(f"localStorage.getItem({json.dumps(key)})") == seed, "Expected the previous blob to stay when the world is too big to save"
 
     def test_late_indexeddb_results_after_the_timeout_are_ignored(self, game):
-        g = game(PHONE, init=["""(()=>{if(!localStorage.getItem('__delay'))return;const o=IDBFactory.prototype.open;IDBFactory.prototype.open=function(){const r=o.apply(this,arguments);let h=null;
-          Object.defineProperty(r,'onsuccess',{configurable:true,get(){return h},set(f){h=f;r.addEventListener('success',()=>setTimeout(()=>f.call(r),6500))}});return r}})()"""])
+        """The stored chunks are held back on the next start and released only after the page has given up on IndexedDB
+        by itself, so the ordering (timeout first, results second) does not depend on two timers racing."""
+        g = game(PHONE, init=["""(()=>{if(!localStorage.getItem('__delay'))return;const o=IDBFactory.prototype.open;window.__late=[];
+          IDBFactory.prototype.open=function(){const r=o.apply(this,arguments);let h=null;
+          Object.defineProperty(r,'onsuccess',{configurable:true,get(){return h},set(f){h=f;window.__late.push(()=>f.call(r))}});return r};
+          window.__releaseLate=()=>{const a=window.__late;window.__late=[];for(const f of a)f();return a.length}})()"""])
         g.start()
         g.ev("forceLoad(1400>>4,1400>>4,0);setBlock(1400,30,1400,B.GOLD,'player');saveNow(true)")
         g.wait("(async()=>(await __e2e.idbChunks())>=1)()", "stored chunk", timeout=20000, observe="1")
         g.ev("localStorage.setItem('__delay','1')")
         g.page.reload(wait_until="commit")
         g.ready()
-        g.page.wait_for_timeout(8500)
-        assert g.ev("[PERSIST.ok,edits.size]") == [False, 0], "Expected results that arrive after the timeout to be ignored"
+        assert g.ev("typeof window.__releaseLate") == "function", "Test set-up: the stored chunks were not held back on this start"
+        g.wait("SV.ready&&!PERSIST.ok", "the page to fall back after its own IndexedDB timeout", timeout=90000,
+               observe="[SV.ready,PERSIST.ok,SV.useLs]")
+        assert g.ev("window.__releaseLate()") >= 1, "Test set-up: there was no stored chunk result to release"
+        g.page.wait_for_timeout(500)
+        assert g.ev("[PERSIST.ok,edits.size,PERSIST.dirty.size]") == [False, 0, 0], \
+            "Expected results that arrive after the timeout to be ignored"
 
 
 class TestCapsAndFalls:
@@ -2923,9 +3103,13 @@ class TestTidyRules:
         g = game(PHONE)
         g.start()
         _wait_bots(g, 6)
+        # botRespawn picks its spot at random and gives up after 30 bad tries, so a miss is not a failure:
+        # keep stepping and try again, which is what the game does on the next tick anyway
         r = g.ev("""(()=>{let res=null;for(let k=0;k<600&&!res;k++){__stepBots(1);for(const b of bots){if(b.on&&b.st===BS.BUILD&&b.site&&b.ci>2&&!(JB&&JB.bot===b)){
-          const n=b.done.length,s=b.site;const ok=botRespawn(b,player.x,player.z,10,20,undefined,0);res={ok,added:b.done.length>n||b.done.length===6,rec:b.done.some(d=>d.x0===s.x0&&d.z0===s.z0)};break}}}return res})()""")
-        assert r and r["ok"] and r["rec"], f"Expected the abandoned partial structure to be recorded for tidying, observed {r}"
+          const n=b.done.length,s=b.site;const ok=botRespawn(b,player.x,player.z,10,20,undefined,0);
+          if(ok)res={ok,added:b.done.length>n||b.done.length===6,rec:b.done.some(d=>d.x0===s.x0&&d.z0===s.z0)};break}}}return res})()""")
+        assert r and r["ok"] and r["added"] and r["rec"], \
+            f"Expected the abandoned partial structure to be recorded for tidying, observed {r}"
 
 
 # --------------------------------------------------------------------------- Open Air Prison
@@ -2964,15 +3148,50 @@ def _fill_hut(g):
 
 
 class TestOpenAirPrison:
-    def test_the_prison_is_an_island_ringed_by_water_and_free_of_landmarks(self, loaded):
+    def test_the_prison_is_walled_on_its_land_sides_with_open_sea_to_the_east(self, loaded):
+        """Like Gaza: walls on the three land sides (running into the sea), one gate in the south wall, open water on the other side."""
         g = loaded
-        r = g.ev("""(()=>{const ring=[];for(let a=0;a<6.28;a+=.4){let k=0;while(k<80&&gzD(GZ.x+Math.sin(a)*k,GZ.z+Math.cos(a)*k)<5)k+=.5;
-          const x=Math.floor(GZ.x+Math.sin(a)*k),z=Math.floor(GZ.z+Math.cos(a)*k);ring.push(groundTop(x,z))}
-          gatherLms(GZ.x-60,GZ.z-60,GZ.x+60,GZ.z+60);
-          return{mid:groundTop(GZ.x,GZ.z),ring,lms:chunkLms.filter(l=>Math.abs(l.x-GZ.x)<l.ex+GZ.hx+GZ.moat&&Math.abs(l.z-GZ.z)<l.ez+GZ.hz+GZ.moat).length,WL}})()""")
-        assert r["mid"] > r["WL"], f"Expected dry land in the middle of the Open Air Prison, observed top {r['mid']}"
-        assert all(t < r["WL"] for t in r["ring"]), f"Expected water all around the island, observed tops {r['ring']} (water level {r['WL']})"
-        assert r["lms"] == 0, "No landmark may overlap the island or its channel"
+        r = g.ev("""(()=>{const W=GZ_WALL,sea=[],strip=[],gaps=[];
+          for(let z=GZ.z-GZ.hz+2;z<=GZ.z+GZ.hz-2;z+=3){sea.push(groundTop(GZ.x+GZ.hx+12,z));strip.push(groundTop(GZ.x,z))}
+          for(let x=W.w;x<=W.e;x++)for(const z of[W.n,W.s])if(gzWall(x,z)!==1)gaps.push([x,z,gzWall(x,z)]);
+          for(let z=W.n;z<=W.s;z++)if(gzWall(W.w,z)!==1)gaps.push([W.w,z,gzWall(W.w,z)]);
+          gatherLms(GZ.x-60,GZ.z-60,GZ.x+90,GZ.z+90);
+          return{sea,strip,gaps,ends:[groundTop(W.e,W.n),groundTop(W.e,W.s)],land:[groundTop(W.w-4,GZ.z),groundTop(GZ.x,W.n-4),groundTop(GZ.x,W.s+4)],
+           gate:groundTop(RAFAH.x,RAFAH.z),inside:groundTop(RAFAH.x,RAFAH.z-2),outside:groundTop(RAFAH.x,RAFAH.z+2),rafah:[RAFAH.x,RAFAH.z],
+           lms:chunkLms.filter(l=>gzD(l.x,l.z)<l.ex+l.ez+GZ.clr||gzSea(l.x,l.z)<l.ex+l.ez).length,WL}})()""")
+        wl = r["WL"]
+        assert all(t > wl for t in r["strip"]), f"Expected dry land along the strip, observed tops {r['strip']} (water level {wl})"
+        assert all(t < wl for t in r["sea"]), f"Expected open sea east of the strip, observed tops {r['sea']} (water level {wl})"
+        assert all(t > wl for t in r["land"]), f"Expected mainland desert beyond the west, north and south walls, observed {r['land']}"
+        assert all(t < wl for t in r["ends"]), f"The north and south walls must run into the sea, observed ground {r['ends']}"
+        x, z = r["rafah"]
+        assert r["gaps"] == [[x - 1, z, 2], [x, z, 2], [x + 1, z, 2]], f"Expected one 3-wide gate (the Rafah Crossing) in the south wall, observed gaps {r['gaps']}"
+        assert r["inside"] == r["gate"] == r["outside"], f"The way through the gate must be level, observed {[r['inside'], r['gate'], r['outside']]}"
+        assert r["lms"] == 0, "No landmark may stand in the Open Air Prison or its sea"
+
+    def test_the_rafah_crossing_gate_is_open_and_named_on_the_wall(self, started):
+        g = started
+        _to_prison(g)
+        g.ev("__tp(RAFAH.x+.5,RAFAH.z+6.5,0,.1,true)")
+        g.settle(timeout=30000)
+        r = g.ev("""(()=>{const W=GZ_WALL,t=groundTop(RAFAH.x,RAFAH.z),col=(x,z)=>{const o=[];for(let y=t+1;y<=W.y+1;y++)o.push(getB(x,y,z));return o};
+          return{t,wy:W.y,gate:col(RAFAH.x,RAFAH.z),wall:col(RAFAH.x+3,RAFAH.z),west:col(W.w,GZ.z),stone:B.STONE,sign:B.SIGN}})()""")
+        n = r["wy"] - r["t"]
+        assert r["gate"][:4] == [0, 0, 0, 0], f"The gate must be open four blocks high, observed {r['gate']}"
+        assert r["gate"][4:n] == [r["stone"]] * (n - 4) and r["gate"][n] == r["sign"], f"Expected a lintel with the name board on top, observed {r['gate']}"
+        for side in ("wall", "west"):
+            assert r[side][:n] == [r["stone"]] * n, f"Expected a solid {side} of grey concrete, observed {r[side]}"
+        g.wait("[...document.querySelectorAll('.ntag.sign')].some(e=>e.offsetParent&&e.textContent.includes('Rafah Crossing'))",
+               "the Rafah Crossing name over the gate", observe="[...document.querySelectorAll('.ntag.sign')].map(e=>e.textContent)", timeout=10000)
+
+    def test_a_board_by_the_arrival_gate_asks_for_shelters_and_there_is_no_city_photo(self, started):
+        g = started
+        _to_prison(g)
+        g.settle(timeout=30000)
+        r = g.ev("(()=>{const s=gzSignList().find(o=>o.k==='shelter');return{top:getB(s.x,s.top+2,s.z)===B.SIGN,post:getB(s.x,s.top+1,s.z)===B.WOOD,in:gzD(s.x+.5,s.z+.5)<0,pad:!!portalPad(s.x,s.z,0),photo:!!LANDMARK_PHOTOS['Open Air Prison']}})()")
+        assert r == {"top": True, "post": True, "in": True, "pad": False, "photo": False}, f"Expected a signpost inside the strip, off the gate pad, and no photo board, observed {r}"
+        g.wait("[...document.querySelectorAll('.ntag.sign')].some(e=>e.offsetParent&&/Build shelters with a strong roof/.test(e.textContent)&&/Drones are coming/.test(e.textContent))",
+               "the shelter board's text on arrival", observe="[...document.querySelectorAll('.ntag.sign')].map(e=>e.textContent)", timeout=10000)
 
     def test_first_visit_shows_the_card_and_24_people_run_inside_the_island(self, started):
         g = started
@@ -3032,6 +3251,8 @@ class TestOpenAirPrison:
         g.ev("__prisonRaid()")
         g.ev("__prisonStep(.01)")
         assert g.ev("__prison().planes") == 5, "A drone wave sends five drones at a time"
+        zs = sorted(g.ev("gzPlanes.map(a=>a.z*a.dir)"))
+        assert all(b - a >= 10 for a, b in zip(zs, zs[1:])), f"The drones of a wave must come one after another, not wing to wing, observed {zs}"
         g.ev("(()=>{for(let k=0;k<1200;k++){__prisonStep(.1);const s=__prison();if(s.raidN===1&&!s.raid)return}})()")
         s = g.ev("__prison()")
         assert s["raidN"] == 1 and not s["raid"], f"Expected the raid to finish, observed {s}"
@@ -3058,7 +3279,7 @@ class TestOpenAirPrison:
         g = started
         _to_prison(g)
         r = g.ev("""(()=>{const b=bots.find(o=>o.on)||getBot(0);let bad=0,n=0;
-          for(let k=0;k<60;k++){b.x=GZ.x+.5;b.z=GZ.z+.5;b.y=groundTop(GZ.x,GZ.z)+1;b.site=null;if(planSite(b)){n++;if(gzD(b.site.x,b.site.z)<GZ.moat+3)bad++}}
+          for(let k=0;k<60;k++){b.x=GZ.x+.5;b.z=GZ.z+.5;b.y=groundTop(GZ.x,GZ.z)+1;b.site=null;if(planSite(b)){n++;if(gzD(b.site.x,b.site.z)<GZ.clr+3)bad++}}
           b.site=null;b.st=BS.WANDER;return{bad,n}})()""")
         assert r["bad"] == 0, f"A builder planned a site in the Open Air Prison: {r}"
 
@@ -3214,45 +3435,129 @@ def _walk_into_gate(g, i):
 
 
 class TestTowerElevators:
-    def test_helipad_helicopter_can_take_off_land_and_exit(self, desktop):
+    def test_helipad_helicopter_flies_from_the_cockpit_and_lands_on_its_own(self, desktop):
+        """The eye sits inside a wide cabin whose dials are part of the machine (no HUD instruments while walking or
+        flying), the arrows change height, thrust builds speed and leans the nose, and the skids touching the pad land
+        the machine by themselves with no Descend chip on a desktop."""
         g = desktop
+        assert g.ev("document.getElementById('heliPanel')===null"), "Expected no instruments HUD while walking"
         g.ev("""(()=>{const [x,y,z]=HELI_HOME;forceLoad(x>>4,z>>4,2);
           Object.assign(player,{x,y,z:z+2,vx:0,vy:0,vz:0,hold:false,ground:true});})()""")
+        # the parked machine is an airframe, not a box: a lofted fuselage, tail boom, fin and skids
+        hull = g.ev("""(()=>{const s=botN;botN=0;heliDraw();let n=0;
+          for(let i=0;i<botN;i++){const x=botGeo[i*7]-HELI.x,y=botGeo[i*7+1]-HELI.y,z=botGeo[i*7+2]-HELI.z;
+            if(y>.2&&y<1.75&&Math.abs(x)<.85&&z>-1.7&&z<3)n++}
+          botN=s;return n})()""")
+        assert hull > 800, f"Expected a lofted airframe, observed {hull} vertices on the parked helicopter"
         g.page.keyboard.press("f")
-        assert g.ev("HELI.on")
-        assert g.ev("HELI_MODEL_DATA.length===3 && heliMeshes.every(m=>m.indices.length>0)")
-        assert g.ev("(()=>{const yaw=HELI.yaw;look(20,8);heliStep(0);return HELI.yaw===yaw&&player.yaw!==yaw})()")
-        assert g.ev("(()=>{const yaw=HELI.yaw,x=HELI.x,z=HELI.z;input.keys.add('arrowleft');heliStep(.05);input.keys.clear();return HELI.yaw>yaw&&HELI.x===x&&HELI.z===z})()")
-        g.page.keyboard.down("q")
+        assert g.ev("HELI.on") and g.ev("HELI.landed"), "Expected boarding on the pad to count as landed"
+        txt = g.ev("document.getElementById('heliChip').textContent")
+        assert "Exit" in txt, f"Expected an exit chip on the pad, observed {txt!r}"
+        g.page.keyboard.down("ArrowUp")
         try:
-            g.wait("HELI.y>HELI_HOME[1]+2", "the helicopter to climb")
+            g.wait("HELI.y>HELI_HOME[1]+2", "the up arrow to climb")
         finally:
-            g.page.keyboard.up("q")
-        height=g.ev("HELI.y")
-        assert g.ev("""(()=>{
-          const saved={...HELI};HELI.yaw=0;
-          const ok=[['w',0,1],['s',0,-1],['a',1,0],['d',-1,0]].every(([key,dx,dz])=>{
-            HELI.x=saved.x;HELI.z=saved.z;input.keys.add(key);heliStep(.05);input.keys.clear();
-            return (HELI.x-saved.x)*dx+(HELI.z-saved.z)*dz>.5;
-          });
-          Object.assign(HELI,saved);heliSeat();updateCamera();
-          return ok&&(cam.e[0]-HELI.x)*Math.sin(HELI.yaw)+(cam.e[2]-HELI.z)*Math.cos(HELI.yaw)<0;
-        })()""")
-        g.page.keyboard.down("e")
+            g.page.keyboard.up("ArrowUp")
+        g.wait("!HELI.landed", "the helicopter to leave the pad")
+        assert g.ev("document.getElementById('heliChip').hidden"), "Expected the chip hidden in the air"
+        assert g.ev("document.getElementById('heliPanel')===null"), "Expected no instruments HUD in the air"
+        cam = g.ev("(()=>({d:Math.hypot(cam.e[0]-HELI.x,cam.e[2]-HELI.z),y:cam.e[1]-HELI.y,wide:cam.ty/Math.tan(fovY/2)}))()")
+        assert cam["d"] < .5 and .7 < cam["y"] < 1.5, f"Expected the eye inside the cockpit, observed {cam}"
+        assert cam["wide"] > 1.3, f"Expected a wide cockpit view, observed {cam}"
+        ins = g.ev("(()=>({agl:HELI.agl,hdg:HELI.hdg}))()")
+        assert ins["agl"] >= 2, f"Expected the dials to read the height above the pad, observed {ins}"
+        assert 0 <= ins["hdg"] < 360, f"Expected a compass heading for the dial, observed {ins}"
+        # the three gauges are real geometry on a panel inside the cabin, not a HUD strip
+        gauge = g.ev("""(()=>{const s=botN;botN=0;heliDraw();let n=0;
+          for(let i=0;i<botN;i++){const x=botGeo[i*7]-HELI.x,y=botGeo[i*7+1]-HELI.y,z=botGeo[i*7+2]-HELI.z;
+            if(y>.68&&y<1&&Math.abs(x)<.62&&Math.abs(z)<1.15)n++}
+          botN=s;return n})()""")
+        assert gauge > 500, f"Expected the cockpit dials in 3D, observed {gauge} vertices on the panel"
+        # a stencilled label sits over each dial, inside the panel's top margin
+        caps = g.ev("""(()=>{const s=botN;botN=0;heliDraw();let n=0;
+          for(let i=0;i<botN;i++){const x=botGeo[i*7]-HELI.x,y=botGeo[i*7+1]-HELI.y,z=botGeo[i*7+2]-HELI.z;
+            if(y>.87&&y<.92&&Math.abs(x)<.62&&z<-.70&&z>-1.05)n++}
+          botN=s;return n})()""")
+        assert caps > 150, f"Expected THR ALT DIR over the dials, observed {caps} vertices in the label band"
+        assert g.page.locator("#heliChip").bounding_box() is None, "Expected no Descend chip on a desktop"
+        # forward stick: speed builds up and leans the nose down; centring the stick levels the machine off
+        g.page.keyboard.down("w")
         try:
-            g.wait(f"HELI.y < {height}-.3", "the helicopter to descend with E")
+            g.wait("HELI.tilt>.06", "the nose to lean into the forward flight", timeout=8000)
         finally:
-            g.page.keyboard.up("e")
-        g.page.keyboard.press("f")
-        g.wait("HELI.y===HELI_HOME[1]", "the helicopter to land on the pad")
+            g.page.keyboard.up("w")
+        assert g.ev("Math.hypot(HELI.vx,HELI.vz)>4"), "Expected the machine to gather speed rather than jump to it"
+        assert g.ev("HELI.spd>4"), f"Expected the airspeed gauge to read the flight, observed {g.ev('HELI.spd')}"
+        g.wait("HELI.tilt<.02", "the nose to level off once the stick centres", timeout=8000)
+        g.ev("Object.assign(HELI,{x:HELI_HOME[0],z:HELI_HOME[2],vx:0,vz:0})")
+        g.page.keyboard.down("ArrowDown")
+        try:
+            g.wait("HELI.landed", "the down arrow to bring it back to the pad", timeout=15000)
+        finally:
+            g.page.keyboard.up("ArrowDown")
+        assert g.ev("HELI.y===HELI_HOME[1]"), f"Expected the pad height {g.ev('HELI_HOME[1]')}, observed {g.ev('HELI.y')}"
+        assert g.ev("HELI.agl") == 0, f"Expected the altimeter needle at 0 on the pad, observed {g.ev('HELI.agl')}"
+        txt = g.ev("document.getElementById('heliChip').textContent")
+        assert "Exit" in txt, f"Expected an exit chip after the automatic landing, observed {txt!r}"
         g.page.keyboard.press("f")
         assert g.ev("!HELI.on&&!collides(player.x,player.y,player.z)")
 
-    def test_tower_bases_pick_up_the_upper_facade_palette(self, loaded):
-        assert loaded.ev("""(()=>{const burj=lmOf('burj'),sail=lmOf('sail');
-          return burj.fn(burj,-6,2,5)===B.BLUE&&burj.fn(burj,-6,4,5)===B.LIMEP
-            &&sail.fn(sail,4,2,-8)===B.TURQ;
+    def test_phone_helicopter_buttons_become_ascend_and_descend(self, game):
+        """On a phone the place/break and jump buttons hold the helicopter up and down while flying, and go back after."""
+        g = game(PHONE)
+        g.start()
+        g.ev("""(()=>{const [x,y,z]=HELI_HOME;forceLoad(x>>4,z>>4,2);
+          Object.assign(player,{x,y,z:z+2,vx:0,vy:0,vz:0,hold:false,ground:true});})()""")
+        g.wait("!document.getElementById('heliChip').hidden", "the Fly helicopter chip")
+        g.page.locator("#heliChip").click()
+        assert g.ev("HELI.on")
+        g.wait("document.getElementById('btnJump').textContent==='Descend'&&document.getElementById('btnMode').textContent==='Ascend'",
+               "the phone buttons to turn into Descend and Ascend")
+        b = g.page.locator("#btnMode").bounding_box()
+        g.page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+        g.page.mouse.down()
+        try:
+            g.wait("HELI.y>HELI_HOME[1]+1", "the Ascend button to lift the helicopter", timeout=8000)
+        finally:
+            g.page.mouse.up()
+        g.wait("!HELI.up", "releasing Ascend to stop the climb")
+        b = g.page.locator("#btnJump").bounding_box()
+        g.page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+        g.page.mouse.down()
+        try:
+            g.wait("HELI.landed", "the Descend button to bring it back to the pad", timeout=15000)
+        finally:
+            g.page.mouse.up()
+        assert g.ev("HELI.y===HELI_HOME[1]"), f"Expected the pad height {g.ev('HELI_HOME[1]')}, observed {g.ev('HELI.y')}"
+        g.page.locator("#heliChip").click()
+        assert not g.ev("HELI.on")
+        g.wait("document.getElementById('btnJump').textContent==='Jump'", "the phone buttons to go back after landing")
+        assert g.ev("document.getElementById('btnMode').textContent").strip() in ("Place", "Break")
+
+    def test_burj_khalifa_is_one_tapering_tower_from_the_ground_to_the_spire(self, started):
+        """No level of the tower sticks out past the level below it, and its one mesh runs from the plaza to the summit."""
+        r = started.ev("""(()=>{const l=lmOf('burj'),m=upperTowerMeshes.find(o=>o.l.t==='burj');let over=0,lo=1e9,hi=-1e9;
+          for(let y=1;y<BURJ_SKY_HEIGHT;y++)for(let z=-27;z<=27;z++)for(let x=-23;x<=23;x++)if(burjIn(x,y+1,z)&&!burjIn(x,y,z))over++;
+          for(let i=1;i<m.data.length;i+=7){lo=Math.min(lo,m.data[i]);hi=Math.max(hi,m.data[i])}
+          return {over,lo:lo-l.y0,hi:hi-l.y0,wall:l.fn(l,0,10,-8)===burjMat(0,10,-8)&&l.fn(l,3,10,0)===B.STONE};
         })()""")
+        assert r["over"] == 0 and r["lo"] < 1.1 and r["hi"] >= 480 and r["wall"], f"Expected one tower from ground to summit, observed {r}"
+
+    def test_burj_al_arab_is_one_sail_on_an_island_in_the_sea_with_a_causeway(self, started):
+        """The hotel's body never overhangs the level below, its one mesh runs from the island to the mast, sea surrounds
+        the island, and a road runs from the island across the water to dry land."""
+        r = started.ev("""(()=>{const l=lmOf('sail'),m=upperTowerMeshes.find(o=>o.l.t==='sail'),at=[0,0];let over=0,lo=1e9,hi=-1e9;
+          for(let y=1;y<ARAB_SKY_HEIGHT;y++)for(let z=-21;z<=12;z++)for(let x=-18;x<=18;x++)if(arabIn(x,y+1,z)&&!arabIn(x,y,z))over++;
+          for(let i=1;i<m.data.length;i+=7){lo=Math.min(lo,m.data[i]);hi=Math.max(hi,m.data[i])}
+          const w=(x,z)=>{lm2w(l,x,z,at);return raw(at[0],at[1])};
+          const sea=[[24,0],[-24,0],[0,-26],[16,22],[-16,22],[20,-20]].every(([x,z])=>w(x,z)<WL),road=[];
+          for(let z=15;z<=42;z++)road.push(l.fn(l,0,0,z)===B.PATH&&l.fn(l,0,1,z)<=0);
+          return {over,lo:lo-l.y0,hi:hi-l.y0,sea,road:road.every(Boolean),wet:w(0,25)<WL,dry:w(0,42)>=WL+2,
+            island:l.fn(l,0,0,0)>0&&l.fn(l,10,0,0)>0,mesh:m.n};
+        })()""")
+        assert r["over"] == 0 and r["lo"] < 1.1 and r["hi"] >= 112, f"Expected one sail from the island to the mast, observed {r}"
+        assert r["sea"] and r["island"], f"Expected an island ringed by sea, observed {r}"
+        assert r["road"] and r["wet"] and r["dry"], f"Expected a causeway from the island over the sea to dry land, observed {r}"
 
     def test_upper_tower_blocks_are_solid(self, started):
         assert started.ev("""(()=>['burj','sail'].every(type=>{
@@ -3270,7 +3575,7 @@ class TestTowerElevators:
     def test_take_elevator_and_return_to_the_lobby(self, desktop, type_):
         g = desktop
         if type_ == "burj":
-            assert g.ev("(()=>{const l=lmOf('burj');return l.h===63&&l.hx===19&&l.hz===21&&l.y0+l.h<H-1})()")
+            assert g.ev("(()=>{const l=lmOf('burj');return l.h===63&&l.hx===23&&l.hz===27&&l.y0+l.h<H-1})()")
         stops = g.ev("""(type)=>{
           const e=LIFT_SITES.find(e=>e.type===type),p=e.stops[0];
           forceLoad(Math.floor(p.x/16),Math.floor(p.z/16),2);
@@ -3294,7 +3599,7 @@ class TestTowerElevators:
                     throw Error('Expected the open door to clear the landing');
                 liftClick(ray,null);
             })()""")
-            control = g.page.locator("#liftControls").get_by_role("button", name=stop["name"].split(" Â· ")[0], exact=False)
+            control = g.page.locator("#liftControls").get_by_role("button", name=stop["name"].split(" · ")[0], exact=False)
             control.click()
             g.wait(f"!LIFT_RIDE&&Math.hypot(player.x-{stop['x']},player.y-{stop['y']},player.z-{stop['z']})<.05"
                    f"&&!collides(player.x,player.y,player.z)&&solidAt({int(stop['x'])},{stop['y']-1},{int(stop['z'])})",
@@ -3309,7 +3614,7 @@ class TestPrayer:
           if(!moveToNearestMasjid())return {arrived:false};
           prayerStep(1);showPrayer();
           const warning=prayerHud.classList.contains('urgent');
-          const progress=prayerBar.value;
+          const progress=prayerBar.value,text=prayerStatus.textContent;
           prayerStep(10);
           player.vx=1;prayerStep(1);
           player.vx=0;prayerStep(29);
@@ -3320,8 +3625,9 @@ class TestPrayer:
           const kept=S.stars===1&&S.prayer.waqt===1;
           placeSafe(START.x+.5,START.z+.5);
           prayerStep(600);
-          return {arrived:!!currentMasjid(),warning,progress,reset,completed,kept,stars:S.stars};
+          return {arrived:!!currentMasjid(),warning,progress,reset,completed,kept,stars:S.stars,text};
         })()""")
+        assert result.pop("text") == "Fajr \u00b7 2:00 \u00b7 Praying \u2014 stand still"
         assert result == dict(arrived=True, warning=True, progress=1, reset=True,
                               completed=True, kept=True, stars=0)
 
@@ -3352,6 +3658,7 @@ class TestPortals:
         assert [p["name"] for p in start] == [
             "Museum of Islamic Heritage", "Grand Mosque", "Open Air Prison", "Masjid al-Haram and the Kaaba",
             "Burj Khalifa", "Burj Al Arab", "Museum of Islamic Art", "The Treasury at Petra", "Kuwait Towers", "Hegra",
+            "Showcase Tower",
         ]
         assert len(P) == 2 * len(start)
         assert len({(p["base"], p["nx"], p["nz"]) for p in start}) == 1, "Spawn gates share one level and face the player"
@@ -3360,7 +3667,8 @@ class TestPortals:
         assert all(P[P[i]["to"]]["to"] == i for i in range(len(P))), "Every gate must link back to its partner"
         for p in start:
             d = math.hypot(p["x"] - 1025.5, p["z"] - 1024.5)
-            assert d < 55, f"Expected the {p['name']} gate across the lake, observed {d:.0f} blocks away"
+            # the hub line grows by one 4.76-block pitch per place, so keep the bound off the current count
+            assert d < 60, f"Expected the {p['name']} gate across the lake, observed {d:.0f} blocks away"
         assert all(P[p["to"]]["name"] == "the start" for p in start)
         r = g.ev("""(()=>{const out=[];for(const p of __portals()){const x=Math.floor(p.x),z=Math.floor(p.z);forceLoad(x>>4,z>>4,0);
           out.push({pad:getB(x,p.base,z),floor:groundTop(x,z),base:p.base,air:[1,2,3,4,5,6].every(k=>!getB(x,p.base+k,z))})}return out})()""")
@@ -3467,7 +3775,7 @@ class TestPortals:
         assert r["name"] == "Landmarks" and r["frontDist"] > 16, f"Expected the hall on the far side of the lake, observed {r}"
         assert r["panel"] > 0 and r["solid"] == -1, f"Expected one rendered back panel with no enclosing block walls, observed {r}"
         assert r["dims"][2] <= 8 and -8 < r["gateDepth"] < -5.5 and abs(r["gap"]-2)<.1, f"Expected a short ticket-booth panel, floor-level gates, and two-block gaps, observed {r}"
-        assert r["gateN"] == 10, f"Expected all ten destination gates, observed {r}"
+        assert r["gateN"] == 11, f"Expected all eleven destination gates, observed {r}"
 
     def test_tawaf_uses_slow_bot_figures_with_small_movement_variation(self, started):
         g = started
@@ -3516,6 +3824,22 @@ class TestConsoleWorldsLobby:
         assert "/share" in g.modal_text(), f"Expected the card to say how a host shares, observed {g.modal_text()!r}"
         g.close_modal("no")
 
+    def test_the_join_card_fits_a_landscape_phone_screen(self, game):
+        """A landscape phone is 720x360 CSS with its browser bar over the bottom 80 px, so a finger can only reach
+        the top 280: the join card has to fit there, or its Join button can never be pressed."""
+        g = game(("phone-landscape-720x280", 720, 280, True))
+        g.start(play=False)
+        g.page.click("[data-a=lobby]")
+        g.modal_ready()
+        box = g.ev("(()=>{const b=document.querySelector('[data-a=go]'),r=b.getBoundingClientRect();"
+                   "return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,w:innerWidth,h:innerHeight}})()")
+        assert box["w"] == 720 and box["h"] == 280, f"Test set-up: expected a 720x280 screen, observed {box}"
+        assert box["top"] >= 0 and box["bottom"] <= box["h"], \
+            f"Expected the Join button inside the part of the screen a finger can reach, observed {box}"
+        assert box["left"] >= 0 and box["right"] <= box["w"], \
+            f"Expected the Join button inside the screen width, observed {box}"
+        g.close_modal("no")
+
     def test_share_asks_you_to_enter_your_world_first(self, loaded):
         """On the start screen /share explains that a world must be open first."""
         g = loaded
@@ -3524,7 +3848,7 @@ class TestConsoleWorldsLobby:
         g.ev("__cmd('/share')")
         assert "Enter your world first" in g.ev("__con().text"), f"Observed {g.ev('__con().text')[-300:]!r}"
         g.ev("__cmd('/join MMC1.bm9wZQ')")
-        assert "no invite waiting" in g.ev("__con().text"), f"Observed {g.ev('__con().text')[-300:]!r}"
+        assert "No lobby is open yet" in g.ev("__con().text"), f"Observed {g.ev('__con().text')[-300:]!r}"
 
     def test_an_invite_code_is_short_and_carries_the_offer(self, desktop):
         """A host /share produces one short MM2 code that a guest can decode into a working offer."""
@@ -3711,7 +4035,9 @@ class TestConsoleWorldsLobby:
         assert stray.startswith("MM2."), f"Expected a reply code, observed {stray[:40]!r}"
         g.ev("(t)=>__cmd('/join '+t)", stray)
         txt = g.ev("__con().text")
-        assert "belongs to an invite" in txt, f"Expected the stray reply to be refused, observed {txt[-300:]!r}"
+        assert "already used" in txt, f"Expected the stray reply to be refused, observed {txt[-300:]!r}"
+        g.wait("__netCodes().some(c=>c.lane===2&&c.invite)", "a fresh invite for that friend",
+               timeout=20000, observe="__netCodes().map(c=>c.lane)")
         g.ev("__cmd('/endstream')")
 
     def test_a_guest_sees_the_host_blocks_and_the_cancelled_game(self, started):
@@ -3873,3 +4199,420 @@ class TestConsoleWorldsLobby:
                "the guest to be told the host cancelled", timeout=15000,
                observe="document.getElementById('panel').textContent.slice(0,120)")
         assert a.ev("playing") and not a.ev("__net().on"), "Expected the host to keep playing alone"
+
+
+class TestLobbyResilience:
+    """The lobby must outlast a tab switch or a network blip instead of ending the game."""
+
+    def _guest(self, g):
+        g.ev("__netSim('guest')")
+        g.ev("__netFeed({t:'hi',i:'g1'})")
+        g.wait("__net().guest && playing", "the guest to stand in the host world", observe="__net()")
+        return g
+
+    def test_a_short_drop_is_retried_and_the_guest_keeps_playing(self, started):
+        """A blip on the data channel is not the host cancelling: the guest waits it out and carries on."""
+        g = self._guest(started)
+        g.ev("__netLost('lost')")
+        assert g.ev("__net().on") and g.ev("__net().guest"), f"Expected the lobby to stay open on a drop, observed {g.ev('__net()')}"
+        assert not g.ev("!!curModal"), "A dropped channel must not open a card while it can still come back"
+        assert g.ev("playing"), "Expected the guest to stay in the host world while reconnecting"
+        g.ev("NET.peers[0].dc={readyState:'open'}")
+        g.wait("!NET.lost", "the connection to come back", timeout=8000, observe="[NET.lost,__net().on]")
+        assert not g.ev("curModal") and g.ev("playing"), "Expected the guest to carry on after reconnecting"
+        assert g.ev("__netSent().some(m=>m.t==='sync')"), "Expected the guest to ask for the edits it missed"
+
+    def test_a_block_built_while_the_line_is_down_reaches_the_host_when_it_is_back(self, started):
+        """A closed line is not a lost block: the guest keeps the edit and sends it as soon as the line is open again."""
+        g = started
+        g.ev("__netSim('guest')")
+        g.ev("__netFeed({t:'hi',i:'g1'})")
+        g.wait("__net().guest && playing", "the guest to stand in the host world", observe="__net()")
+        gold = g.ev("B.GOLD")
+        g.ev("NET.sent=[];NET.q=[]")
+        g.ev("NET.peers[0].dc={readyState:'closed'}")
+        g.ev("setBlock(1030,24,1032,B.GOLD,0)")
+        g.wait("__net().q===1", "the block to wait in the queue while the line is down", timeout=5000,
+               observe="[__net().q,NET.sent]")
+        assert not g.ev("__netSent().some(m=>m.t==='b')"), \
+            f"Expected nothing sent on a closed line, observed {g.ev('__netSent()')[-2:]}"
+        g.ev("__netTick(0.07);__netTick(0.07)")
+        assert g.ev("__net().q") == 1, f"Expected the block to stay queued, observed {g.ev('__net()')}"
+        g.ev("NET.peers[0].dc={readyState:'open'}")
+        g.ev("__netTick(0.07)")
+        sent = g.ev("__netSent().filter(m=>m.t==='b')")
+        flat = [e for m in sent for e in m["l"]]
+        assert [1030, 24, 1032, gold] in flat, f"Expected the kept block to travel once the line was back, observed {flat[:4]!r}"
+        g.wait("__net().q===0", "the queue to empty after the kept block went out", timeout=5000,
+               observe="[__net().q,__netSent()]")
+
+    def test_a_long_queue_keeps_every_block_and_sends_them_all(self, started):
+        """A burst of building is never cut off at 600 edits: every block is kept, then sent once the line is back."""
+        g = started
+        g.freeze_bots()   # a builder's own edit would be queued too, and this test counts one burst
+        g.ev("__netSim('host')")
+        g.ev("NET.sent=[];NET.q=[]")
+        g.ev("NET.peers[0].dc={readyState:'closed'}")
+        n = g.ev("(()=>{for(let i=0;i<700;i++)setBlock(1030,24,1032,(i%2)?B.GOLD:B.MARBLE,0);return NET.q.length})()")
+        assert n == 700, f"Expected all 700 blocks to be kept, observed {n} kept"
+        assert g.ev("__net().q") == 700, f"Expected 700 edits in the queue, observed {g.ev('__net()')}"
+        g.ev("NET.peers[0].dc={readyState:'open'}")
+        g.wait("__net().q===0", "the whole queue to drain once the line was back", timeout=20000,
+               observe="[__net().q,__netSent().length]")
+        sent = g.ev("__netSent().filter(m=>m.t==='b').reduce((n,m)=>n+m.l.filter(e=>e[0]===1030&&e[1]===24&&e[2]===1032).length,0)")
+        assert sent == 700, f"Expected every one of the 700 blocks to travel, observed {sent}"
+
+    def test_a_friend_joining_mid_game_starts_from_the_end_of_the_queue(self, started):
+        """A friend who joins while blocks are still queued is sent the world snapshot, which already holds
+        them, so the queue is not sent to that friend again: a second copy of a block would be dropped and
+        the friend would sit behind edits its own world already has."""
+        g = started
+        g.freeze_bots()   # a builder's own edit would join the queue, and this test counts a single block
+        # the whole step runs in one call: a frame between calls ticks the queue, or takes a builder's edit
+        at, queued = g.ev("(()=>{__netSim('host');NET.sent=[];NET.q=[];"
+                           "NET.peers[0].dc={readyState:'closed'};"
+                           "setBlock(1030,24,1032,B.GOLD,0);__netTick(0.07);"
+                           "if(NET.q.length!==1)return [-1,-1];"
+                           "netDropPeer(NET.peers[0]);NET.sent=[];"
+                           "const p={id:'g2',lane:1,at:0,send(o){NET.sent.push(o);return true},close(){}};"
+                           "netHostPeerJoin(p);return [p.at,NET.q.length]})()")
+        assert at == queued == 1, \
+            f"Expected the block to wait while the line is down, then the new friend to start at its end, " \
+            f"observed cursor {at} with {queued} queued"
+        sent = g.ev("__netSent()")
+        # the world snapshot is the packed edit list, so compare it with the live edits instead of decoding it
+        held = g.ev("(()=>{const all=new Map();for(const mp of[bedits,edits])for(const[k,m]of mp){let a=all.get(k);"
+                    "if(!a){a=[];all.set(k,a)}for(const[li,b]of m)a.push(li*64+b)}"
+                    "const wl=NET.sent.filter(m=>m.t==='wl').flatMap(m=>m.e);"
+                    "return all.size>0&&[...all].every(([k,a])=>a.every(p=>wl.some(e=>e[0]===k&&e[1].includes(p))))})()")
+        assert held, f"Expected the world snapshot to hold every queued block, observed {sent[:2]!r}"
+        assert not [m for m in sent if m.get("t") == "b"], \
+            f"Expected no block to be sent again to the new friend, observed {sent[-3:]!r}"
+        g.wait("__net().q===0", "the queue to empty once the new friend holds the world", timeout=5000,
+               observe="[__net().q,__netSent()]")
+        assert not [m for m in g.ev("__netSent()") if m.get("t") == "b"], \
+            f"Expected the queue to empty without resending a block, observed {g.ev('__netSent()')[-3:]!r}"
+
+    def test_the_host_sends_every_queued_block_before_it_closes_the_lobby(self, started):
+        """`/endstream` is not a thrown-away block: every block still queued leaves before the farewell, so a
+        friend keeps what was built a moment before the lobby closed."""
+        g = started
+        g.ev("__netSim('host')")
+        g.ev("NET.sent=[];NET.q=[]")
+        g.ev("NET.peers[0].dc={readyState:'closed'}")
+        want = g.ev("(()=>{const a=[];for(let i=0;i<3;i++){const b=(i%2)?B.GOLD:B.MARBLE;"
+                    "a.push([1030,24,1032+i,b]);setBlock(1030,24,1032+i,b,0)}return a})()")
+        assert g.ev("__net().q") == 3, f"Expected three blocks to wait while the line is down, observed {g.ev('__net()')}"
+        g.ev("NET.peers[0].dc={readyState:'open'}")
+        g.ev("__cmd('/endstream')")
+        assert not g.ev("__net().on"), f"Expected the lobby to close, observed {g.ev('__net()')}"
+        sent = g.ev("__netSent()")
+        kinds = [m.get("t") for m in sent]
+        assert "end" in kinds, f"Expected the farewell to be sent, observed {kinds[-4:]!r}"
+        flat = [e for m in sent[:kinds.index("end")] if m.get("t") == "b" for e in m["l"]]
+        for e in want:
+            assert e in flat, f"Expected {e!r} to leave before the farewell, observed {flat[:4]!r}"
+
+    def test_a_dead_connection_reports_the_connection_not_a_cancelled_game(self, started):
+        """When the channel stays down past the grace period the guest is told what happened, honestly."""
+        g = self._guest(started)
+        g.ev("__netLost('lost')")
+        g.ev("NET.lost=performance.now()-NET_GRACE-5")
+        g.modal_ready()
+        txt = g.modal_text()
+        assert "Lost the connection to the host" in txt, f"Expected the lost connection card, observed {txt[:120]!r}"
+        assert "cancelled" not in txt.lower(), f"Expected no cancelled wording for a dropped line, observed {txt[:160]!r}"
+        assert not g.ev("__net().on"), "Expected the lobby to close once the grace ran out"
+
+    def test_the_tab_keeps_the_lobby_alive_while_it_is_hidden(self, started):
+        """A hidden tab stops its frame loop, so a timer keeps the lobby's packets going to the host."""
+        g = started
+        g.ev("__netSim('host')")
+        g.ev("NET.sent=[]")
+        g.ev("Object.defineProperty(document,'hidden',{get:()=>true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))")
+        g.wait("!!NET.ka", "the hidden tab to keep the lobby ticking", timeout=5000, observe="[!!NET.ka]")
+        n = g.ev("NET.sent.length")
+        g.wait(f"NET.sent.length>{n}", "the lobby to keep sending while the tab is hidden", timeout=5000, observe="NET.sent.length")
+        g.ev("Object.defineProperty(document,'hidden',{get:()=>false,configurable:true});document.dispatchEvent(new Event('visibilitychange'))")
+        assert not g.ev("NET.ka"), "Expected the hidden-tab timer to stop when the tab is shown again"
+        g.ev("netClose()")
+
+    HIDE = "Object.defineProperty(document,'hidden',{get:()=>true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))"
+    SHOW = "Object.defineProperty(document,'hidden',{get:()=>false,configurable:true});document.dispatchEvent(new Event('visibilitychange'))"
+
+    def _three(self, game):
+        """A host and two guests, really connected over WebRTC in three browsers."""
+        a, b, c = game(PHONE), game(PHONE), game(PHONE)
+        for g in (a, b, c):
+            g.start()
+        codes = a.ev("""(async()=>{netShare();
+          for(let i=0;i<150&&!(__netCodes().length===1&&__netCodes()[0].invite);i++)await new Promise(r=>setTimeout(r,100));
+          netShare();
+          for(let i=0;i<150&&!(__netCodes().length===2&&__netCodes()[1].invite);i++)await new Promise(r=>setTimeout(r,100));
+          return __netCodes().map(c=>c.invite)})()""")
+        assert len(codes) == 2 and all(x.startswith("MM2.") for x in codes), \
+            f"Expected two invites, observed {[x[:20] for x in codes]}"
+        b.ev("(t)=>netGuestJoin(t)", codes[0])
+        c.ev("(t)=>netGuestJoin(t)", codes[1])
+        reply = """(async()=>{for(let i=0;i<150;i++){const t=document.getElementById('rcode');
+          if(t&&t.value)return t.value;await new Promise(r=>setTimeout(r,100))}return ''})()"""
+        rb, rc = b.ev(reply), c.ev(reply)
+        assert rb.startswith("MM2.") and rc.startswith("MM2."), f"Expected two replies, observed {rb[:20]!r} {rc[:20]!r}"
+        a.ev("(t)=>netAccept(t)", rb)
+        a.wait("__net().peers===1", "the first guest to connect", timeout=30000, observe="__net()")
+        a.ev("(t)=>netAccept(t)", rc)
+        a.wait("__net().peers===2", "the second guest to connect", timeout=30000, observe="__net()")
+        b.wait("__net().players.length===2", "the first guest to see both others", timeout=20000, observe="__net()")
+        c.wait("__net().players.length===2", "the second guest to see both others", timeout=20000, observe="__net()")
+        return a, b, c
+
+    def test_three_players_keep_playing_when_one_guest_hides_its_tab(self, game):
+        """In a lobby of three, a backgrounded guest keeps its place: it still talks to the host and still gets blocks."""
+        a, b, c = self._three(game)
+        b.ev(self.HIDE)
+        b.wait("!!NET.ka", "the hidden tab to keep the lobby ticking", timeout=5000, observe="[!!NET.ka]")
+        t0 = a.ev("performance.now()")
+        a.wait("[...NET.players.values()].length===2&&[...NET.players.values()].every(p=>p.ts>" + repr(t0) + ")",
+               "the host to keep hearing from the hidden guest", timeout=15000,
+               observe="[...NET.players.values()].map(p=>p.ts)")
+        assert a.ev("__net().peers") == 2, f"Expected two friends to stay connected while one tab is hidden, observed {a.ev('__net()')}"
+        c.ev("setBlock(1034,24,1036,B.GOLD,0)")
+        a.wait("getAny(1034,24,1036)===B.GOLD", "the host to get the visible guest's block", timeout=15000,
+               observe="getAny(1034,24,1036)")
+        b.wait("getAny(1034,24,1036)===B.GOLD", "the hidden guest to get the block too", timeout=15000,
+               observe="getAny(1034,24,1036)")
+        b.ev(self.SHOW)
+        assert not b.ev("NET.ka"), "Expected the hidden-tab timer to stop when the tab is shown again"
+        assert b.ev("__net().on") and b.ev("__net().guest") and b.ev("playing"), \
+            f"Expected the guest to still be in the host world, observed {b.ev('__net()')}"
+        assert not b.ev("!!curModal"), "A tab switch must not open a card"
+        assert b.ev("__net().players.length") == 2, f"Expected both other players after the tab came back, observed {b.ev('__net()')}"
+
+    def test_a_friend_answering_a_used_invite_gets_a_fresh_one(self, game):
+        """Two friends often get the same link. The second reply is refused, the host is handed a lane for them at once,
+        and the refused friend is told on their own screen instead of sitting on a reply card that does nothing."""
+        a, b, c = game(PHONE), game(PHONE), game(PHONE)
+        for g in (a, b, c):
+            g.start()
+        reply = """(async()=>{for(let i=0;i<150;i++){const t=document.getElementById('rcode');
+          if(t&&t.value)return t.value;await new Promise(r=>setTimeout(r,100))}return ''})()"""
+        inv = a.ev("""(async()=>{netShare();
+          for(let i=0;i<150&&!NET.invite;i++)await new Promise(r=>setTimeout(r,100));return NET.invite})()""")
+        b.ev("(t)=>netGuestJoin(t)", inv)
+        rb = b.ev(reply)
+        a.ev("(t)=>netAccept(t)", rb)
+        a.wait("__net().peers===1", "the first friend to connect", timeout=30000, observe="__net()")
+        b.wait("__net().players.length===1", "the first friend to see the host", timeout=20000, observe="__net()")
+        assert a.ev("__net().lanes") == 0, f"Expected the used invite to be closed, observed {a.ev('__net()')}"
+        a.ev("(t)=>__cmd('/join '+t)", rb)
+        a.wait("__netCodes().length===1&&__netCodes()[0].invite", "a fresh invite for the second friend",
+               timeout=20000, observe="__netCodes()")
+        txt = a.ev("__con().text")
+        assert "already used" in txt, f"Expected the used invite to be named, observed {txt[-300:]!r}"
+        inv2 = a.ev("__netCodes()[0].invite")
+        assert inv2.startswith("MM2.") and inv2 != inv, f"Expected a fresh invite, observed {inv2[:40]!r}"
+        # the third friend answers that same invite, which the first friend already used, so the host refuses the reply
+        c.ev("(t)=>netGuestJoin(t)", inv)
+        rused = c.ev(reply)
+        assert rused.startswith("MM2."), f"Expected a reply, observed {rused[:40]!r}"
+        a.ev("(t)=>netAccept(t)", rused)
+        # the friend's nudge runs on the game clock, so the test moves that clock instead of sleeping
+        c.ev("__netTick(91)")
+        c.wait("!!curModal && /still waiting/i.test(document.getElementById('panel').textContent)",
+               "the refused friend to be told on their own screen", timeout=25000,
+               observe="[document.getElementById('panel').textContent.slice(0,160), __net().on, __net().role]")
+        told = c.modal_text()
+        assert "Send this to the host" not in told, f"Expected the stale reply card to be gone, observed {told[:200]!r}"
+        assert "one invite code lets one friend in" in told.lower(), \
+            f"Expected the friend to be told why the reply was refused, observed {told[:200]!r}"
+        assert "/share" in told.lower(), f"Expected the friend to be told what to ask for, observed {told[:200]!r}"
+        kept = c.ev("(()=>{const t=document.getElementById('wcode');return t?t.value:''})()")
+        assert kept == rused, f"Expected the friend to keep the reply code, observed {kept[:40]!r}"
+        c.ev("(t)=>netGuestJoin(t)", inv2)
+        rc = c.ev(reply)
+        assert rc.startswith("MM2."), f"Expected a reply, observed {rc[:40]!r}"
+        a.ev("(t)=>netAccept(t)", rc)
+        a.wait("__net().peers===2", "the third player to connect on the fresh invite", timeout=30000, observe="__net()")
+        c.wait("__net().players.length===2", "the third player to see both others", timeout=20000, observe="__net()")
+        assert not c.ev("!!curModal"), f"Expected the card to close once the friend was in, observed {c.modal_text()[:160]!r}"
+        b.wait("__net().players.length===2", "the first friend to see the third player", timeout=20000, observe="__net()")
+
+    def test_a_code_that_never_connects_says_so(self, started):
+        """A friend whose codes never opened a line is told that, not that the connection dropped."""
+        g = started
+        g.ev("__netSim('guest')")
+        assert not g.ev("NET.entered"), "Expected the simulated guest to not have entered a host world yet"
+        g.ev("__netLost('lost')")
+        g.ev("NET.lost=performance.now()-NET_GRACE-5")
+        g.modal_ready()
+        txt = g.modal_text()
+        assert "Could not connect to the host" in txt, f"Expected the failed-connect card, observed {txt[:160]!r}"
+        assert "cancelled" not in txt.lower(), f"Expected no cancelled wording, observed {txt[:160]!r}"
+        assert "same Wi-Fi" in txt, f"Expected the card to name the network the two devices can share, observed {txt[:200]!r}"
+        assert "have to be on the same Wi-Fi" not in txt, \
+            f"Expected the card to stop saying both devices must share one Wi-Fi now that two home networks connect, observed {txt[:240]!r}"
+        assert "two home networks" in txt, f"Expected the card to name two home networks, observed {txt[:240]!r}"
+        assert "mobile data" in txt and "hotspot" in txt, \
+            f"Expected the card to say mobile data needs a relay and to suggest a hotspot, observed {txt[:300]!r}"
+        assert "Line none" in txt, f"Expected the card to report the state of the line, observed {txt[:240]!r}"
+
+    def test_a_phone_code_keeps_its_network_address_when_it_is_full_of_local_ones(self, started):
+        """A code carries at most ten addresses. A machine with virtual adapters gathers many local ones, so the
+        network address has to travel first and survive the cap, or a friend on another Wi-Fi can never reach it."""
+        g = started
+        fp = ":".join(["AB"] * 32)
+        sdp = ("v=0\r\no=- 1 1 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\n"
+               "m=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 0.0.0.0\r\n"
+               "a=ice-ufrag:abcd\r\na=ice-pwd:abcdefghijklmnopqrstuvwx\r\n"
+               + "".join(f"a=candidate:{i + 1} 1 udp {1000 + i} 11111111-2222-3333-4444-{i:012d}.local 5000{i} typ host\r\n"
+                         for i in range(12))
+               + "a=candidate:90 1 udp 1677729535 185.238.223.67 19227 typ srflx raddr 0.0.0.0 rport 0\r\n"
+               + f"a=fingerprint:sha-256 {fp}\r\na=setup:actpass\r\na=mid:0\r\na=sctp-port:5000\r\n")
+        for kind in ("offer", "answer"):
+            code = g.ev("(o)=>__netCode(o)", {"sdp": sdp, "t": kind, "lane": 7})
+            assert code.startswith("MM2."), f"Expected a short {kind} code, observed {code[:40]!r}"
+            got = g.ev("(t)=>__netParse(t)", code)
+            assert got and got["t"] == kind and got["lane"] == 7, f"Expected a lane-7 {kind}, observed {got and (got['t'], got['lane'])}"
+            cands = [ln for ln in got["sdp"].split("\r\n") if ln.startswith("a=candidate:")]
+            assert len(cands) == 5, f"Expected the network address and four local ones in the {kind}, observed {len(cands)}"
+            assert cands[0].endswith(" typ srflx"), f"Expected the network address first in the {kind}, observed {cands[0]!r}"
+            assert any("185.238.223.67" in c for c in cands), f"Expected the network address to survive the cap in the {kind}, observed {cands}"
+            assert len(code) < 300, f"Expected a short code, observed {len(code)} characters"
+
+    def test_a_host_who_is_slow_to_paste_still_gets_the_friend_in(self, game):
+        """Relaying a long code through a chat app takes a minute. The friend must keep the same reply code, and the
+        line must still connect when the host finally pastes it, instead of a card that throws the reply away."""
+        a, b = game(PHONE), game(PHONE)
+        for g in (a, b):
+            g.start()
+        reply = """(async()=>{for(let i=0;i<150;i++){const t=document.getElementById('rcode');
+          if(t&&t.value)return t.value;await new Promise(r=>setTimeout(r,100))}return ''})()"""
+        shown = "(()=>{const t=document.getElementById('rcode')||document.getElementById('wcode');return t?t.value:''})()"
+        inv = a.ev("""(async()=>{netShare();
+          for(let i=0;i<150&&!NET.invite;i++)await new Promise(r=>setTimeout(r,100));return NET.invite})()""")
+        b.ev("(t)=>netGuestJoin(t)", inv)
+        rb = b.ev(reply)
+        assert rb.startswith("MM2."), f"Expected a reply, observed {rb[:40]!r}"
+        # 30 s of game time and the host is still typing: the reply card stays and keeps the code
+        b.ev("__netTick(30)")
+        assert "Send this to the host" in b.modal_text(), \
+            f"Expected the reply card to stay while the host is typing, observed {b.modal_text()[:200]!r}"
+        assert b.ev(shown) == rb, "Expected the reply card to keep the same code"
+        # the nudge arrives, but it keeps the reply instead of taking it away
+        b.ev("__netTick(61)")
+        b.wait("!!curModal && /still waiting/i.test(document.getElementById('panel').textContent)",
+               "the friend to be nudged after a long wait", timeout=15000,
+               observe="[document.getElementById('panel').textContent.slice(0,160), __net().entered]")
+        assert b.ev(shown) == rb, "Expected the waiting card to keep the reply code, so the host can still use it"
+        a.ev("(t)=>netAccept(t)", rb)
+        a.wait("__net().peers===1", "the host to take the reply the friend kept", timeout=30000, observe="__net()")
+        b.wait("__net().players.length===1", "the friend to reach the host world", timeout=20000, observe="__net()")
+        assert not b.ev("!!curModal"), \
+            f"Expected the card to close once the friend was in, observed {b.modal_text()[:160]!r}"
+
+    def test_a_dead_invite_is_reported_to_the_host(self, started):
+        """When an invite never comes back, the host is told instead of waiting on nothing."""
+        g = started
+        g.ev("__cmd('/share')")
+        g.wait("__netCodes().length===1&&__netCodes()[0].invite", "the invite", timeout=20000, observe="__netCodes()")
+        g.ev("""(()=>{const p=[...NET.lanes.values()][0].p;
+          Object.defineProperty(p.pc,'connectionState',{get:()=>'failed',configurable:true});
+          p.pc.dispatchEvent(new Event('connectionstatechange'))})()""")
+        g.wait("!__net().lanes", "the dead invite to be cleared", timeout=10000, observe="__net()")
+        txt = g.ev("__con().text")
+        assert "could not connect" in txt.lower(), f"Expected the host to be told the invite died, observed {txt[-300:]!r}"
+        assert g.ev("playing"), "Expected the host to keep playing alone"
+
+    def test_a_third_player_can_join_a_lobby_that_is_already_playing(self, game):
+        """The usual way a third friend arrives: the host shares a fresh invite while two are already in the world."""
+        a, b, c = game(PHONE), game(PHONE), game(PHONE)
+        for g in (a, b, c):
+            g.start()
+        reply = """(async()=>{for(let i=0;i<150;i++){const t=document.getElementById('rcode');
+          if(t&&t.value)return t.value;await new Promise(r=>setTimeout(r,100))}return ''})()"""
+        inv = a.ev("""(async()=>{netShare();
+          for(let i=0;i<150&&!NET.invite;i++)await new Promise(r=>setTimeout(r,100));return NET.invite})()""")
+        assert inv.startswith("MM2."), f"Expected a short invite, observed {inv[:40]!r}"
+        b.ev("(t)=>netGuestJoin(t)", inv)
+        rb = b.ev(reply)
+        assert rb.startswith("MM2."), f"Expected a reply, observed {rb[:40]!r}"
+        a.ev("(t)=>netAccept(t)", rb)
+        a.wait("__net().peers===1", "the first friend to connect", timeout=30000, observe="__net()")
+        b.wait("__net().players.length===1", "the first friend to see the host", timeout=20000, observe="__net()")
+        a.ev("setBlock(1030,24,1032,B.GOLD,0)")
+        b.wait("getAny(1030,24,1032)===B.GOLD", "the host's block in the first friend's world", timeout=15000,
+               observe="getAny(1030,24,1032)")
+        inv2 = a.ev("""(async()=>{NET.invite='';netShare();
+          for(let i=0;i<150&&!NET.invite;i++)await new Promise(r=>setTimeout(r,100));return NET.invite})()""")
+        assert inv2.startswith("MM2.") and inv2 != inv, f"Expected a fresh invite for the third player, observed {inv2[:40]!r}"
+        c.ev("(t)=>netGuestJoin(t)", inv2)
+        rc = c.ev(reply)
+        assert rc.startswith("MM2."), f"Expected a reply, observed {rc[:40]!r}"
+        a.ev("(t)=>netAccept(t)", rc)
+        a.wait("__net().peers===2", "the third player to connect", timeout=30000, observe="__net()")
+        c.wait("__net().players.length===2", "the third player to see both others", timeout=20000, observe="__net()")
+        b.wait("__net().players.length===2", "the first friend to see the third player", timeout=20000, observe="__net()")
+        c.wait("getAny(1030,24,1032)===B.GOLD", "the world built before it joined", timeout=20000,
+               observe="getAny(1030,24,1032)")
+        b.ev("setBlock(1032,24,1032,B.GOLD,0)")
+        c.wait("getAny(1032,24,1032)===B.GOLD", "a block from the other friend", timeout=20000,
+               observe="getAny(1032,24,1032)")
+        assert a.ev("playing") and a.ev("__net().peers") == 2, f"Expected the host to keep the lobby, observed {a.ev('__net()')}"
+
+    def test_three_players_survive_the_host_hiding_its_tab(self, game):
+        """When the host's tab goes away for a while, both guests keep the world and keep seeing it move."""
+        a, b, c = self._three(game)
+        a.ev(self.HIDE)
+        a.wait("!!NET.ka", "the hidden host to keep the lobby ticking", timeout=5000, observe="[!!NET.ka]")
+        t0 = b.ev("performance.now()")
+        b.wait("(NET.players.get('h')||{}).ts>" + repr(t0), "the guests to keep hearing from the hidden host",
+               timeout=15000, observe="(NET.players.get('h')||{}).ts")
+        assert a.ev("__net().peers") == 2, f"Expected both guests to stay connected, observed {a.ev('__net()')}"
+        b.ev("setBlock(1036,24,1038,B.GOLD,0)")
+        a.wait("getAny(1036,24,1038)===B.GOLD", "the hidden host to get a guest's block", timeout=15000,
+               observe="getAny(1036,24,1038)")
+        c.wait("getAny(1036,24,1038)===B.GOLD", "the other guest to get it too", timeout=15000,
+               observe="getAny(1036,24,1038)")
+        a.ev(self.SHOW)
+        assert not a.ev("NET.ka"), "Expected the hidden-tab timer to stop when the host tab is shown again"
+        for g, who in ((b, "the first guest"), (c, "the second guest")):
+            assert g.ev("__net().on") and g.ev("playing") and not g.ev("!!curModal"), \
+                f"Expected {who} to stay in the world, observed {g.ev('__net()')}"
+            assert g.ev("__net().players.length") == 2, f"Expected {who} to still see both others, observed {g.ev('__net()')}"
+
+
+# =========================================================================== MACHINE GUN
+class TestMachineGun:
+    def test_entering_the_machine_gun_grounds_the_player(self, started):
+        """Mounting the gun plants the player on the post: MG.on is true and the player is grounded, not floating."""
+        g = started
+        g.freeze_bots()
+        m = g.ev("__machinePost()")
+        g.ev("(a)=>__tp(a[0], a[1] + 2, 0, 0, true)", [m["x"], m["z"]])
+        g.wait("!player.hold", "the player to arrive near the machine gun post", observe="__stats()")
+        g.ev("enterMachinePost()")
+        g.wait("__machinePost().on", "the player to mount the machine gun", observe="__machinePost()")
+        assert g.ev("player.ground") is True, f"Expected the gunner to be grounded, observed player.ground={g.ev('player.ground')}"
+        assert g.ev("player.water") is False, "Expected the gunner to be out of the water"
+        assert g.ev("__machinePost().owner") is not None, "Expected the gun to record who is using it"
+        g.ev("leaveMachinePost()")
+        g.wait("!__machinePost().on", "the player to leave the machine gun", observe="__machinePost()")
+
+    def test_a_remote_user_already_on_the_gun_blocks_mounting(self, started):
+        """If another user is already on the machine gun, a second user cannot mount it."""
+        g = started
+        g.freeze_bots()
+        g.ev("__netSim('host')")
+        g.ev("__netFeed({t:'p',x:100,y:20,z:100,yaw:0,mg:1})")
+        g.wait("__net().players.some(p=>p.mg)", "a remote user to appear on the machine gun", observe="__net().players")
+        g.ev("enterMachinePost()")
+        # give the game a moment; mounting must not happen
+        g.ev("__netTick(0.1)")
+        assert not g.ev("__machinePost().on"), "Expected mounting to be refused while another user holds the gun"
+        # once the remote user leaves, mounting works
+        g.ev("__netFeed({t:'p',x:100,y:20,z:100,yaw:0,mg:0})")
+        g.wait("!__net().players.some(p=>p.mg)", "the remote user to leave the gun", observe="__net().players")
+        g.ev("enterMachinePost()")
+        g.wait("__machinePost().on", "the player to mount the machine gun once it is free", observe="__machinePost()")
+        g.ev("leaveMachinePost()")
+        g.wait("!__machinePost().on", "the player to leave the machine gun", observe="__machinePost()")

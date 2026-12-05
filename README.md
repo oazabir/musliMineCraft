@@ -31,7 +31,7 @@ More are in `docs/screenshots/`: the museum atrium, builder close-up, swimming, 
 - Signposts all over the map. One stands right next to the start and lists the main attractions (the lake, Grand Mosque, museum, Charbagh Garden and the Open Air Prison), so you see them in the first view. Walk up to any other and it lists the three nearest places (mosques, the museum, gardens, the lake, the Open Air Prison, ...) with distances and arrows that turn with your view.
 - Stargate portals: three gates stand around the start (to the Museum of Islamic Heritage, the Grand Mosque and the Open Air Prison), and each place has a gate back. Walk into the shimmering horizon: the chevrons lock, the horizon bursts, a warp tunnel flashes past with synthesised sound, and you step out at the other gate.
 - Quests: the map-pin button lists quests (Mosque Visit, Museum Visit, Save the Muslims from Drone Attacks in the Open Air Prison, Garden Walk, Lake Swim, Caravanserai Visit). Tap one to fly there. Finishing a quest the first time gives 2 stars.
-- The Open Air Prison: an island east of spawn, ringed by water, where 24 people run from drone attacks. Build shelters with roofs; each roofed floor spot hides one person. After each attack you earn a point per sheltered person, and stars the first time 5, 10, 15, 20 and all 24 are safe. Reach it by swimming east, with My Skills then Open Air Prison, or with the quest "Save the Muslims from Drone Attacks in the Open Air Prison". Nobody is shown dying: a person caught in the open is knocked down and gets up.
+- The Open Air Prison: a strip of land east of spawn, walled in on its three land sides with one gate, the Rafah Crossing, in the south wall, and open sea to the east. 24 people run from drone attacks; the drones of a wave come one after another. Build shelters with roofs; each roofed floor spot hides one person. After each attack you earn a point per sheltered person, and stars the first time 5, 10, 15, 20 and all 24 are safe. Reach it by walking east to the Rafah Crossing, with My Skills then Open Air Prison, or with the quest "Save the Muslims from Drone Attacks in the Open Air Prison". Nobody is shown dying: a person caught in the open is knocked down and gets up.
 - A command console: press `/` (or Settings then Console on a touch screen). `/help` lists the commands, `/share` opens a lobby, `/join`, `/players`, `/endstream` and `/leave` work the lobby.
 - Play together without a server. The host types `/share` and sends the invite code to a friend (type it again for each extra friend: one invite brings one more player, up to eight waiting at a time). Every invite also comes as a link that ends in `#join=`, and where the browser has a share sheet the console offers a **Share** button; opening the link fills the code into the join card. Otherwise the friend presses **Join lobby** on the start screen and pastes the code — extra spaces, line breaks and the whole link are all accepted — then sends the reply code back. The host types `/join` and pastes each reply code: their browsers talk to each other directly (WebRTC), the world runs on the host's device and is saved there. The codes are short (about 200 characters for the invite, 160 for the reply) because only the few facts the two browsers have to agree on are packed into them, never the whole connection text. `/endstream` closes the lobby, the guests are told the host cancelled the game, and the host keeps playing alone.
 - Several worlds. The start screen lists your worlds under the big Continue button; tap one to open it. **+ New** adds a world and every world keeps its own buildings, stars and position.
@@ -40,7 +40,7 @@ More are in `docs/screenshots/`: the museum atrium, builder close-up, swimming, 
 
 ## Quick start
 
-The built game is committed, so you do not need to build anything.
+The built game is committed, so you do not need to build anything. The live site is [oazabir.github.io/musliMineCraft](https://oazabir.github.io/musliMineCraft/): its front page is the marketing page in `landing/`, and **Play free** opens the game at [musliMineCraft.html](https://oazabir.github.io/musliMineCraft/musliMineCraft.html).
 
 - Open `dist/musliMineCraft.html` in a modern browser.
 - Or serve the folder and open the page:
@@ -149,15 +149,16 @@ The full suite takes about 15 to 20 minutes. Run one group with `pytest -k Bots`
 src/                  game source parts (HTML head, JS modules, HTML tail)
 build.sh              joins src/ into dist/musliMineCraft.html
 dist/musliMineCraft.html    the built, self-contained game (committed)
+landing/              the marketing front page served at the site root
 tests/e2e/            Playwright tests, pytest.ini, requirements, test README
 docs/screenshots/     screenshots used in this README
-.github/workflows/    GitHub Actions: build check and e2e tests
+.github/workflows/    GitHub Actions: build check, e2e tests and the Pages deploy
 ```
 
 ## Known limitations
 
 - Tested in headless Chromium with SwiftShader (software WebGL) only. It has not yet been tested on real low-end Android hardware.
-- The lobby has no server, so the two codes have to be carried by hand (a chat message, a note, a QR reader): the invite code goes to the guest, the reply code comes back to the host. A lobby across two different networks also needs the public STUN server to be reachable. Both players need the same version of the game, because a code only describes the browser that made it.
+- The lobby has no server, so the two codes have to be carried by hand (a chat message, a note, a QR reader): the invite code goes to the guest, the reply code comes back to the host. A lobby across two different networks also needs the public STUN server to be reachable. Both players need the same version of the game, because a code only describes the browser that made it. Which networks can play together, which should and which cannot is in [`docs/multiplayer-connections.md`](docs/multiplayer-connections.md).
 - In a lobby the host is the real world: guests can move, build and see each other, but missions, builders and the Open Air Prison stay on the host's device. A guest goes back to its own world when the host ends the stream. Other players are drawn between packets, so they walk smoothly instead of jumping about.
 - Museum photos are hot-linked and may fail to load. The drawings always work.
 - The Claude artifact preview blocks remote images, so photos do not show there.

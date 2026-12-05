@@ -19,7 +19,7 @@ function gzInit(){
  for(let i=0;i<GZC;i++)gzIn[i]=gzD(gzCX(i),gzCZ(i))<-.6?1:0;
 }
 const gzSolid=(x,y,z)=>{const b=getB(x,y,z);return b!==0&&DEFS[b].solid};
-/* floor = lowest standing height on the island ground (solid below, two free cells above) */
+/* floor = lowest standing height on the strip's ground (solid below, two free cells above) */
 function gzGrid(){
  gzWalk.length=0;
  for(let i=0;i<GZC;i++){
@@ -83,7 +83,7 @@ function gzPersonTick(p,dt){
   if(Math.abs(p.x-gzCX(n))<.08&&Math.abs(p.z-gzCZ(n))<.08)p.path.shift();
   return;
  }
- /* running around: a random spot on the island, a new one when blocked or reached */
+ /* running around: a random spot in the strip, a new one when blocked or reached */
  p.rt-=dt;
  if(p.rt<=0||Math.hypot(p.rx-p.x,p.rz-p.z)<.4){const c=gzWalk[Math.floor(Math.random()*gzWalk.length)];p.rx=gzCX(c)+Math.random()*.6-.3;p.rz=gzCZ(c)+Math.random()*.6-.3;p.rt=2+Math.random()*4}
  if(!gzMove(p,p.rx,p.rz,sp,dt))p.rt=0;
@@ -93,9 +93,10 @@ function gzAddPlane(dir,x,y,z){
  drops.sort((a,b)=>dir*(a-b));
  gzPlanes.push({id:GZS.raidN*100+GZS.seq++,x,y,z,dir,sp:13,hp:5,drops});
 }
+/* a wave comes one drone after another, each on its own line and height, so they never fly wing to wing */
 function gzAddWave(){
- const dir=Math.random()<.5?1:-1;
- for(let i=0;i<5;i++){const x=GZ.x+(i-2)*3.7+(Math.random()-.5),y=29+Math.random()*.5,z=GZ.z-dir*(GZ.hz+50);gzAddPlane(dir,x,y,z)}
+ const dir=Math.random()<.5?1:-1;let z=GZ.z-dir*(GZ.hz+30);
+ for(let i=0;i<5;i++){gzAddPlane(dir,GZ.x+(Math.random()*2-1)*(GZ.hx-2),27+Math.random()*5,z);z-=dir*(10+Math.random()*12)}
 }
 function gzStartRaid(){
  GZS.raid=true;GZS.ending=false;GZS.raidN++;GZS.seq=0;GZS.hurt=0;GZS.raidT=44;GZS.waveT=14;gzAddWave();
@@ -107,10 +108,10 @@ function gzBoom(x,y,z){
  for(let k=0;k<10;k++){const a=Math.random()*6.28,s=2+Math.random()*3.5;gzFx.push({k:0,x,y:y+.3,z,vx:Math.cos(a)*s,vy:2.5+Math.random()*3.5,vz:Math.sin(a)*s,t:0,life:.5+Math.random()*.35,s:.45+Math.random()*.4})}
  for(let k=0;k<11;k++)gzFx.push({k:1,x:x+Math.random()*2.4-1.2,y:y+.5,z:z+Math.random()*2.4-1.2,vx:Math.random()-.5,vy:1.5+Math.random()*1.6,vz:Math.random()-.5,t:-Math.random()*.3,life:2+Math.random()*1.6,s:.45+Math.random()*.35});
  while(gzFx.length>160)gzFx.shift();
- /* only people out in the open are knocked down; a roof keeps its people safe */
+ /* only people out in the open are knocked down; anyone on a roofed spot is safe */
  for(const p of gzPeople){
   if(p.st===3||Math.hypot(p.x-x,p.z-z)>GZ_HIT)continue;
-  const c=gzIdx(p.x,p.z);if(c>=0&&gzCov[c]&&gzFl[c]>=0&&y>gzFl[c]+1.5)continue;
+  const c=gzIdx(p.x,p.z);if(c>=0&&gzCov[c]&&gzFl[c]>=0)continue;
   p.st=3;p.dn=3.5;GZS.hurt++;
  }
 }
@@ -133,7 +134,7 @@ function gzEndRaid(){
 function gzIntro(){
  S.gz.seen=true;queueSave();
  modal(`<span class="tag">Open Air Prison</span><h2>Save the Muslims from Drone Attacks in the Open Air Prison</h2>
-  <p>The Open Air Prison is a small strip of land by the sea, closed in on every side. More than two million people live here and cannot leave. Israeli drones are dropping bombs on it, and families have nowhere safe to go.</p>
+  <p>The Open Air Prison is a small strip of land by the sea. High walls close it in on the land sides and the sea is on the other side. Its one gate is the Rafah Crossing in the south wall. More than two million people live here and cannot leave. Israeli drones are dropping bombs on it, and families have nowhere safe to go.</p>
   <p>Build shelters with a strong roof. Every roofed spot can hide one person, so a bigger shelter keeps more people safe. After each drone attack you earn a point for every person under a roof.</p>
   <div class="row"><button class="btn" data-a="ok">I will help</button></div>`,p=>{p.querySelector('[data-a=ok]').onclick=closeModal});
 }
@@ -175,7 +176,7 @@ function gzHud(force){
  const t=`${GZS.raid?'Drone attack! ':'Open Air Prison: '}${safe}/${GZN} safe · ${free} free · ${S.gz.pts} pts`;
  if(t!==gzHudTxt||force){gzHudTxt=t;el.textContent=t;el.style.display='flex';el.classList.toggle('raid',GZS.raid)}
 }
-function visitPrison(){closeModal();teleport(GZ.x+.5,GZ.z+GZ.hz-5+.5,0,-.15)}
+function visitPrison(){closeModal();teleport(GZ.x+3.5,GZ.z+GZ.hz-8.5,0,-.15)}
 /* --- drawing (into the shared bot buffer) --- */
 const GZ_PLANE=[.66,.68,.7],GZ_DARK=[.3,.32,.35],GZ_BOMB=[.18,.18,.2],GZ_FIRE=[[1,.95,.5],[1,.6,.15],[.85,.3,.08]],GZ_SMOKE=[.34,.32,.31];
 const gzRoom=()=>botN*7+252*2<botGeo.length;

@@ -14,9 +14,19 @@ function raw(x,z){
  const ld=Math.hypot(x-LAKE.x,z-LAKE.z)+3*(vnoise(x/6,z/6,3)-.5);
  h=lerp(WL-4,h,smooth(clamp((ld-7)/9,0,1)));
  let om2=om,hm2=hm;const gd=gzD(x,z);
- if(gd<GZ.moat+14){
-  /* flat sand island, a short beach, a deep channel, then back to the desert */
-  const isl=WL+2.2+.9*vnoise(x/9,z/9,72),g=gd<1?lerp(isl,WL-1,sstep(-4,1,gd)):lerp(WL-1,WL-4,sstep(1,3,gd)),k=sstep(GZ.moat,GZ.moat+14,gd);
+ if(gd<GZ.clr+14){
+  /* a flat sandy strip, level ground (WL+3) under its walls and through the gate, then back to the desert */
+  const k=sstep(2.5,GZ.clr+14,gd);h=lerp(WL+3+(.9*vnoise(x/9,z/9,72)-.8)*(1-sstep(-5,-1,gd)),h,k);om2*=k;hm2*=k;
+ }
+ const sd=gzSea(x,z);
+ if(sd<8){
+  /* the open sea east of it: a sandy beach, then deep water */
+  const k=sstep(0,8,sd);h=sd<0?lerp(WL-1,WL-6,sstep(0,8,-sd)):lerp(WL-1,h,k);om2*=k;hm2*=k;
+ }
+ const ad=Math.hypot(x-LAGOON.x,z-LAGOON.z)+2*(vnoise(x/9,z/9,73)-.5);
+ if(ad<LAGOON.end){
+  /* the Burj Al Arab island, a ring of sea, a beach and a flat shore at the causeway's height */
+  const L=LAGOON,g=ad<L.sea?lerp(WL+1,WL-4,sstep(L.isl,L.isl+3,ad)):lerp(WL-4,15.4,sstep(L.sea,L.shore,ad)),k=sstep(L.shore+2,L.end,ad);
   h=lerp(g,h,k);om2*=k;hm2*=k;
  }
  G.om=om2;G.hm=hm2;return h;
@@ -399,13 +409,14 @@ const LMT={
  flowers:{fn:flowers,p:()=>({hx:10,hz:10,h:5,ymin:-1})}
  ,haram:{fn:haram,p:()=>({hx:96,hz:75,h:47,top:47,ymin:0})},
  landmarks:{fn:()=>-1,p:()=>({hx:15,hz:26,h:8,y0:16,ymin:0})},
- burj:{fn:burjKhalifa,p:()=>({hx:19,hz:21,h:63,top:63,y0:15,ymin:0})},
- sail:{fn:burjAlArab,p:()=>({hx:16,hz:20,h:31,top:31,y0:15,ymin:-2})},
+ burj:{fn:burjKhalifa,p:()=>({hx:23,hz:27,h:63,top:63,y0:15,ymin:0})},
+ sail:{fn:burjAlArab,p:()=>({hx:18,hz:42,h:63,top:63,y0:15,ymin:-2})},
  dohaMia:{fn:dohaMia,p:()=>({hx:19,hz:20,h:26,top:26,ymin:0})},
  petra:{fn:petraTreasury,p:()=>({hx:19,hz:20,h:27,top:27,ymin:0})},
  kuwait:{fn:kuwaitTowers,p:()=>({hx:20,hz:15,h:31,top:31,y0:15,ymin:-1})},
  hegra:{fn:hegraTomb,p:()=>({hx:12,hz:15,h:24,top:24,ymin:0})},
- palace:{fn:ownersPalace,p:()=>({hx:46,hz:43,h:29,ymin:0})}
+ palace:{fn:ownersPalace,p:()=>({hx:46,hz:43,h:29,ymin:0})},
+ showcase:{fn:showcaseTower,p:()=>({hx:SHOW_HX,hz:SHOW_HX,h:SHOW_TOP,top:SHOW_TOP,y0:15,ymin:0})}
 };
 let lmId=0;
 function makeLm(type,v,o,x,z,fixed,id){
@@ -420,12 +431,14 @@ function makeLm(type,v,o,x,z,fixed,id){
 }
 /* Abu Dhabi's central district, then smaller landmark clusters across the Gulf. */
 const FEATURED_LMS=[
- {t:'burj',name:'Burj Khalifa',region:'Dubai, UAE',dx:85,dz:-110},
- {t:'sail',name:'Burj Al Arab',region:'Dubai, UAE',dx:190,dz:-80},
+ {t:'burj',name:'Burj Khalifa',region:'Dubai, UAE',dx:85,dz:-116},
+ {t:'sail',name:'Burj Al Arab',region:'Dubai, UAE',dx:LAGOON.x-SPAWN.x,dz:LAGOON.z-SPAWN.z,o:2},
  {t:'dohaMia',name:'Museum of Islamic Art',region:'Doha, Qatar',dx:-275,dz:-405},
  {t:'petra',name:'The Treasury at Petra',region:'Petra, Jordan',dx:-745,dz:-155},
  {t:'kuwait',name:'Kuwait Towers',region:'Kuwait City, Kuwait',dx:-525,dz:-615},
- {t:'hegra',name:'Hegra',region:'AlUla, Saudi Arabia',dx:-390,dz:135}
+ {t:'hegra',name:'Hegra',region:'AlUla, Saudi Arabia',dx:-390,dz:135},
+ /* kept last: the stargate hub spreads its gates by index, so new places join at the end */
+ {t:'showcase',name:'Showcase Tower',region:'Abu Dhabi, UAE',dx:-102,dz:-104}
 ];
 const FIXED=[['mosque',0,3,-108,-29],['mosque',1,2,-30,108],['mosque',2,0,-46,-100],['mosque',3,2,59,95],['museum',0,0,10,-93],['charbagh',0,0,-91,43],['village',0,0,118,21],['caravan',0,0,97,-68],
  ['orchard',0,0,58,62],['vineyard',0,1,-48,62],['flowers',0,0,6,52],
@@ -433,7 +446,7 @@ const FIXED=[['mosque',0,3,-108,-29],['mosque',1,2,-30,108],['mosque',2,0,-46,-1
  ['museum',0,0,-355,-365],['mosque',1,1,-390,-330],['village',0,0,-330,-410],
  /* Saudi Arabia to the west and south-west: oasis town, caravan stop and mosques. */
  ['haram',0,0,-520,245],['mosque',0,0,-520,165],['village',0,0,-620,310],['caravan',0,0,-485,390],['charbagh',0,0,-660,235],['landmarks',0,0,-35,-9],
- ...FEATURED_LMS.map(l=>[l.t,0,0,l.dx,l.dz]),['palace',0,0,-30,186]];
+ ...FEATURED_LMS.map(l=>[l.t,0,l.o||0,l.dx,l.dz]),['palace',0,0,-30,186]];
 const GATE_HUB={x:981.5,z:1013.5,step:4.76,nx:1,nz:0,y:16,count:4+FEATURED_LMS.length,tx:0,tz:1};
 const hubDist=(x,z)=>{const dx=x-GATE_HUB.x,dz=z-GATE_HUB.z,s=dx*GATE_HUB.tx+dz*GATE_HUB.tz,d=dx*GATE_HUB.nx+dz*GATE_HUB.nz;
  return Math.max(Math.abs(s)-(GATE_HUB.count-1)*GATE_HUB.step/2-3,Math.abs(d)-4,0)};
@@ -451,12 +464,11 @@ function lmCell(rx,rz){
  l=null;
  if(hash2(rx,rz,SEED+11)<.9){
   const x=rx*RG+32+Math.floor(hash2(rx,rz,SEED+13)*(RG-64)),z=rz*RG+32+Math.floor(hash2(rx,rz,SEED+14)*(RG-64));
-  if(Math.hypot(x-SPAWN.x,z-SPAWN.z)>190&&!(Math.abs(x-GZ.x)<GZ.hx+GZ.moat+60&&Math.abs(z-GZ.z)<GZ.hz+GZ.moat+60)){
+  if(Math.hypot(x-SPAWN.x,z-SPAWN.z)>190&&!(Math.abs(x-GZ.x)<GZ.hx+GZ.clr+60&&Math.abs(z-GZ.z)<GZ.hz+GZ.clr+60)&&gzSea(x,z)>50){
    const t=hash2(rx,rz,SEED+12),v3=hash2(rx,rz,SEED+15),o=Math.floor(hash2(rx,rz,SEED+16)*4);
    const ty=t<.26?'mosque':t<.4?'charbagh':t<.58?'village':t<.68?'caravan':t<.8?'orchard':t<.9?'vineyard':'flowers';
    l=makeLm(ty,v3<.34?1:v3<.67?2:3,o,x,z,false,100+rx*64+rz);
    if(l&&FEATURED_LMS.some(f=>Math.abs(x-SPAWN.x-f.dx)<l.ex+LMT[f.t].p(0).hx+22&&Math.abs(z-SPAWN.z-f.dz)<l.ez+LMT[f.t].p(0).hz+22))l=null;
-   if(l&&Math.abs(x-SPAWN.x+30)<l.ex+54&&Math.abs(z-SPAWN.z-186)<l.ez+51)l=null;
   }
  }
  lmMemo.set(k,l);return l;
@@ -474,6 +486,8 @@ function colInfo(x,z){
  for(let i=0;i<chunkLms.length;i++){const l=chunkLms[i];let dx,dz;
   if(l.t==='landmarks'){const vx=x-l.x,vz=z-l.z,s=vx*GATE_HUB.tx+vz*GATE_HUB.tz,d=vx*GATE_HUB.nx+vz*GATE_HUB.nz;dx=Math.abs(s)-24;dz=d< -8?-8-d:d>4?d-4:0}
   else{dx=Math.abs(x-l.x)-l.ex;dz=Math.abs(z-l.z)-l.ez}
+  /* the Burj Al Arab keeps raw()'s lagoon round its island; it is not levelled */
+  if(l.t==='sail'){if(dx<=0&&dz<=0)fl=1;continue}
   const d=Math.hypot(Math.max(dx,0),Math.max(dz,0));const apron=l.id<100&&l.t!=='landmarks'?3:0,grade=apron?16:8;
   if(d<grade){h=lerp(l.y0,h,smooth(clamp((d-apron)/(grade-apron),0,1)));if(dx<=0&&dz<=0)fl=1}}
  const dp=Math.hypot(Math.max(PLOT.x0-x,0,x-PLOT.x1),Math.max(PLOT.z0-z,0,z-PLOT.z1));
@@ -533,6 +547,8 @@ function genChunk(c){
   }
   for(let y=top+1;y<=WL;y++)v[(y<<8)|i]=B.WATER;
   let my=Math.max(top,WL);
+  /* the Open Air Prison wall (grey concrete, into the sea at both ends) with the Rafah Crossing gate open below its lintel */
+  const gw=gzWall(x,z);if(gw){for(let y=top+1;y<=GZ_WALL.y;y++)v[(y<<8)|i]=gw===2&&y<=top+4?0:B.STONE;my=Math.max(my,GZ_WALL.y)}
   if(!CI.fl){
    if(grass&&top>WL){
     const q=hash2(x,z,32),zone=vnoise(x/12,z/12,33)>.64;
@@ -549,7 +565,7 @@ function genChunk(c){
   const grove=sstep(.56,.64,vnoise(gx/8,gz/8,40));
   let x=gx*5+2,z=gz*5+2;if(grove<.5){x+=Math.floor(hash2(gx,gz,SEED+61)*3)-1;z+=Math.floor(hash2(gx,gz,SEED+62)*3)-1}
   const top=colInfo(x,z);
-  if(CI.fl||CI.hm>.1||top<=WL+1||nearPlot(x,z,5)||gzD(x,z)<GZ.moat+2)continue;
+  if(CI.fl||CI.hm>.1||top<=WL+1||nearPlot(x,z,5)||gzD(x,z)<GZ.clr+2||gzSea(x,z)<4)continue;
   const sp=Math.hypot(x-SPAWN.x,z-SPAWN.z);if(sp<5)continue;
   const p=CI.om>.3? .04+.4*grove*sstep(.3,.6,CI.om):.01;
   if(hs>p||inLm(x,z,11)||inAvenue(x,z)||hubDist(x,z)<5)continue;

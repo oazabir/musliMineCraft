@@ -112,7 +112,7 @@ function botRespawn(b,nearX,nearZ,minD,maxD,y0,sector){
  for(let k=0;k<30;k++){
   const a=sector!==undefined&&k<18?sector+(Math.random()-.5)*1.0:Math.random()*6.283,d=minD+Math.random()*(maxD-minD),x=nearX+Math.cos(a)*d,z=nearZ+Math.sin(a)*d;
   const y=walkY(x,z,y0===undefined?player.y+1:y0);
-  if(y<0||nearPlot(x,z,3)||inLm(x,z,0))continue;
+  if(y<0||nearPlot(x,z,3)||inLm(x,z,0)||botJail(x,z))continue;
   let near=false;for(const o of bots)if(o!==b&&o.on&&Math.hypot(o.x-x,o.z-z)<(k<22?8:3))near=true;
   if(near||Math.hypot(x-player.x,z-player.z)<4)continue;
   if(JB&&JB.bot===b)leaveBuild(b.name+' had to move, so you left the build.');
@@ -124,6 +124,8 @@ function botRespawn(b,nearX,nearZ,minD,maxD,y0,sector){
 function botStep(b,dt,tx,tz,sp){
  b.mvT+=dt;const dx=tx-b.x,dz=tz-b.z,d=Math.hypot(dx,dz);if(d<.15)return 1;
  const st=Math.min(sp*dt,d),nx=b.x+dx/d*st,nz=b.z+dz/d*st;
+ /* the Open Air Prison is out of bounds: a builder never steps into it, though one caught inside may walk out (issue #27) */
+ if(botJail(nx,nz)&&!botJail(b.x,b.z))return -1;
  b.yaw=Math.atan2(-dx,-dz);
  const ny=walkY(nx,nz,b.y);
  if(ny<0||Math.abs(ny-b.y)>1.05)return -1;
@@ -145,7 +147,7 @@ function planSite(b){
    const wy=walkY(x+.5,z+.5,y0);
    if(wy<0||wy>y0||wy<y0-1){ok=false;break}
    if(wy===y0-1&&x>=cx&&x<cx+tp.w&&z>=cz&&z<cz+tp.d)found.push([x,y0-1,z,B.PATH]);
-   if(nearPlot(x,z,10)||inLm(x,z,6)||gzD(x,z)<GZ.moat+3||portalPad(x,z,3)){ok=false;break}
+   if(nearPlot(x,z,10)||inLm(x,z,6)||gzD(x,z)<GZ.clr+3||gzSea(x,z)<4||portalPad(x,z,3)){ok=false;break}
    if(x>=cx&&x<cx+tp.w&&z>=cz&&z<cz+tp.d)for(let y=y0-1;y<y0+8;y++)if(hasEdit(x,y,z)){ok=false;break}
   }
   if(!ok)continue;
@@ -267,7 +269,7 @@ function botTick(b,dt){
   const r=botStep(b,dt,b.tx,b.tz,1.7);
   if(r!==0&&(b.t>.4||r===1)){
    b.idle=r===1?0.4+Math.random()*.8:.15;
-   for(let k=0;k<6;k++){const a=Math.random()*6.283,d=5+Math.random()*10,x=b.x+Math.cos(a)*d,z=b.z+Math.sin(a)*d;if(walkY(x,z,b.y)>=0){b.tx=x;b.tz=z;break}}
+   for(let k=0;k<6;k++){const a=Math.random()*6.283,d=5+Math.random()*10,x=b.x+Math.cos(a)*d,z=b.z+Math.sin(a)*d;if(!botJail(x,z)&&walkY(x,z,b.y)>=0){b.tx=x;b.tz=z;break}}
    b.t=0;
   }
  }else if(b.st===BS.TIDY){tidyTick(b,dt)}
@@ -301,7 +303,7 @@ function botTick(b,dt){
    if(blk){b.np=.5;if(b.t>6){b.t=0;b.skip.push(c);b.ci++}return}
   }
   b.t=0;
-  setBlock(c[0],c[1],c[2],c[3],1);b.arm=1;b.np=(1+Math.random()*.5)*.8;b.ci++;
+  setBlock(c[0],c[1],c[2],c[3],1);b.arm=1;{const bd=Math.hypot(b.x-player.x,b.z-player.z),bn=performance.now();if(bd<30&&bn-buildT>140){buildT=bn;sfx.build(1-bd/32)}}b.np=(1+Math.random()*.5)*.8;b.ci++;
  }else{
   b.cele-=dt;b.leg=0;
   if(b.cele<=0){b.st=BS.WANDER;b.t=0;b.legsDone=1;b.idle=.5}
@@ -459,7 +461,7 @@ function fillBotGeo(){
  }
  netDraw();
  haramDraw();
- gzDraw();machinePostDraw();liftDraw();
+ gzDraw();machinePostDraw();liftDraw();heliDraw();
 }
 function botPick(o,d){
  let best=null,bt=1e9;
@@ -477,6 +479,10 @@ function botPick(o,d){
 }
 /* ---- name tags (HTML labels positioned from 3D) ---- */
 let hudCk=0,hudBot=90,tagEls=null;const tagOrd=[];
+/* a builder's name is only worth reading at hand; farther tags covered the view and swallowed taps (issue #26) */
+const TAG_RANGE=12;
+/* inside the walled strip of the Open Air Prison: gzD is signed, so below 0 means inside (issue #27) */
+const botJail=(x,z)=>gzD(x,z)<0;
 function updateTags(){
  if(!tagEls){tagEls=[];const box=$('tags');for(let i=0;i<MAXB;i++){const d=document.createElement('div');d.className='ntag';d.innerHTML='<span><img class="pt" alt=""><i></i></span><button class="hb">Help build</button>';
   d.querySelector('button').onclick=e=>{e.stopPropagation();openBotCard(bots[i])};d.style.display='none';box.appendChild(d);
@@ -487,7 +493,7 @@ function updateTags(){
   const t=tagEls[i],b=bots[i];let show=false;
   if(b&&b.on&&playing&&!curModal){
    const dist=Math.hypot(b.x-player.x,b.z-player.z);
-   if(dist<26){const p=project(b.x,b.y+2.25,b.z);
+   if(dist<TAG_RANGE){const p=project(b.x,b.y+2.25,b.z);
     if(p){const x=(p[0]*.5+.5)*vw,y=(.5-p[1]*.5)*vh;
      if(x>-60&&x<vw+60&&y>hudBot+26&&y<vh+30){
       show=true;t.x=x;t.y=y;t.dist=dist;
@@ -565,6 +571,8 @@ function checkJoin(botDone){
  if(joinDone()>=JB.cells.length){
   const j=JB,earned=j.mine.size>=j.need;
   leaveBuild();j.bot.cele=3.5;j.bot.st=BS.CELE;
+  /* the player can lay the last block, so the builder has not recorded the site yet: do it here, or it is never tidied */
+  if(j.bot.site){j.bot.done.push({x0:j.bot.site.x0,z0:j.bot.site.z0,y:j.bot.site.y,tid:j.bot.site.tid});if(j.bot.done.length>6)j.bot.done.shift();j.bot.site=null;queueSave()}
   if(earned){
    S.stars+=4;S.skills.building++;sfx.done();confetti();updateHud();queueSave();
    modal(`<svg class="motif i"><use href="#star8"/></svg><h2>Teamwork!</h2><p>You and ${j.name} built ${j.tpl} together.</p><p>+4 stars. Building skill +1.</p><p>Working together makes big jobs easy.</p>

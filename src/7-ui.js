@@ -126,9 +126,9 @@ function blockSlot(id,n){
  const open=S.unlocked.includes(id)||S.tmp.includes(id),b=document.createElement('button');
  b.type='button';b.className='slot'+(open?'':' locked')+(id===S.sel?' sel':'');
  b.setAttribute('aria-label',DEFS[id].name+(open?'':' (locked)'));b.title=DEFS[id].name;
- const c=document.createElement('canvas');c.width=c.height=16;
+ const c=document.createElement('canvas');c.width=c.height=ATS;
  const t=DEFS[id].t[2],g=c.getContext('2d');g.imageSmoothingEnabled=false;
- g.drawImage(atlasCanvas,(t&7)*16,(t>>3)*16,16,16,0,0,16,16);b.appendChild(c);
+ g.drawImage(atlasCanvas,(t&7)*ATS,(t>>3)*ATS,ATS,ATS,0,0,ATS,ATS);b.appendChild(c);
  if(n!==undefined)b.insertAdjacentHTML('beforeend',`<span class="no">${n+1}</span>`);
  if(!open)b.insertAdjacentHTML('beforeend','<svg class="i lk"><use href="#lock"/></svg>');
  return b;
@@ -177,7 +177,7 @@ function startScreen(){
  $('wready').querySelector('[data-a=play]').textContent=has?'Continue':'Play';
  $('wready').querySelector('[data-a=reset]').style.display=has?'block':'none';
  const su=$('wsum'),bd=$('wbadge');
- if(has&&sm){su.style.display='block';su.textContent=sm.stars+' stars ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Mission '+sm.mission+' ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· '+sm.blocks+' blocks built';bd.style.display='block';bd.textContent=(sm.rank||rankOf(sm.stars))+' ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· '+sm.stars+' stars'}
+ if(has&&sm){su.style.display='block';su.textContent=sm.stars+' stars · Mission '+sm.mission+' · '+sm.blocks+' blocks built';bd.style.display='block';bd.textContent=(sm.rank||rankOf(sm.stars))+' · '+sm.stars+' stars'}
  else{su.style.display='none';bd.style.display='none'}
  W.on=true;if(RAD<6)RAD=6;
  worldsList();
@@ -294,7 +294,7 @@ function confirmReset(back){
 }
 function resetAll(){
  LIFT_CABIN=null;if(LIFT_RIDE)liftFinish();
- Object.assign(HELI,{x:HELI_HOME[0],y:HELI_HOME[1],z:HELI_HOME[2],yaw:Math.PI,on:false,landing:false});
+ Object.assign(HELI,{x:HELI_HOME[0],y:HELI_HOME[1],z:HELI_HOME[2],yaw:Math.PI,on:false,landed:false,descend:false,up:false});
  clearTimeout(saveTimer);saveTimer=0;
  edits.clear();bedits.clear();blClear();PERSIST.dirty.clear();PERSIST.botDirty=false;worldDirty=false;resetState();SV.has=false;SV.pos=null;SV.sum=null;
  for(const b of bots){b.on=false;b.done=[];b.ds=null;b.site=null;b.st=0;b.cells.length=0}
@@ -358,7 +358,7 @@ function act(px,py,button){
  if(!playing||curModal||mapDialog.open||FLY||TP||LIFT_RIDE)return;
  if(MG.on){if(button===2)leaveMachinePost();return}
  const r=playerRay(px,py),mode=button===0?'break':button===2?'place':S.mode;
- const hit=cast(r.o,r.d,REACH,mode==='place'?S.sel:0,mode==='break'),bp=botPick(r.o,r.d);
+ const hit=cast(r.o,r.d,REACH,mode==='place'?S.sel:0,mode==='break'?2:false),bp=botPick(r.o,r.d);
  if(liftClick(r,hit)||LIFT_CABIN)return;
  if(button===2&&hit&&!hit.ghost&&machinePostBlock(hit.x,hit.y,hit.z)){enterMachinePost();return}
  const xp=exPick(r.o,r.d);
@@ -415,7 +415,6 @@ window.addEventListener('keydown',e=>{
  if(LIFT_RIDE)return;
  /* the console owns the keyboard while it is open: every letter must reach its input, so no bindings run */
  if(CON.on){if(k==='escape'){e.preventDefault();conOpen(false)}return}
- if(HELI.on&&!curModal&&['q','e','arrowleft','arrowright'].includes(k)){e.preventDefault();input.keys.add(k);return}
  if(k==='e'||k==='escape'&&$('blockInventory')&&curModal){
   if(!e.repeat){
    if(curModal&&$('blockInventory')){if(k==='escape')wantLock=false;closeModal()}else if(k==='e')openInventory();
@@ -424,6 +423,7 @@ window.addEventListener('keydown',e=>{
  }
  if(curModal&&$('blockInventory'))return;
  if(k==='f'&&!e.repeat&&(heliAction()||liftPanel())){e.preventDefault();return}
+ if(HELI.on&&['shift','pageup','pagedown'].includes(k)){e.preventDefault();input.keys.add(k);return}
  if(k==='/'&&!e.repeat&&!curModal&&!mapDialog.open&&!LIFT_CABIN){conOpen(true);e.preventDefault();return}
  if(k==='m'&&!e.repeat&&playing&&!curModal&&!LIFT_CABIN&&!HELI.on){setMapOpen(!mapDialog.open);return}
  if(mapDialog.open)return;
@@ -432,7 +432,7 @@ window.addEventListener('keydown',e=>{
  if(playing&&!curModal&&k>='1'&&k<='9')selectBlock(hotbar[+k-1]);
 });
 window.addEventListener('keyup',e=>input.keys.delete(e.key.toLowerCase()));
-window.addEventListener('blur',()=>{input.keys.clear();MG.fireHeld=false});
+window.addEventListener('blur',()=>{input.keys.clear();MG.fireHeld=false;HELI.descend=HELI.up=false});
 window.addEventListener('touchstart',()=>{if(!touchMode)setTouch(true)},{passive:true});
 function setTouch(on){touchMode=on;$('app').classList.toggle('touch',on);$('app').classList.toggle('desk',!on);document.body.classList.toggle('touch',on)}
 
@@ -447,15 +447,21 @@ joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});
 const joyEnd=e=>{if(e.pointerId!==joyId)return;joyId=null;input.jx=input.jy=0;$('knob').style.transform=''};
 joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
 const jb=$('btnJump');
-jb.addEventListener('pointerdown',e=>{input.jump=true;jb.setPointerCapture(e.pointerId)});
-for(const ev of['pointerup','pointercancel'])jb.addEventListener(ev,()=>{input.jump=false});
-$('btnMode').addEventListener('click',()=>{S.mode=S.mode==='place'?'break':'place';updateMode()});
+jb.addEventListener('pointerdown',e=>{jb.setPointerCapture(e.pointerId);if(HELI.on){HELI.descend=true;return}input.jump=true});
+for(const ev of['pointerup','pointercancel'])jb.addEventListener(ev,()=>{input.jump=false;HELI.descend=false});
+const modeBtn=$('btnMode');
+modeBtn.addEventListener('pointerdown',e=>{if(!HELI.on)return;HELI.up=true;modeBtn.setPointerCapture(e.pointerId);e.preventDefault()});
+for(const ev of['pointerup','pointercancel','lostpointercapture'])modeBtn.addEventListener(ev,()=>{HELI.up=false});
+modeBtn.addEventListener('click',()=>{if(HELI.on)return;S.mode=S.mode==='place'?'break':'place';updateMode()});
 $('btnSet').addEventListener('click',settingsPanel);
 $('btnQuest').addEventListener('click',questPanel);
 $('btnStats').addEventListener('click',skillsPanel);
 $('btnPass').addEventListener('click',passportPanel);
 $('liftChip').addEventListener('click',liftPanel);
-$('heliChip').addEventListener('click',heliAction);
+/* the chip boards the helicopter, or gets out once it has landed; Descend lives on Shift and the phone button */
+const heliChip=$('heliChip');
+heliChip.addEventListener('pointerdown',()=>heliAction());
+heliChip.addEventListener('click',e=>{if(e.detail===0)heliAction()});
 $('helpout').addEventListener('click',()=>{if(helpOut()){toast('Back on dry land');$('helpout').classList.remove('on')}else toast('Try walking towards the shore')});
 
 /* ===== 12. Loader, main loop and boot ===== */
@@ -592,8 +598,8 @@ function showPrayer(){
  prayerHud.hidden=!playing;
  if(!playing)return;
  const p=S.prayer,left=Math.ceil(WAQT_SECONDS-p.time),warn=!p.done&&left<=120;
- const text=WAQT_NAMES[p.waqt]+' Â· '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+
-  (p.done?' Â· Prayer complete':prayerHold>0?' Â· Praying â€” stand still':warn?' Â· Pray in a masjid or lose 1 point':' Â· Pray in a masjid');
+ const text=WAQT_NAMES[p.waqt]+' · '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+
+  (p.done?' · Prayer complete':prayerHold>0?' · Praying — stand still':warn?' · Pray in a masjid or lose 1 point':' · Pray in a masjid');
  if(prayerStatus.textContent!==text)prayerStatus.textContent=text;
  prayerHud.classList.toggle('urgent',warn);prayerBar.hidden=prayerHold<=0;
  if(prayerHold>0)prayerBar.value=prayerHold;
@@ -603,7 +609,7 @@ function frame(now){
  if(document.hidden){last=now;return}
  const elapsed=(now-last)/1000||0,dt=Math.min(.05,elapsed);last=now;
  if(playing&&!curModal&&!mapDialog.open){
- if(HELI.on)heliStep(dt);else if(LIFT_RIDE)liftStep(elapsed);else if(LIFT_CABIN){player.ground=true}else if(MG.on){player.vx=player.vy=player.vz=0;if(MG.fireHeld){MG.fireT-=dt;if(MG.fireT<=0){MG.fireT=MG_RATE;machineFire(locked()||!aim?undefined:aim[0],locked()||!aim?undefined:aim[1])}}}else if(FLY)flyStep(dt);else if(TP)tpStep(Math.min(.12,elapsed));else{let r=dt;while(r>0){const s=Math.min(r,1/60);stepPlayer(s);r-=s}}
+ if(HELI.on)heliStep(dt);else if(LIFT_RIDE)liftStep(elapsed);else if(LIFT_CABIN){player.ground=true}else if(MG.on){player.vx=player.vy=player.vz=0;player.ground=true;player.water=false;if(MG.fireHeld){MG.fireT-=dt;if(MG.fireT<=0){MG.fireT=MG_RATE;machineFire(locked()||!aim?undefined:aim[0],locked()||!aim?undefined:aim[1])}}}else if(FLY)flyStep(dt);else if(TP)tpStep(Math.min(.12,elapsed));else{let r=dt;while(r>0){const s=Math.min(r,1/60);stepPlayer(s);r-=s}}
   if(!LIFT_CABIN&&!HELI.on)liftBoardOnApproach();
   activeSec+=dt;if(activeSec>=BREAK_SECONDS&&!LIFT_RIDE){activeSec=0;breakReminder()}
   if(!TP&&!FLY&&!MG.on&&!LIFT_RIDE&&!LIFT_CABIN&&!HELI.on)prayerStep(elapsed);
@@ -629,7 +635,7 @@ function frame(now){
   let r=null;
   if(locked())r=playerRay();
   else if(aim&&now-aimTime<(touchMode?600:5000))r=playerRay(aim[0],aim[1]);
-  if(r){const h=cast(r.o,r.d,REACH,0,true);if(h)hitView=h}
+  if(r){const h=cast(r.o,r.d,REACH,0,S.mode==='break'?2:true);if(h)hitView=h}
  }
  $('cross').classList.toggle('on',playing&&locked());
  render(now);adapt(dt);
