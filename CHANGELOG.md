@@ -254,3 +254,14 @@ Change: `haramSaee` now runs 89 blocks (local z -44 to 44) and marks the whole w
 Test: `test_the_saee_gallery_stands_between_safa_and_marwa_east_of_the_kaaba` now reads the lane marks, the ceiling band, the pavilion wall, its drum and gold finial as well as the lane, the arcade and the roof.
 
 Future: The green band is one course deep under the roof; the pavilion drums are a stepped block approximation of a dome, and the hall is still 6 blocks wide where the real Masaa is about 20.
+## 2026-12-05: Put the Saee's green markers on its own walls, where you can see them
+
+Keywords: haram, Saee, green, markers, frieze, pier, base, wall, haramSaee, arcade, test_the_saee_gallery_stands_between_safa_and_marwa_east_of_the_kaaba, issue 11
+
+Context: The previous entry marked the Saee with green pavilions at both ends and a band under its ceiling, but from the tawaf floor the long arcade stands in front of them: you saw the marble wall first and the green only through its bays, which is exactly the report that followed.
+
+Change: The Saee's long walls now carry the markers themselves: a continuous glazed green tile frieze at y 9 along the whole hall on both sides (over the arches, under a marble course and the lime cornice), and a green base course on every arcade pier at y 1. The pavilions, drums, finials, ceiling band and lane bars stay.
+
+Test: the Saee test now also reads the frieze at y 9 and a pier's green base off the world blocks, so a regression that hides the green behind the arcade fails.
+
+Future: The frieze is one course high; a wider hall (the real Masaa is about 20 blocks across, this is 6) is still the biggest fidelity gap.

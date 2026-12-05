@@ -1405,9 +1405,12 @@ return -1;
 }
 if(y===11&&mid)return B.GREEN;
 if(y<1)return -1;
+/* the long walls are ground-level arcades: you walk into the gallery from the mataf, and their
+green frieze and pier bases are the markers seen from outside, not hidden behind them */
 if(lx===34||lx===39){
-if(az%6===0&&az!==0)return y===11?B.LIMEP:B.MARBLE;
-if(y>=9)return y===11?B.LIMEP:B.MARBLE;
+if(az%6===0&&az!==0)return y===1?B.GREEN:y===9?B.GREEN:y===11?B.LIMEP:B.MARBLE;
+if(y===9)return B.GREEN;
+if(y>=10)return y===11?B.LIMEP:B.MARBLE;
 if(y===7||y===8)return B.ARCH;
 return B.AIR;
 }

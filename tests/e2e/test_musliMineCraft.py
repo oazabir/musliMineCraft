@@ -4652,7 +4652,7 @@ class TestSaee:
           forceLoad(Math.floor(l.x/16),Math.floor(l.z/16),2);
           const at=(lx,y,lz)=>getB(Math.floor(l.x+lx),l.y0+y,Math.floor(l.z+lz));
           return {lane:at(36,0,6),mark:at(36,0,24),ceil:at(36,11,0),roof:at(36,12,0),above:at(36,13,0),
-                  pavilion:at(34,4,41),drum:at(36,13,41),tip:at(36,16,41),
+                  pavilion:at(34,4,41),drum:at(36,13,41),tip:at(36,16,41),frieze:at(34,9,3),base:at(34,1,6),
                   pier:at(34,4,6),opening:at(34,4,3),kaaba:at(0,3,0),outside:at(20,4,0)}})()""")
         assert r["lane"] == loaded.ev("B.PATH"), f"The Saee lanes should run down the middle, observed {r}"
         assert r["mark"] == loaded.ev("B.GREEN") and r["ceil"] == loaded.ev("B.GREEN"), \
@@ -4660,6 +4660,8 @@ class TestSaee:
         assert r["roof"] == loaded.ev("B.LIMEP") and r["above"] == 0, f"Expected a roof over the Saee with open air above, observed {r}"
         assert r["pavilion"] == loaded.ev("B.GREEN") and r["drum"] == loaded.ev("B.GREEN") and r["tip"] == loaded.ev("B.GOLD"), \
             f"Expected green Safa and Marwa pavilions with gold finials, observed {r}"
+        assert r["frieze"] == loaded.ev("B.GREEN") and r["base"] == loaded.ev("B.GREEN"), \
+            f"Expected the green frieze and pier bases on the hall's own walls, observed {r}"
         assert r["pier"] != 0 and r["opening"] == 0, f"Expected piers with open arches along the sides, observed {r}"
         assert r["kaaba"] == loaded.ev("B.STONE") and r["outside"] == 0, f"The Saee should stand beside the Kaaba in the courtyard, observed {r}"
 
