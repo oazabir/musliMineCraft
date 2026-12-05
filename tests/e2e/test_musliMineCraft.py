@@ -4803,18 +4803,22 @@ class TestSaee:
           return {crown:h(30,15,3),top:h(30,16,9),ends:h(30,16,44),inner:h(38,15,3),
                   strip:h(38,14,3),band:h(36,14,4),stripEnd:h(37,14,25),stripFar:h(38,14,20),ceiling:h(33,14,3),
                   lane:h(38,0,20),path:h(37,0,20),beside:h(41,0,20),
+                  midLine:h(38,0,3),midPath:h(37,0,3),midEdge:h(38,0,8),midOuter:h(38,0,9),
                   hill:h(38,1,36),rail:h(38,-4,41),pier:h(30,1,8),
                   gold:[h(38,13,36),h(38,12,36),h(30,1,8),h(45,3,3),h(30,7,3)]}})()""")
         green = loaded.ev("B.GREEN")
         gold = loaded.ev("B.GOLD")
+        marble = loaded.ev("B.MARBLE")
         assert r["crown"] == green and r["top"] == green and r["ends"] == green and r["inner"] != green, \
             f"Expected one green crown along the roof, observed {r}"
         assert r["strip"] == green and r["band"] == green and r["ceiling"] != green, \
             f"Expected green lights over the middle of the ceiling, observed {r}"
         assert r["stripEnd"] != green and r["stripFar"] != green, \
             f"Expected the green lights to stop at the middle and leave the rest of the ceiling plain, observed {r}"
-        assert r["lane"] == green and r["beside"] != green and r["path"] != green, \
-            f"Expected the strip's narrow light line on the ground under it, observed {r}"
+        assert r["lane"] == marble and r["path"] == marble and r["beside"] == marble, \
+            f"Expected plain marble down the lane beyond the green middle, observed {r}"
+        assert r["midLine"] == green and r["midPath"] == loaded.ev("B.PATH") and r["midEdge"] == green and r["midOuter"] == marble, \
+            f"Expected the green tiles to run only midway between the two hills, observed {r}"
         assert all(v != green for v in [r["hill"], r["rail"], r["pier"], r["beside"], r["ceiling"]]), \
             f"Expected no green on the rock, the rail or the marble, observed {r}"
         assert all(v != gold for v in r["gold"]), f"Expected no gold inside the hall, observed {r}"

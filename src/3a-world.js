@@ -394,8 +394,9 @@ function haramSaee(lx,y,lz){
   if(court>SAEE_TRENCH-1&&court<=SAEE_TRENCH)return y===-4?B.LATTICE:y===-5?B.LIMEP:B.AIR;
   if(court<=SAEE_TRENCH)return y===-5?B.STONE:B.AIR;
  }
- /* the floor: the rock's buried base, the trench's mouth, the green line of the running lane, the round paving */
- if(y===0)return court<=SAEE_FOOT?B.STONE:court<=SAEE_TRENCH?B.AIR:lx===38?B.GREEN:(lx>=37&&lx<=39||court<=SAEE_PAVE)?B.PATH:B.MARBLE;
+ /* the floor: the rock's buried base, the trench's mouth, the round paving, and only midway between
+    the two hills the green lane of the run, so the tiles mark just the middle stretch like the real hall */
+ if(y===0)return court<=SAEE_FOOT?B.STONE:court<=SAEE_TRENCH?B.AIR:court<=SAEE_PAVE?B.PATH:az>SAEE_MID?B.MARBLE:lx===38?B.GREEN:lx>=37&&lx<=39?B.PATH:B.MARBLE;
  /* the rail at the rim: a two-course fence right round the pit's mouth on the court's paving, so nobody
     steps from the court down into the trench; the green running lane stops at it */
  if(y>0&&y<=2&&az>=30&&az<SAEE_EZ-1&&court>=SAEE_TRENCH&&court<=SAEE_PAVE)return y===1?B.LATTICE:B.LIMEP;

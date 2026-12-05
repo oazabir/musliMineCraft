@@ -363,3 +363,15 @@ Change: the ceiling over the hall's middle (local `|z|` within `SAEE_MID` 8 of 4
 Test: `test_the_masaa_runs_its_green_middle_and_walks_its_sides` replaces `test_the_masaa_walks_its_middle_and_runs_its_sides`: it reads the seeded crowd, then sets everyone in the middle and everyone at ±20 blocks and reads the running, the walking, the legs and the arms each time; `test_the_green_crown_and_ceiling_strip_light_the_masaa` now reads the band across the middle and that the strip stops at the middle.
 
 Future: the green lights cover the middle of the lane only, so the rest of the ceiling stays lime; the crowd can still clip the arcade piers at the lane's edges.
+
+## 2026-12-05: Keep the green tiles midway between the hills of the Masaa
+
+Keywords: haram, Saee, Masaa, Safa, Marwa, green, tiles, green tiles, midway, middle, floor, marble, PATH, GREEN, SAEE_MID, haramSaee, test_the_green_crown_and_ceiling_strip_light_the_masaa, issue 11
+
+Context: the green paved lane (the `B.GREEN` line and the `B.PATH` band at lx 37..39) ran the whole 44 blocks from Safa to Marwa, so the green carpet reached both round courts instead of only the middle stretch under the lights where the people run, unlike the real hall.
+
+Change: `haramSaee`'s floor line now paints the green line and its patterned paving only under the lit middle (`az <= SAEE_MID`); beyond it the lane is plain `B.MARBLE`, and the round paving round the two hills still wins at `court <= SAEE_PAVE`. The green tiles now sit midway between the two hills, exactly where the ceiling strip and the running zone already are.
+
+Test: `test_the_green_crown_and_ceiling_strip_light_the_masaa` now reads `lane`/`path` at 20 blocks out as plain marble and adds `midLine`/`midPath`/`midEdge` (green at |z| 3 and 8) and `midOuter` (marble at 9), so both the middle and its edge are pinned.
+
+Future: the green zone's edge is a hard line; a soft transition or a second strip of tiles near each court could follow if the hall wants more green light.
