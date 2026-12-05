@@ -299,3 +299,15 @@ Change: `saeeRock` replaces the hand-written terraces. Each hill's widest course
 Test: the court test reads the rock in the ground course, a wide skirt at radius 4 and the summit clearing at y 9; the green test reads the ceiling strip and its single line on the floor with nothing else green on the rock, rail or marble; the map-pin test samples the roof beside the strip.
 
 Future: the strip is plain green tile because the world has no light propagation; a glowing green block would let the marble under it take the tint instead of a painted line.
+
+## 2026-12-05: Give the Masaa its own people, walking its middle and running its sides
+
+Keywords: haram, Saee, Masaa, people, crowd, pilgrims, walkers, runners, green light strip, lane, SAEE_CROWD, saeeDraw, saeeCrowdReady, drawBotFig, HARAM_CROWD, __saeeCrowd, test_the_masaa_walks_its_middle_and_runs_its_sides, issue 11
+
+Context: the tall hall between Safa and Marwa was an empty corridor: the only figures in the Haram circled the Kaaba in the tawaf crowd, so walking the Masaa felt like walking a museum, not the busiest path of the pilgrimage.
+
+Change: `SAEE_CROWD` holds twenty people in the hall, seeded once from `SEED+1517` and drawn each frame by `saeeDraw` right after `haramDraw`. Eight walk slowly down the middle under the green ceiling strip (within a block of the lane's centre, 1.0-1.4 blocks a second), twelve run along its sides in six lanes at 2.5, 3.5 and 4.5 blocks from the centre (2.5-3.4 blocks a second, arms pumping). Everyone ping-pongs between the two courts, turning round at the hills like the pilgrims do, skips every other figure past 24 blocks and is cut by the figure buffer like the tawaf crowd. A `__saeeCrowd` test hook reports the crowd.
+
+Test: `test_the_masaa_walks_its_middle_and_runs_its_sides` draws the crowd with the player in the lane and reads eight walkers inside the middle, twelve runners on the sides faster than the walkers, every figure inside the hall, and walking legs in the middle against running legs and swinging arms on the sides.
+
+Future: the crowd passes through the player and can clip the rail or the arcade piers at its lanes' edges; a world's people could also join the hall from the two courts, and the crowd is seeded from SEED, so a world rebuilt with a new seed needs `saeeCrowdReady` reset the same way the tawaf crowd does.

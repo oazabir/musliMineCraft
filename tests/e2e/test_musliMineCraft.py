@@ -4710,6 +4710,27 @@ class TestSaee:
             f"Expected no green on the rock, the rail or the marble, observed {r}"
         assert all(v != gold for v in r["gold"]), f"Expected no gold inside the hall, observed {r}"
 
+    def test_the_masaa_walks_its_middle_and_runs_its_sides(self, started):
+        g = started
+        r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');player.x=l.x+38.5;player.y=l.y0+1;player.z=l.z+.5;updateCamera();
+          botN=0;saeeCrowdReady=false;saeeDraw();
+          const c=__saeeCrowd(),w=[],run=[];
+          for(let i=0;i<c.n;i++)(c.runs[i]?run:w).push(i);
+          const drawn=c.ph.map((v,i)=>v>0?i:-1).filter(i=>i>=0),drun=drawn.filter(i=>c.runs[i]),dwalk=drawn.filter(i=>!c.runs[i]);
+          return {n:c.n,walk:w.length,run:run.length,
+                  wmid:Math.max(...w.map(i=>Math.abs(c.ox[i]))),rmid:Math.min(...run.map(i=>Math.abs(c.ox[i]))),
+                  whi:Math.max(...w.map(i=>c.sp[i])),rlo:Math.min(...run.map(i=>c.sp[i])),
+                  drawn:drawn.length,drun:drun.length,dwalk:dwalk.length,
+                  across:drawn.length?Math.max(...drawn.map(i=>Math.abs(c.x[i]-(l.x+38.5)))):0,
+                  along:drawn.length?Math.max(...drawn.map(i=>Math.abs(c.z[i]-(l.z+.5)))):0,
+                  legs:drun.every(i=>c.leg[i]===1)&&dwalk.every(i=>c.leg[i]===.5),
+                  arms:drun.every(i=>c.arm[i]>0)}})()""")
+        assert r["n"] == 20 and r["walk"] == 8 and r["run"] == 12, f"Expected eight walkers and twelve runners in the Masaa, observed {r}"
+        assert r["wmid"] <= 1 and r["rmid"] >= 2, f"Expected the walkers down the middle and the runners along the sides, observed {r}"
+        assert r["whi"] < 1.6 and r["rlo"] > 2.2, f"Expected the middle to walk and the sides to run, observed {r}"
+        assert r["drawn"] > 0 and r["across"] < 5 and r["along"] < 29, f"Expected the people inside the hall, observed {r}"
+        assert r["dwalk"] and r["drun"] and r["legs"] and r["arms"], f"Expected walking middle and running sides with swinging arms, observed {r}"
+
     def test_the_masaa_opens_onto_the_mataf_through_its_arcade(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
           return {bay:h(30,1,3),lane:h(36,1,0),head:h(30,7,3),band:h(30,9,3),glass:h(30,10,3),
