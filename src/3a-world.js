@@ -372,6 +372,12 @@ function haramHotel(lx,y,lz){
    you walk in from the court between its piers. Each end holds an open round court with the rocky
    hill of Safa or Marwa, railed off so nobody can climb it; its one green marker is the crown */
 const SAEE_EZ=44,SAEE_X0=30,SAEE_X1=46,SAEE_TOP=14,SAEE_PAVE=6.4;
+/* the trench round each hill: the rock's foot is inset to SAEE_FOOT, the pit runs out to SAEE_TRENCH five deep,
+   the rail rings the rock at the pit's floor and a low fence rings the pit's rim so nobody steps in */
+const SAEE_FOOT=3,SAEE_TRENCH=5;
+/* the green middle of the hall: between the two courts the ceiling is lit green over the lanes, and
+   only there do the people break into their run */
+const SAEE_MID=8;
 const saeeCourt=(lx,az)=>Math.hypot(lx-38,az-36);
 /* Safa and Marwa are broad rock mounds: their widest course is the ground itself, so each hill starts
    under the floor and steps up to a low summit; the court's rail keeps everyone off the rock */
@@ -381,10 +387,25 @@ function haramSaee(lx,y,lz){
  if(lx<SAEE_X0||lx>SAEE_X1||az>SAEE_EZ)return -1;
  const edge=lx<=SAEE_X0+1||lx>=SAEE_X1-1||az>=SAEE_EZ-1;
  const court=saeeCourt(lx,az);
- /* the floor: the rock's buried base, the green light line of the running lane, the round paving */
- if(y===0)return court<=5?B.STONE:lx===38?B.GREEN:(lx>=37&&lx<=39||court<=SAEE_PAVE)?B.PATH:B.MARBLE;
+ /* the trench: a pit two blocks wide and five deep dug round each hill's foot, so the rock rises out of it;
+    the rail rings the rock at the pit's floor and the raw ground walls the pit in */
+ if(y<0&&az>30&&az<SAEE_EZ-1){
+  if(court<=SAEE_FOOT)return y>=-5?B.STONE:-1;
+  if(court>SAEE_TRENCH-1&&court<=SAEE_TRENCH)return y===-4?B.LATTICE:y===-5?B.LIMEP:B.AIR;
+  if(court<=SAEE_TRENCH)return y===-5?B.STONE:B.AIR;
+ }
+ /* the floor: the rock's buried base, the trench's mouth and the round paving are all it carries;
+    the lane between the two hills is plain marble, but the whole run between the two green
+    checkpoints is green, so the pace changes are drawn on the ground */
+ if(y===0)return court<=SAEE_FOOT?B.STONE:court<=SAEE_TRENCH?B.AIR:court<=SAEE_PAVE?B.PATH:az<=SAEE_MID?B.GREEN:B.MARBLE;
+ /* the rail at the rim: a two-course fence right round the pit's mouth on the court's paving, so nobody
+    steps from the court down into the trench; the green running lane stops at it */
+ if(y>0&&y<=2&&az>=30&&az<SAEE_EZ-1&&court>=SAEE_TRENCH&&court<=SAEE_PAVE)return y===1?B.LATTICE:B.LIMEP;
  /* the roof, open over each round end court, with the green light strip down the lane and the crown */
- if(y===SAEE_TOP)return court<=6.6?B.AIR:lx>=37&&lx<=38?B.GREEN:B.LIMEP;
+ /* the ceiling: a few green light strips down the middle of the lane (three of them overhead),
+    plain lime panels between them and beyond them toward the two courts; the strips are cut from
+    the glowing green light so they shed their light over the run rather than just paint it */
+ if(y===SAEE_TOP)return court<=6.6?B.AIR:az>SAEE_MID?B.LIMEP:lx>=35&&lx<=36||lx>=38&&lx<=39||lx>=41&&lx<=42?B.GLOW:B.LIMEP;
  if(y===SAEE_TOP+1)return edge?B.GREEN:B.AIR;
  if(y===SAEE_TOP+2)return edge?B.GREEN:-1;
  if(y>SAEE_TOP+2||y<1)return -1;
@@ -405,7 +426,6 @@ function haramSaee(lx,y,lz){
     and a lantern hanging into the open court from the roof */
  if(az>30&&az<SAEE_EZ-1){
   if(court<=1&&y>=11)return y===13?B.LIMEP:B.LANTERN;
-  if(court>5.3&&court<=6.3)return y===2?B.LATTICE:y===1?B.LIMEP:B.AIR;
   const top=saeeRock(court);
   return top&&y<=top?B.STONE:B.AIR;
  }
@@ -443,6 +463,8 @@ function haram(l,lx,y,lz){
  const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az);
  /* the Saee comes before the gates: the east gates open onto its gallery, not through it */
  const saee=haramSaee(lx,y,lz);if(saee>=0)return saee;
+ /* below the floor only the Saee's trench and the hills' bases are cut, nothing else reaches down */
+ if(y<0)return -1;
  const gate=haramGate(lx,y,lz);if(gate>=0)return gate;
  const hotel=haramHotel(lx,y,lz);if(hotel>=0)return hotel;
  const ring=haramRing(lx,y,lz);if(ring>=0)return ring;
@@ -514,7 +536,7 @@ const LMT={
  orchard:{fn:orchard,p:()=>({hx:14,hz:11,h:7})},
  vineyard:{fn:vineyard,p:()=>({hx:15,hz:11,h:5})},
  flowers:{fn:flowers,p:()=>({hx:10,hz:10,h:5,ymin:-1})}
- ,haram:{fn:haram,p:()=>({hx:96,hz:75,h:47,top:47,ymin:0})},
+ ,haram:{fn:haram,p:()=>({hx:96,hz:75,h:47,top:47,ymin:-5})},
  landmarks:{fn:()=>-1,p:()=>({hx:15,hz:26,h:8,y0:16,ymin:0})},
  burj:{fn:burjKhalifa,p:()=>({hx:23,hz:27,h:63,top:63,y0:15,ymin:0})},
  sail:{fn:burjAlArab,p:()=>({hx:18,hz:42,h:63,top:63,y0:15,ymin:-2})},

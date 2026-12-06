@@ -35,10 +35,10 @@ svg.i.s{fill:none;stroke:currentColor;stroke-width:7;stroke-linecap:round;stroke
 .desk #cross.on{display:block}
 #mgHint{position:absolute;left:50%;bottom:calc(var(--sb) + 94px);transform:translateX(-50%);display:none;background:rgba(8,61,68,.9);color:#fff;border:2px solid var(--gold);border-radius:5px;padding:7px 12px;font-weight:800;font-size:14px;z-index:5;pointer-events:none;white-space:nowrap}#mgHint.on{display:block}
 #hud{position:absolute;left:0;top:0;right:0;padding:calc(var(--st) + 8px) calc(var(--sr) + 10px) 0 calc(var(--sl) + 10px);pointer-events:none;display:flex;flex-direction:column;gap:8px;align-items:center}
-#hud>*{pointer-events:auto}
+#hud button,#hud .chip,#hud #drawer{pointer-events:auto}
 #prayerHud{pointer-events:none;max-width:100%;padding:4px 8px;color:#fff8e8;background:#26251dec;font-size:13px;text-align:center;border:1px solid #aa9570}
 #prayerHud.urgent{color:#ffe1a1;background:#542c21}#prayerBar{width:100%;height:8px;accent-color:#63bb82}
-#map{position:absolute;left:calc(var(--sl) + 10px);top:calc(var(--st) + 8px);width:122px;height:100px;padding:4px;z-index:4}
+#map{position:absolute;left:calc(var(--sl) + 10px);top:calc(var(--st) + 8px);width:122px;height:100px;padding:4px;z-index:4;display:flex;align-items:center;justify-content:center}
 #map canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
 #liftControls{position:absolute;right:calc(var(--sr) + 10px);top:32%;display:grid;gap:6px;padding:8px;border-radius:16px;background:linear-gradient(180deg,rgba(12,52,58,.93),rgba(6,30,35,.93));border:2px solid var(--gold);box-shadow:0 8px 22px rgba(0,0,0,.38);min-width:140px}#liftControls[hidden]{display:none}
 #liftControls .liftHead{font:800 10px/1.2 system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#ffe6ac;text-align:center;padding:1px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -283,6 +283,24 @@ body.touch #con{bottom:calc(var(--sb) + 226px)}
 @media (min-width:900px) and (min-height:560px){#wworlds{position:fixed;right:calc(var(--sr) + 18px);top:50%;transform:translateY(-50%);width:min(300px,30vw);margin:0}#wlist{max-height:min(56vh,420px)}}
 @media (max-width:899px){#wworlds{margin-top:6px;padding:4px 6px}#wworlds h3{font-size:12px;margin:0 0 3px}#wlist{flex-direction:row;overflow-x:auto;overflow-y:hidden;max-height:44px;gap:4px}.wrow{flex:0 0 auto;max-width:210px;min-height:38px;padding:3px 7px}.wrow em{display:none}#wfeat{display:none}}
 @media (max-height:520px){#wworlds{margin-top:3px}#wlist{max-height:40px}}
+#ctxchips{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
+#btnMore{display:none}
+#map svg.mp{display:none;width:20px;height:20px;color:var(--gold)}
+#drawer{position:fixed;z-index:46;display:none;flex-direction:column;gap:8px;padding:12px;background:#f1e0b7;border:3px solid var(--ui-edge);box-shadow:inset 0 0 0 2px var(--ui-light),0 6px 18px #1d181566;color:#302820;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#drawer:not([hidden]){display:flex}
+#drawerTop{display:flex;flex-direction:column;gap:6px}
+#drawerTop:empty{display:none}
+#drawerHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#drawerHead b{font:800 20px Georgia,serif;color:var(--deep)}
+#drawerClose{width:40px;height:40px;min-height:0;padding:0;background:#e4cc9b;border:2px solid #a1875c;color:#302820;font-size:15px;font-weight:800}
+#drawer #mission{padding:4px 8px;gap:2px 6px;min-height:0}
+#drawer #prayerHud:not([hidden]){display:flex;flex-direction:column;gap:2px;background:#2f3a34;color:#f6e8c6;border:1px solid #a88a53;padding:4px 8px;font-size:12px}
+.mrow{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 10px;background:#e4cc9b;border:2px solid #a1875c;color:#302820;font-size:15px;font-weight:800;text-align:left;box-shadow:inset 0 1px #fff7}
+.mrow svg{width:20px;height:20px;flex:0 0 20px;color:var(--teal)}
+.mrow b{flex:1;font-weight:800}
+.mrow:active{transform:translateY(1px)}
+@media (max-width:520px){#top{padding-left:0;gap:5px}#map{position:static;width:44px;height:44px;min-width:44px;padding:0;z-index:auto}#map canvas,#map span{display:none}#map svg.mp{display:block;color:#ffe08a}#btnQuest,#btnSet{display:none}#btnMore{display:flex;flex:0 0 44px;width:44px;height:44px;padding:0;justify-content:center;align-items:center}#btnMore svg{width:22px;height:22px}#clock{background:none;border:0;box-shadow:none;text-shadow:none;padding:0 1px;min-height:0;font-size:13px;color:#fff8e8}#mission{padding:5px 9px;gap:2px 7px}#mission.min{padding:3px 8px}#mission.min .mt,#mission.min .mc{font-size:14px}#mission.min .btn.sm{min-height:32px;padding:3px 10px;font-size:13px}#mission.min .mtog{width:30px;height:30px;flex-basis:30px;font-size:15px}#drawer{left:8px;right:8px;bottom:calc(var(--sb) + 8px);max-height:62vh}}
+@media (orientation:landscape) and (max-height:480px){#hud{left:0;right:auto;bottom:0;width:calc(56px + var(--sl));padding:calc(var(--st) + 6px) 0 calc(var(--sb) + 6px) calc(var(--sl) + 4px);align-items:stretch;gap:0;background:linear-gradient(90deg,#083d44f0,#083d44d8);border-right:2px solid var(--ui-edge)}#hud::after{content:"";position:absolute;right:0;top:0;width:4px;height:calc(var(--mp,0)*100%);background:var(--emerald)}#top{flex-direction:column;width:48px;max-width:none;align-items:stretch;gap:4px;padding:0}#top>*{flex:0 0 auto;width:48px;min-width:0;height:46px;min-height:0;padding:1px 0;justify-content:center}#top .chip{flex-direction:column;gap:1px;font-size:10px;border-width:2px}#rank{display:none}#btnQuest,#btnSet{display:none}#btnMore{display:flex;flex-direction:column}#btnInventory{font-size:10px}#clock{background:none;border:0;box-shadow:none;text-shadow:none;font-size:11px;padding:0;margin:0;height:auto;min-height:0;color:#fff8e8}#map{position:static;width:48px;height:46px;padding:0;z-index:auto}#map canvas,#map span{display:none}#map svg.mp{display:block;color:var(--gold)}#prayerHud,#mission{display:none}#ctxchips{position:fixed;right:calc(var(--sr) + 8px);top:calc(var(--st) + 8px);width:auto;max-width:46vw;align-items:flex-end;gap:6px;z-index:22}#mchips{width:auto;max-width:none;justify-content:flex-end}#drawer{left:calc(var(--sl) + 56px);top:0;bottom:0;width:min(258px,54vw);max-height:none;border-left:0;border-top:0;border-bottom:0}#drawer #mission{display:flex}#drawer #prayerHud:not([hidden]){display:flex}#joy{left:calc(var(--sl) + 66px)}}
 </style>
 </head>
 <body>
@@ -324,30 +342,42 @@ body.touch #con{bottom:calc(var(--sb) + 226px)}
 <symbol id="quest" viewBox="0 0 100 100"><path d="M50 6C32 6 19 19 19 37c0 23 31 57 31 57s31-34 31-57C81 19 68 6 50 6zm0 44a13 13 0 1 1 0-26 13 13 0 0 1 0 26z" fill="currentColor"/></symbol><symbol id="gear" viewBox="0 0 100 100"><circle cx="50" cy="50" r="22" fill="none" stroke="currentColor" stroke-width="12"/><circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" stroke-width="12" stroke-dasharray="12 12.9"/></symbol>
 <symbol id="plus" viewBox="0 0 100 100"><rect x="14" y="14" width="72" height="72" rx="10" class="s"/><path d="M50 32v36M32 50h36" class="s"/></symbol>
 <symbol id="pick" viewBox="0 0 100 100"><path d="M18 40a40 40 0 0 1 64 0M50 28v62" class="s"/></symbol>
+<symbol id="dots" viewBox="0 0 100 100"><circle cx="22" cy="50" r="9"/><circle cx="50" cy="50" r="9"/><circle cx="78" cy="50" r="9"/></symbol>
 </svg>
 <div id="app" class="desk pre">
 <canvas id="gl" tabindex="0"></canvas>
 <div id="cross"></div>
 <div id="mgHint">Aim with mouse · Hold left click: fire · Right click: leave</div>
 <div id="tags"></div>
-<button id="map" aria-label="Expand world map" aria-haspopup="dialog" aria-controls="worldMap"><canvas id="mapCanvas" width="120" height="96"></canvas><span>Map</span></button>
 <dialog id="worldMap" aria-labelledby="mapTitle"><header><h2 id="mapTitle">World map</h2><button class="btn alt sm" id="mapClose" autofocus>Close map</button></header>
 <div class="mapLayout"><div id="mapChart"><canvas id="worldCanvas" width="384" height="384" aria-label="Terrain and player position"></canvas><div id="mapPins"></div><span class="mapNorth" aria-hidden="true">↑ N</span></div><div id="mapPlaces" aria-label="Travel destinations"></div></div></dialog>
 <div id="hud">
  <div id="top">
+  <button id="map" aria-label="Expand world map" aria-haspopup="dialog" aria-controls="worldMap"><canvas id="mapCanvas" width="120" height="96"></canvas><svg class="i mp" aria-hidden="true"><use href="#quest"/></svg><span>Map</span></button>
   <button class="chip" id="btnStats" aria-label="My skills"><svg class="i"><use href="#star5"/></svg><span id="starN">0</span><span id="rank">Apprentice</span></button>
   <div class="chip" id="clock">Dhuhr</div>
   <button class="chip" id="btnQuest" aria-label="Quests"><svg class="i"><use href="#quest"/></svg></button>
   <button class="chip" id="btnInventory" aria-haspopup="dialog" title="Block inventory (E)">Blocks</button>
   <button class="chip" id="btnSet" aria-label="Settings"><svg class="i"><use href="#gear"/></svg></button>
+  <button class="chip" id="btnMore" aria-label="More" aria-haspopup="true" aria-expanded="false"><svg class="i"><use href="#dots"/></svg></button>
  </div>
  <div id="prayerHud" hidden><span id="prayerStatus"></span><progress id="prayerBar" aria-label="Prayer progress" max="30" value="0" hidden></progress></div>
 <div id="mission"></div>
- <div class="chip" id="joinchip"></div>
- <div class="chip" id="gzchip" role="status"></div>
- <button class="chip" id="liftChip" type="button" hidden aria-label="Elevator floors"></button>
- <button class="chip" id="heliChip" type="button" hidden></button>
- <div id="mchips"><button class="chip" id="btnPass" aria-label="Museum Passport">Passport</button><div class="chip" id="floorchip"></div></div>
+ <div id="ctxchips">
+  <div class="chip" id="joinchip"></div>
+  <div class="chip" id="gzchip" role="status"></div>
+  <button class="chip" id="liftChip" type="button" hidden aria-label="Elevator floors"></button>
+  <button class="chip" id="heliChip" type="button" hidden></button>
+  <div id="mchips"><button class="chip" id="btnPass" aria-label="Museum Passport">Passport</button><div class="chip" id="floorchip"></div></div>
+ </div>
+ <div id="drawer" hidden aria-label="More">
+  <div id="drawerHead"><b>More</b><button id="drawerClose" type="button" aria-label="Close the menu">&#10005;</button></div>
+  <div id="drawerTop"></div>
+  <button class="mrow" id="drQuest" type="button"><svg class="i"><use href="#quest"/></svg><b>Quests</b></button>
+  <button class="mrow" id="drPass" type="button"><svg class="i"><use href="#star5"/></svg><b>Passport</b></button>
+  <button class="mrow" id="drSet" type="button"><svg class="i"><use href="#gear"/></svg><b>Settings</b></button>
+  <button class="mrow" id="drCon" type="button"><b>Console</b></button>
+ </div>
 </div>
 <div id="uw"></div><button class="btn" id="helpout">Swim to shore</button>
 <div id="joy"><div id="knob"></div></div>

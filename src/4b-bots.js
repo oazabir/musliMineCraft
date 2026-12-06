@@ -121,6 +121,7 @@ function botRespawn(b,nearX,nearZ,minD,maxD,y0,sector){
  }
  return false;
 }
+/* returns 1 when it arrived, 0 when it walked, -1 when the world blocked the step, -2 when the player did (wait, never jump) */
 function botStep(b,dt,tx,tz,sp){
  b.mvT+=dt;const dx=tx-b.x,dz=tz-b.z,d=Math.hypot(dx,dz);if(d<.15)return 1;
  const st=Math.min(sp*dt,d),nx=b.x+dx/d*st,nz=b.z+dz/d*st;
@@ -130,7 +131,9 @@ function botStep(b,dt,tx,tz,sp){
  const ny=walkY(nx,nz,b.y);
  if(ny<0||Math.abs(ny-b.y)>1.05)return -1;
  if(nearPlot(nx,nz,1)&&!nearPlot(b.x,b.z,1))return -1;
- if(Math.hypot(nx-player.x,nz-player.z)<3&&Math.hypot(nx-player.x,nz-player.z)<Math.hypot(b.x-player.x,b.z-player.z)&&Math.abs(ny-player.y)<3)return -1;
+ /* the player is not a wall to route around: a builder that would step into the player's space waits, and the
+    callers must not read that as being stuck, because a stuck builder is moved to another spot (issue #34) */
+ if(Math.hypot(nx-player.x,nz-player.z)<3&&Math.hypot(nx-player.x,nz-player.z)<Math.hypot(b.x-player.x,b.z-player.z)&&Math.abs(ny-player.y)<3){b.mvT=0;return -2}
  for(const o of bots)if(o!==b&&o.on&&Math.hypot(nx-o.x,nz-o.z)<.6&&Math.hypot(b.x-o.x,b.z-o.z)>Math.hypot(nx-o.x,nz-o.z))return -1;
  b.x=nx;b.z=nz;b.y+=(ny-b.y)*Math.min(1,dt*12);b.ph+=st*4;b.leg=1;
  return 0;
@@ -222,6 +225,7 @@ function tidyTick(b,dt){
  if(dd>near){
   const a=Math.atan2(b.z-s.z,b.x-s.x),tx=s.x+Math.cos(a)*(near-.6),tz=s.z+Math.sin(a)*(near-.6);
   const r=botStep(b,dt,tx,tz,2.2);
+  if(r===-2){b.t=0;return}
   if(r===-1||b.t>14){b.t=0;if(!botToSite(b))botEject(b)}
   return;
  }
@@ -258,7 +262,13 @@ function botTick(b,dt){
   const ix=Math.floor(b.x),iz=Math.floor(b.z),iy=Math.floor(b.y+.05),f=getAny(ix,iy,iz),h=getAny(ix,iy+1,iz);
   if((f&&(DEFS[f].solid||f===B.WATER))||(h&&(DEFS[h].solid||h===B.WATER)))botEject(b);
  }
- if(playing&&!(JB&&JB.bot===b)&&Math.abs(b.y-player.y)<3&&(b.x-player.x)**2+(b.z-player.z)**2<7.6){b.stk=0;botRespawn(b,player.x,player.z,8,20,undefined,b.i*1.047)}
+ /* a player who stands in a builder's body is walked out of, never jumped out of, and only on real contact: walking
+    up to a builder leaves it where it is instead of sending it 8-20 blocks away (issue #34) */
+ const pd=Math.hypot(b.x-player.x,b.z-player.z);
+ if(playing&&!(JB&&JB.bot===b)&&pd<1.1&&Math.abs(b.y-player.y)<3){
+  b.stk=0;const a=pd>.2?Math.atan2(b.z-player.z,b.x-player.x):b.i*1.047;
+  botStep(b,dt,player.x+Math.cos(a)*3.2,player.z+Math.sin(a)*3.2,1.8);return;
+ }
  b.stk+=dt;
  if(b.stk>3.5){if(b.mvT>2.5&&Math.hypot(b.x-b.pxs,b.z-b.pzs)<.6&&b.st!==BS.CELE)botUnstick(b);b.pxs=b.x;b.pzs=b.z;b.stk=0;b.mvT=0}
  if(b.idle>0)b.idle-=dt;
@@ -267,6 +277,7 @@ function botTick(b,dt){
   if(b.done.length>=2){tidyStart(b);return}
   b.pl-=dt;if(b.pl<=0){b.pl=.8;if(planSite(b))return}
   const r=botStep(b,dt,b.tx,b.tz,1.7);
+  if(r===-2)return;
   if(r!==0&&(b.t>.4||r===1)){
    b.idle=r===1?0.4+Math.random()*.8:.15;
    for(let k=0;k<6;k++){const a=Math.random()*6.283,d=5+Math.random()*10,x=b.x+Math.cos(a)*d,z=b.z+Math.sin(a)*d;if(!botJail(x,z)&&walkY(x,z,b.y)>=0){b.tx=x;b.tz=z;break}}
@@ -285,6 +296,7 @@ function botTick(b,dt){
   if(dd>4.2||Math.abs(c[1]-b.y)>4){
    const s=b.site,ax=cx-s.x,az=cz-s.z,l=Math.hypot(ax,az)||1,sx=cx+ax/l*2.2,sz=cz+az/l*2.2;
    const r=botStep(b,dt,sx,sz,2.1);
+   if(r===-2){b.t=0;return}
    if(r===-1||b.t>9){b.t=0;
     if(dd<7&&Math.abs(c[1]-b.y)<5){b.np=0}else{b.skip.push(c);b.ci++;if(Math.random()<.3&&!(JB&&JB.bot===b))botToSite(b)}}
    if(b.np>0)return;
@@ -355,7 +367,7 @@ const HARAM_CROWD=[];let haramCrowdReady=false;
 function haramDraw(){
  if(!playing)return;const l=fixedList().find(q=>q.t==='haram');if(!l)return;
  const dx=l.x-player.x,dz=l.z-player.z,lim=farFog+22;if(dx*dx+dz*dz>lim*lim)return;
- if(!haramCrowdReady){haramCrowdReady=true;const rnd=mulberry(SEED+913),TAU=Math.PI*2;
+ if(!haramCrowdReady){haramCrowdReady=true;HARAM_CROWD.length=0;const rnd=mulberry(SEED+913),TAU=Math.PI*2;
   for(let r=0;r<9;r++){const rad=6.5+r*2.65,n=Math.floor(TAU*rad/3.8),off=rnd()*TAU;
    for(let i=0;i<n;i++){const look=Object.assign({},BLOOK[Math.floor(rnd()*MAXB)]);
     if(look.m){look.dress=[.96,.95,.9];look.pants=[.9,.89,.84];look.sash=[.72,.71,.67]}
@@ -364,6 +376,9 @@ function haramDraw(){
   }
  }
  const tm=performance.now()*.001,lim2=farFog*farFog*1.1,eye=cam.e,fw=cam.fw,base=l.y0+1;
+ /* every crowd this frame shares one figure buffer and the tawaf ring alone can fill all of it, which emptied
+    the Masaa as soon as its people were drawn after it: while the Masaa is in sight the ring keeps them room */
+ const top=botGeo.length/7-(Math.hypot(player.x-l.x-38.5,player.z-l.z)<farFog*1.5?14000:0);
  const k={x:l.x+.5,y:l.y0+4.5,z:l.z+.5,yaw:0};
  if(botN+36*52<botGeo.length/7){part(k,0,0,0,3.54,3.54,3.54,[.055,.055,.055]);
   const band=l.y0+5.4,gold=[.83,.64,.22],dark=[.5,.33,.1],foot=[.73,.71,.65],low=base-k.y+.09;
@@ -379,36 +394,44 @@ function haramDraw(){
   const p=HARAM_CROWD[i],a=p.a-tm*p.sp+Math.sin(tm*.42+p.phase)*.035,r=p.r+Math.sin(tm*.7+p.phase)*.14,
    x=l.x+.5+Math.cos(a)*r,z=l.z+.5+Math.sin(a)*r;
   const vx=x-eye[0],vz=z-eye[2],d2=vx*vx+vz*vz;if(d2>lim2||vx*fw[0]+(base-eye[1])*fw[1]+vz*fw[2]<-3)continue;
-  if(d2>28*28&&i%2)continue;if(botN+720>botGeo.length/7)break;
+  if(d2>28*28&&i%2)continue;if(botN+720>top)break;
   const f=p.fig;f.x=x;f.y=base;f.z=z;f.yaw=-a+Math.sin(tm*.5+p.phase)*.09;f.ph=tm*4+p.phase;f.leg=.65+Math.sin(tm*.6+p.phase)*.12;
   drawBotFig(f);
  }
 }
-/* The Masaa's people: eight walk down its middle under the green light strip, twelve run along its
-   sides, and everyone turns back at the two courts like the pilgrims between Safa and Marwa */
+/* The Masaa's people: everyone walks its sides, but under the green lights over its middle they break
+   into a run, and everyone turns back at the two courts like the pilgrims between Safa and Marwa */
 const SAEE_CROWD=[];let saeeCrowdReady=false;
 function saeeDraw(){
  if(!playing)return;const l=fixedList().find(q=>q.t==='haram');if(!l)return;
  const dx=l.x-player.x,dz=l.z-player.z,lim=farFog+22;if(dx*dx+dz*dz>lim*lim)return;
- if(!saeeCrowdReady){saeeCrowdReady=true;const rnd=mulberry(SEED+1517);
+ const tm=performance.now()*.001,L=28.4;
+ /* a reset re-seeds the crowd rather than stacking a second copy of it on the first */
+ if(!saeeCrowdReady){saeeCrowdReady=true;SAEE_CROWD.length=0;const rnd=mulberry(SEED+1517);
   for(let i=0;i<20;i++){
-   const run=i>=8,n=run?i-8:i,
-    ox=run?(n%6<3?n%3+2.5:-n%3-2.5):(n%2?-.55:.55),
-    look=Object.assign({},BLOOK[Math.floor(rnd()*MAXB)]);
+   const look=Object.assign({},BLOOK[Math.floor(rnd()*MAXB)]);
    if(look.m){look.dress=[.96,.95,.9];look.pants=[.9,.89,.84];look.sash=[.72,.71,.67]}
-   const p={run,ox,sp:run?2.5+rnd()*.9:1+rnd()*.4,ph:rnd()*56.8,sw:rnd()*6.283};
+   const p={ox:(i%2?1:-1)*(.4+(i>>1)%5*.35),ws:1+rnd()*.4,rs:2.5+rnd()*.9,
+    s:rnd()*2*L-L,dir:rnd()<.5?1:-1,sw:rnd()*6.283,run:false,tm:0};
    p.fig={x:0,y:0,z:0,yaw:0,ph:0,leg:0,arm:0,st:BS.WANDER,look};SAEE_CROWD.push(p)}
  }
- const tm=performance.now()*.001,eye=cam.e,fw=cam.fw,base=l.y0+1,z0=l.z+.5,L=28.4,lim2=farFog*farFog*1.1;
+ const eye=cam.e,fw=cam.fw,base=l.y0+1,z0=l.z+.5,lim2=farFog*farFog*1.1;
  for(let i=0;i<SAEE_CROWD.length;i++){
-  const p=SAEE_CROWD[i];if(botN+720>botGeo.length/7)break;
-  const u=(tm*p.sp+p.ph)%(2*L),fwd=u<L?1:-1,
-   x=l.x+38.5+p.ox+Math.sin(tm*.5+p.sw)*.22,z=z0+(u<L?u:2*L-u)-L;
+  const p=SAEE_CROWD[i];
+  const dt=p.tm?Math.min(.1,tm-p.tm):0;p.tm=tm;
+  /* the green lights set the pace: they run under them and walk the sides beyond them */
+  p.run=Math.abs(p.s)<=SAEE_MID;
+  p.s+=p.dir*(p.run?p.rs:p.ws)*dt;
+  if(p.s>L){p.s=2*L-p.s;p.dir=-1}else if(p.s<-L){p.s=-2*L-p.s;p.dir=1}
+  const x=l.x+38.5+p.ox+Math.sin(tm*.5+p.sw)*.22,z=z0+p.s;
   const vx=x-eye[0],vz=z-eye[2],d2=vx*vx+vz*vz;
   if(d2>lim2||vx*fw[0]+(base+1-eye[1])*fw[1]+vz*fw[2]<-3)continue;
-  if(d2>24*24&&i%2)continue;
-  const f=p.fig;f.x=x;f.y=base;f.z=z;f.yaw=(fwd>0?Math.PI:0)+Math.sin(tm*.7+p.sw)*.06;
-  f.ph=tm*(p.run?7:4)+p.sw;f.leg=p.run?1:.5;f.arm=p.run?tm*9:0;
+  /* twenty people are cheap, so none of them is thinned out with distance (which popped half the lane's
+     walkers in and out at 24 blocks) and a short buffer skips a figure without stopping the others walking */
+  if(botN+560>botGeo.length/7)continue;
+  const f=p.fig;f.x=x;f.y=base;f.z=z;f.yaw=(p.dir>0?Math.PI:0)+Math.sin(tm*.7+p.sw)*.06;
+  /* the arm pumps with the stride, not a blur: a slow phase into drawBotFig's swing */
+  f.ph=tm*(p.run?7:4)+p.sw;f.leg=p.run?1:.5;f.arm=p.run?tm*.9+p.sw:0;
   drawBotFig(f);
  }
 }
@@ -476,7 +499,7 @@ function botPortrait(i){
  g.fillStyle='#a03a3a';g.fillRect(20,32,8,2);g.fillRect(18,31,2,2);g.fillRect(28,31,2,2);
  return portraits[i]=c.toDataURL();
 }
-window.__saeeCrowd=()=>({n:SAEE_CROWD.length,walk:SAEE_CROWD.filter(p=>!p.run).length,run:SAEE_CROWD.filter(p=>p.run).length,runs:SAEE_CROWD.map(p=>!!p.run),ox:SAEE_CROWD.map(p=>p.ox),sp:SAEE_CROWD.map(p=>p.sp),ph:SAEE_CROWD.map(p=>p.fig.ph),leg:SAEE_CROWD.map(p=>p.fig.leg),arm:SAEE_CROWD.map(p=>p.fig.arm),x:SAEE_CROWD.map(p=>p.fig.x),z:SAEE_CROWD.map(p=>p.fig.z)});
+window.__saeeCrowd=()=>({n:SAEE_CROWD.length,mid:SAEE_MID,walk:SAEE_CROWD.filter(p=>!p.run).length,run:SAEE_CROWD.filter(p=>p.run).length,runs:SAEE_CROWD.map(p=>!!p.run),s:SAEE_CROWD.map(p=>p.s),dir:SAEE_CROWD.map(p=>p.dir),ox:SAEE_CROWD.map(p=>p.ox),sp:SAEE_CROWD.map(p=>p.run?p.rs:p.ws),ph:SAEE_CROWD.map(p=>p.fig.ph),leg:SAEE_CROWD.map(p=>p.fig.leg),arm:SAEE_CROWD.map(p=>p.fig.arm),x:SAEE_CROWD.map(p=>p.fig.x),z:SAEE_CROWD.map(p=>p.fig.z)});
 window.__botParts=i=>{const t=getBot(i),sv=[botN,t.x,t.y,t.z,t.yaw,t.st];botN=0;plog=[];t.x=t.y=t.z=0;t.yaw=0;t.st=BS.BUILD;drawBotFig(t);const r={verts:botN,parts:plog.slice(),name:t.name};plog=null;botN=sv[0];t.x=sv[1];t.y=sv[2];t.z=sv[3];t.yaw=sv[4];t.st=sv[5];return r};
 /* Search a chunk plus nine cells of overlap for a 10-by-10 water surface. */
 function fishPool(x0,z0,surface){
@@ -566,7 +589,7 @@ function botPick(o,d){
  return best?{bot:best,t:bt}:null;
 }
 /* ---- name tags (HTML labels positioned from 3D) ---- */
-let hudCk=0,hudBot=90,tagEls=null;const tagOrd=[];
+let hudCk=0,hudBot=90,hudSide=0,tagEls=null;const tagOrd=[];
 /* a builder's name is only worth reading at hand; farther tags covered the view and swallowed taps (issue #26) */
 const TAG_RANGE=12;
 /* inside the walled strip of the Open Air Prison: gzD is signed, so below 0 means inside (issue #27) */
@@ -575,7 +598,8 @@ function updateTags(){
  if(!tagEls){tagEls=[];const box=$('tags');for(let i=0;i<MAXB;i++){const d=document.createElement('div');d.className='ntag';d.innerHTML='<span><img class="pt" alt=""><i></i></span><button class="hb">Help build</button>';
   d.querySelector('button').onclick=e=>{e.stopPropagation();openBotCard(bots[i])};d.style.display='none';box.appendChild(d);
   d.firstChild.firstChild.src=botPortrait(i);tagEls.push({d,s:d.firstChild.lastChild,b:d.lastChild,txt:'',hb:false,shown:false,i,x:0,y:0,ty:0,h:26,w:150,wd:true,chip:false,dist:0,cand:false,px:-9999,py:-9999,op:1})}}
- if(--hudCk<=0){hudCk=20;const hb=$('hud').getBoundingClientRect();hudBot=hb.bottom+4}
+ if(--hudCk<=0){hudCk=20;const hb=$('hud').getBoundingClientRect(),land=$('app').classList.contains('hudLand');
+  hudBot=land?0:hb.bottom+4;hudSide=land?hb.right+4:0}
  let nv=0,hbBest=-1,hbD=1e9;
  for(let i=0;i<MAXB;i++){
   const t=tagEls[i],b=bots[i];let show=false;
@@ -583,7 +607,7 @@ function updateTags(){
    const dist=Math.hypot(b.x-player.x,b.z-player.z);
    if(dist<TAG_RANGE){const p=project(b.x,b.y+2.25,b.z);
     if(p){const x=(p[0]*.5+.5)*vw,y=(.5-p[1]*.5)*vh;
-     if(x>-60&&x<vw+60&&y>hudBot+26&&y<vh+30){
+     if(x>hudSide-60&&x<vw+60&&y>hudBot+26&&y<vh+30){
       show=true;t.x=x;t.y=y;t.dist=dist;
       t.cand=b.st===BS.BUILD&&dist<15&&!JB;
       if(t.cand&&dist<hbD){hbD=dist;hbBest=i}

@@ -91,7 +91,7 @@ function startMission(i,clear){
  }
  rebuildGhost();updateMissionUI();buildHotbar();
 }
-let missionMin=false;
+let missionMin=false,missionUser=false;
 const missionCount=()=>ghostCells.reduce((n,g)=>n+(getAny(g[0],g[1],g[2])===g[3]?1:0),0);
 function checkMission(){
  if(S.mission>=MISSIONS.length)return;
@@ -147,10 +147,11 @@ function showMe(){
 }
 function updateMissionUI(){
  const el=$('mission');
- if(S.mission>=MISSIONS.length){el.classList.remove('min');el.innerHTML='<span class="mt">Free building</span><p class="md">All missions done! Build anything you can imagine.</p>';return}
+ if(S.mission>=MISSIONS.length){el.classList.remove('min');el.innerHTML='<span class="mt">Free building</span><p class="md">All missions done! Build anything you can imagine.</p>';$('hud').style.setProperty('--mp',1);return}
  const m=MISSIONS[S.mission],c=missionCount(),n=ghostCells.length;
  el.classList.toggle('min',missionMin);
+ $('hud').style.setProperty('--mp',n?Math.min(1,c/n):0);
  el.innerHTML=`<span class="mt">${m.name}</span><span class="mc">${c}/${n}</span><button class="btn alt sm" id="btnShow">Show me</button><button class="mtog" id="mtog" aria-label="${missionMin?'Show mission details':'Hide mission details'}">${missionMin?'+':'\u2212'}</button>
   <div class="bar"><i style="width:${c/n*100}%"></i></div><p class="md">${m.idea}</p>`;
- $('btnShow').onclick=showMe;$('mtog').onclick=()=>{missionMin=!missionMin;updateMissionUI()};
+ $('btnShow').onclick=showMe;$('mtog').onclick=()=>{missionMin=!missionMin;missionUser=true;updateMissionUI()};
 }

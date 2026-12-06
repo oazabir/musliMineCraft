@@ -541,8 +541,14 @@ class TestStartup:
         info = g.ev("""(()=>{const R=s=>{const e=document.querySelector(s);if(!e)return null;const cs=getComputedStyle(e);
             if(cs.display==='none'||cs.visibility==='hidden')return 'hidden';const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]};
             const o={vw:innerWidth,vh:innerHeight,hotbar:R('#hotbar')};
-            for(const s of ['#btnStats','#clock','#btnSet','#mission','#btnJump','#btnMode','#joy','#hotbar'])o[s]=R(s);return o})()""")
-        names = ["#btnStats", "#clock", "#btnSet", "#mission", "#hotbar"] + (["#btnJump", "#btnMode"] + ([] if vp[0] == "phone-landscape-844x390" else ["#joy"]) if vp[3] else [])
+            for(const s of ['#map','#btnStats','#clock','#btnSet','#btnInventory','#btnMore','#mission','#btnJump','#btnMode','#joy','#hotbar'])o[s]=R(s);return o})()""")
+        hud = g.ev("__hud()")
+        if hud["land"]:
+            names = ["#map", "#btnStats", "#clock", "#btnInventory", "#btnMore", "#hotbar"]
+        elif hud["phone"]:
+            names = ["#map", "#btnStats", "#clock", "#btnInventory", "#btnMore", "#mission", "#hotbar", "#btnJump", "#btnMode", "#joy"]
+        else:
+            names = ["#btnStats", "#clock", "#btnSet", "#mission", "#hotbar"] + (["#btnJump", "#btnMode", "#joy"] if vp[3] else [])
         hb = info["#hotbar"]
         problems = []
         for n in names:
@@ -572,7 +578,7 @@ class TestStartup:
         g.ev("input.jy=1")
         g.wait("Math.hypot(player.x-1024.5,player.z-1024.5)>1", "the player to walk a little", observe="[player.x,player.z]")
         g.ev("input.jy=0")
-        g.page.click("#btnSet")
+        _hud_open(g, "#btnSet", "#drSet")
         g.close_modal("ok")
         base = lambda u: u.split("?")[0].split("#")[0]   # the test boot adds ?e2e=fast to the game file
         extra = [u for u in g.requests if base(u) != base(GAME_URL) and not u.startswith(("data:", "blob:", "about:"))]
@@ -593,6 +599,21 @@ def _look_start(g):
         if g.ev("(a)=>{const e=document.elementFromPoint(a[0],a[1]);return !!e&&e.id==='gl'}", [x, y]):
             return x, y
     pytest.fail("Could not find a bare canvas point on the right side of the screen to start a look-drag")
+
+
+def _chip_shown(g, selector):
+    return g.ev("(s)=>{const e=document.querySelector(s);return !!e&&e.getClientRects().length>0}", selector)
+
+
+def _hud_open(g, chip, row):
+    """Open a card from its HUD chip, or on a phone from the same row of the ⋯ menu."""
+    if _chip_shown(g, chip):
+        g.page.locator(chip).tap()
+        return
+    g.page.locator("#btnMore").tap()
+    g.wait("!document.getElementById('drawer').hidden", "the phone menu to open",
+           observe="[document.getElementById('drawer').hidden, !!document.getElementById('btnMore')]")
+    g.page.locator(row).tap()
 
 
 def _flat_spot(g, x=1048.5, z=1027.5):
@@ -1122,7 +1143,7 @@ class TestSave:
         g.ev("setBlock(1040,24,1045,B.MARBLE,0);setBlock(1041,24,1045,B.GOLD,0)")
         before = g.ev(SAVED_STATE_JS)
         # no manual save: the game must save by itself soon after a change
-        g.wait(f"(async()=>{{const d=JSON.parse(localStorage.getItem(PROG_KEY)||'{{}}');return d.stars===8&&d.mission===1&&(await __e2e.idbChunks())>0}})()",
+        g.wait("(async()=>{const d=JSON.parse(localStorage.getItem(PROG_KEY)||'{}');return d.stars===8&&d.mission===1&&(await __e2e.idbChunks())>0})()",
                "the game to auto-save the new progress (progress record + edited chunks in IndexedDB)", timeout=10000, observe="[localStorage.getItem(PROG_KEY)&&localStorage.getItem(PROG_KEY).slice(0,160), PERSIST.dirty.size, PERSIST.ok]")
         g.page.reload(wait_until="commit")
         g.ready()
@@ -1261,7 +1282,7 @@ class TestBots:
         _wait_bots(g, 6, timeout=30000)
         assert g.ev("__stats().bots") == 6, f"Expected 6 bots on Auto, observed {g.ev('__stats().bots')}"
         for expect in ("low", "high", "auto"):
-            g.page.click("#btnSet")
+            _hud_open(g, "#btnSet", "#drSet")
             g.click("[data-a=gfx]")                      # Auto -> Low -> High -> Auto (card re-opens each time)
             g.wait(f"S.settings.gfx==='{expect}'", f"graphics to switch to {expect}", observe="S.settings.gfx")
             g.close_modal("ok")                          # bots only move while no card is open
@@ -1303,6 +1324,29 @@ class TestBots:
             __e2e.sim(()=>{if(++n%5===0){samples+=__e2e.live().length;for(const b of __e2e.badBots('walled'))if(bad.length<5)bad.push(b)}return bad.length>0},900);
             return {samples,bad}})()""")
         assert not res["bad"], f"Builders found inside solid blocks after {res['samples']} samples: {res['bad']}"
+
+    def test_a_builder_stays_put_when_the_player_walks_up_to_it(self, started):
+        """Walking up to a builder never moves it to another spot (issue #34): it keeps its ground, and no tick of its own moves it more than one step."""
+        g = started
+        _wait_bots(g, 3)
+        r = g.ev("""(()=>{
+            const b=bots.find(q=>q.on)||null;
+            if(!b)return{ok:false,why:'no builder around'};
+            if(!__e2e.standAt(b.x,b.y+1,b.z,8))return{ok:false,why:'no ground to stand on 8 blocks from the builder'};
+            const bx=b.x,bz=b.z,sx=player.x,sz=player.z,sy=player.y;
+            const ax=bx-sx,az=bz-sz,L=Math.hypot(ax,az)||1,tx=bx-ax/L*2,tz=bz-az/L*2;
+            let maxStep=0,lx=bx,lz=bz;
+            const keep=()=>{const s=Math.hypot(b.x-lx,b.z-lz);if(s>maxStep)maxStep=s;lx=b.x;lz=b.z};
+            for(let k=1;k<=20;k++){const u=k/20;
+              Object.assign(player,{x:sx+(tx-sx)*u,y:sy,z:sz+(tz-sz)*u,vx:0,vy:0,vz:0,hold:false});
+              for(let f=0;f<4;f++){stepBots(.1);keep()}}
+            for(let f=0;f<30;f++){stepBots(.1);keep()}   // and standing right beside it for 3 more seconds
+            return{ok:true,name:b.name,maxStep,on:b.on,x:b.x,z:b.z,bx,bz,d:Math.hypot(b.x-player.x,b.z-player.z)}})()""")
+        assert r["ok"], f"Test set-up: {r.get('why')}"
+        assert r["on"], f"{r['name']} was dropped while the player walked up to it"
+        assert r["maxStep"] < 0.6, (f"{r['name']} jumped {r['maxStep']:.2f} blocks in a single tick as the player came near "
+                                    f"(a builder walks at most 0.22 per tick): moved from {r['bx']:.1f},{r['bz']:.1f} "
+                                    f"to {r['x']:.1f},{r['z']:.1f} (issue #34)")
 
     def test_a_bot_walks_then_builds_and_finishes_a_real_structure(self, started):
         """A bot goes from wandering to building, finishes its template, and every block of that template really exists in the world."""
@@ -1657,7 +1701,7 @@ class TestWellbeingAndSettings:
     def test_sound_and_graphics_settings_survive_a_reload(self, started):
         """Turning sound off and graphics to Low in Settings is remembered after reloading the page."""
         g = started
-        g.page.click("#btnSet")
+        _hud_open(g, "#btnSet", "#drSet")
         g.click("[data-a=snd]")
         g.wait("S.settings.sound===false", "sound to switch off", observe="S.settings.sound")
         g.click("[data-a=gfx]")
@@ -1669,7 +1713,7 @@ class TestWellbeingAndSettings:
         g.ready()
         g.play()
         assert g.ev("[S.settings.sound,S.settings.gfx]") == [False, "low"], f"Settings lost after reload: {g.ev('S.settings')}"
-        g.page.click("#btnSet")
+        _hud_open(g, "#btnSet", "#drSet")
         g.wait("curModal && document.getElementById('panel').textContent.includes('Settings')", "the settings card", observe="document.getElementById('panel').textContent")
         txt = g.modal_text()
         assert "Sound: Off" in txt and "Graphics: Low" in txt, f"Settings card should show 'Sound: Off' and 'Graphics: Low', saw {txt[:100]!r}"
@@ -1733,7 +1777,9 @@ class TestSkyline:
 
     def test_mission_card_can_be_collapsed_and_expanded(self, started):
         g = started
-        g.ev("closeModal()")
+        g.ev("closeModal();missionMin=false;missionUser=true;updateMissionUI()")
+        g.wait("!document.getElementById('mission').classList.contains('min')", "the mission card to start expanded",
+               observe="document.getElementById('mission').className")
         g.page.click("#mtog")
         g.wait("document.getElementById('mission').classList.contains('min')", "the mission card to collapse", observe="document.getElementById('mission').className")
         g.page.click("#mtog")
@@ -2850,7 +2896,7 @@ class TestTidyUpMore:
         before = g.ev("botSaveState()")
         assert any(len(x) for x in before), "Test set-up: no builder finished a structure"
         g.ev("saveNow(true)")
-        g.wait(f"(()=>{{const d=JSON.parse(localStorage.getItem(PROG_KEY)||'{{}}');return JSON.stringify(d.bd)===JSON.stringify(botSaveState())}})()", "the record saved", observe="1")
+        g.wait("(()=>{const d=JSON.parse(localStorage.getItem(PROG_KEY)||'{}');return JSON.stringify(d.bd)===JSON.stringify(botSaveState())})()", "the record saved", observe="1")
         before = g.ev("botSaveState()")
         g.page.wait_for_timeout(800)
         g.page.reload(wait_until="commit")
@@ -2946,6 +2992,87 @@ class TestHudClearance:
                     pytest.fail(f"Expected {ks[i]} and {ks[j]} not to overlap at {vp[0]}, observed {a} and {b}")
         for k, b in r.items():
             assert b[0] >= -1 and b[2] <= vp[1] + 1 and b[3] <= vp[2] + 1, f"Expected {k} inside the screen at {vp[0]}, observed {b}"
+
+
+# =========================================================================== PHONE HUD
+class TestPhoneHud:
+    def test_portrait_top_row_and_one_line_mission(self, game):
+        """390x844: map, stars, plain prayer time, Blocks and ⋯ in one row over a one-line mission strip."""
+        g = game(("hud-390x844", 390, 844, True))
+        g.start()
+        r = g.ev("__hud()")
+        assert r["phone"] and not r["land"], f"Expected the portrait phone layout, observed {r}"
+        for k in ("map", "stats", "clock", "blocks", "more"):
+            assert r[k], f"Expected the {k} chip on a phone, observed {r}"
+        assert r["quest"] is None and r["set"] is None, f"Quests and Settings belong in the ⋯ menu, observed {r}"
+        xs = [r[k][0] for k in ("map", "stats", "clock", "blocks", "more")]
+        assert xs == sorted(xs), f"Expected one left-to-right row, observed {xs}"
+        assert r["more"][2] <= 390, f"Expected the row inside the screen, observed {r['more']}"
+        assert r["mission"], f"Expected the mission strip under the row, observed {r}"
+        assert max(r[k][3] for k in ("map", "stats", "clock", "blocks", "more")) < r["mission"][1], \
+            f"Expected the mission strip under the top row, observed {r}"
+        assert r["mission"][3] - r["mission"][1] <= 52, f"Expected a one-line mission strip, observed {r['mission']}"
+        assert g.ev("document.getElementById('mission').classList.contains('min')"), "The mission should start collapsed on a phone"
+        assert r["joy"] and r["mode"] and r["jump"] and r["hotbar"], f"Expected the touch controls, observed {r}"
+
+    def test_portrait_more_menu_lists_four_rows_and_closes_again(self, game):
+        """The ⋯ sheet lists Quests, Passport, Settings and Console, opens one, and closes outside."""
+        g = game(("hud-menu-390x844", 390, 844, True))
+        g.start()
+        g.page.locator("#btnMore").tap()
+        g.wait("!document.getElementById('drawer').hidden", "the ⋯ menu to open", observe="__hud()")
+        rows = g.ev("[...document.querySelectorAll('#drawer .mrow')].map(b=>b.id)")
+        assert rows == ["drQuest", "drPass", "drSet", "drCon"], f"Expected four rows, observed {rows}"
+        bottom = g.ev("document.getElementById('drawer').getBoundingClientRect().bottom")
+        assert bottom > 600, f"Expected the sheet at the bottom of a 844 tall screen, observed {bottom}"
+        g.page.locator("#drQuest").tap()
+        g.wait("curModal&&document.querySelectorAll('.qitem').length===6", "the quest list",
+               observe="document.getElementById('panel').textContent.slice(0,120)")
+        assert g.ev("document.getElementById('drawer').hidden"), "the menu should close when it opens a card"
+        g.close_modal("ok")
+        g.page.locator("#btnMore").tap()
+        g.wait("!document.getElementById('drawer').hidden", "the ⋯ menu to open again")
+        g.page.locator("#clock").tap()
+        g.wait("document.getElementById('drawer').hidden", "a tap outside to close the menu", observe="__hud()")
+
+    def test_portrait_mission_strip_lets_a_look_drag_through(self, game):
+        """The mission strip is text, not a dead zone: a drag over it turns the view instead of being swallowed."""
+        g = game(("hud-drag-390x844", 390, 844, True))
+        g.start()
+        pt = g.ev("""(()=>{const r=document.getElementById('mission').getBoundingClientRect();
+            for(let dx=16;dx<r.width-16;dx+=8){const x=r.left+dx,y=r.top+r.height/2;
+              const e=document.elementFromPoint(x,y);if(e&&e.id==='gl')return [x,y]}return null})()""")
+        assert pt, "Expected the mission strip to let a look-drag reach the canvas"
+        yaw0 = g.ev("player.yaw")
+        f = Fingers(g)
+        f.down(0, pt[0], pt[1])
+        f.move_many({0: (pt[0] + 110, pt[1] + 16)})
+        f.up_all()
+        g.wait("Math.abs(player.yaw-a)>0.05", "the view to turn", arg=yaw0, observe="[player.yaw,player.pitch]")
+
+    def test_landscape_is_a_left_rail_with_a_drawer(self, game):
+        """844x390: the HUD is a left rail with a drawer; the joystick, Place/Break, Jump and hotbar stay controls."""
+        g = game(("hud-844x390", 844, 390, True))
+        g.start()
+        r = g.ev("__hud()")
+        assert r["land"], f"Expected the landscape layout, observed {r}"
+        assert r["top"][0] <= 12 and r["top"][2] <= 64, f"Expected a rail on the left edge, observed {r['top']}"
+        for k in ("map", "stats", "clock", "blocks", "more"):
+            assert r[k], f"Expected {k} in the rail, observed {r}"
+            assert r[k][2] <= 64, f"Expected {k} inside the rail, observed {r[k]}"
+        assert r["quest"] is None and r["set"] is None, f"Quests and Settings belong in the drawer, observed {r}"
+        assert r["mission"] is None, "the mission lives in the drawer while the rail is shut"
+        assert not r["drawer"], "the drawer starts shut"
+        assert r["joy"] and r["joy"][0] >= r["top"][2], f"Expected the joystick right of the rail, observed {r['joy']} rail {r['top']}"
+        assert r["mode"] and r["jump"] and r["hotbar"], f"Place/Break, Jump and the hotbar stay direct controls, observed {r}"
+        g.page.locator("#btnMore").tap()
+        g.wait("!document.getElementById('drawer').hidden", "the drawer to open", observe="__hud()")
+        d = g.ev("__hud()")
+        assert d["mission"], f"Expected the mission inside the drawer, observed {d}"
+        assert d["mission"][0] >= 50 and d["mission"][2] <= 330, f"Expected the mission in the left drawer, observed {d['mission']}"
+        assert d["mission"][3] - d["mission"][1] <= 56, f"Expected a one-line mission in the drawer, observed {d['mission']}"
+        g.page.locator("#drawerClose").tap()
+        g.wait("document.getElementById('drawer').hidden", "the drawer to close", observe="__hud()")
 
 
 class TestNameTags:
@@ -3476,7 +3603,7 @@ class TestSignposts:
 class TestQuests:
     def test_quest_button_lists_the_quests(self, started):
         g = started
-        g.page.locator("#btnQuest").tap()
+        _hud_open(g, "#btnQuest", "#drQuest")
         g.wait("curModal&&document.querySelectorAll('.qitem').length===6", "the quest list", observe="document.getElementById('panel').textContent.slice(0,120)")
         names = g.ev("[...document.querySelectorAll('.qitem b')].map(b=>b.textContent)")
         for n in ("Mosque Visit", "Museum Visit", "Save the Muslims from Drone Attacks in the Open Air Prison"):
@@ -3485,7 +3612,7 @@ class TestQuests:
     @pytest.mark.parametrize("quest", ["Mosque Visit", "Museum Visit", "Save the Muslims from Drone Attacks in the Open Air Prison", "Garden Walk", "Lake Swim", "Caravanserai Visit"])
     def test_tapping_a_quest_flies_the_player_there_and_lands_safely(self, started, quest):
         g = started
-        g.page.locator("#btnQuest").tap()
+        _hud_open(g, "#btnQuest", "#drQuest")
         g.wait("curModal&&document.querySelectorAll('.qitem').length===6", "the quest list")
         g.page.wait_for_timeout(350)
         g.page.locator(".qitem", has_text=quest).tap()
@@ -3515,21 +3642,25 @@ class TestQuests:
         g.ready()
         assert g.ev("S.q") & 16, "Finished quests survive a reload"
         g.play()
-        g.page.locator("#btnQuest").tap()
+        _hud_open(g, "#btnQuest", "#drQuest")
         g.wait("document.querySelectorAll('.qitem.ok').length===1", "the finished quest to show a tick", observe="document.querySelectorAll('.qitem.ok').length")
 
     @pytest.mark.parametrize("vp", VIEWPORTS, ids=[v[0] for v in VIEWPORTS])
     def test_quest_button_fits_the_top_bar(self, game, vp):
         g = game(vp)
         g.start()
-        r = g.ev("""(()=>{const o={};for(const s of['#btnStats','#clock','#btnQuest','#btnSet']){const b=document.querySelector(s).getBoundingClientRect();o[s]=[b.left,b.top,b.right,b.bottom]}return o})()""")
+        hud = g.ev("__hud()")
+        r = {k: hud[k] for k in ("map", "stats", "clock", "blocks", "more", "quest", "set") if hud[k]}
+        assert r.get("stats") and r.get("clock"), f"Expected the stars chip and the clock, observed {hud}"
+        if hud["phone"]:
+            assert r.get("map") and r.get("blocks") and r.get("more"), f"Expected the phone top row, observed {hud}"
         ks = list(r)
         for i in range(len(ks)):
             for j in range(i + 1, len(ks)):
                 a, b = r[ks[i]], r[ks[j]]
                 assert not (min(a[2], b[2]) - max(a[0], b[0]) > 1 and min(a[3], b[3]) - max(a[1], b[1]) > 1), f"{ks[i]} overlaps {ks[j]} at {vp[0]}: {a} {b}"
         for k, b in r.items():
-            assert b[0] >= -1 and b[2] <= vp[1] + 1, f"Expected {k} inside the screen at {vp[0]}, observed {b}"
+            assert b[0] >= -1 and b[2] <= vp[1] + 1 and b[3] <= vp[2] + 1, f"Expected {k} inside the screen at {vp[0]}, observed {b}"
 
 
 class TestStartSign:
@@ -3879,8 +4010,8 @@ class TestPortals:
         assert abs(r["dx"]) < 5 and abs(r["dz"]) < 5, f"Expected to land on the Saee's lanes, observed {r}"
         assert r["air"] == 0 and r["floor"] != 0 and abs(r["y"] - (r["y0"] + 1)) <= 1, f"Expected to stand on the hall floor, observed {r}"
         assert not r["coll"], f"The player must not land inside blocks, observed {r}"
-        assert r["roof"] == g.ev("B.LIMEP") and r["strip"] == g.ev("B.GREEN"), \
-            f"Expected the hall's roof and its green light strip over the lanes, observed {r}"
+        assert r["roof"] == g.ev("B.LIMEP") and r["strip"] == g.ev("B.GLOW"), \
+            f"Expected the hall's roof and its glowing green light strip over the lanes, observed {r}"
         assert "Saee" in g.ev("document.getElementById('toast').textContent")
 
     def test_signs_and_builders_keep_off_the_gate_pads(self, started):
@@ -4800,14 +4931,21 @@ class TestSaee:
         r = loaded.ev("""(()=>{const l=fixedList().find(l=>l.t==='haram');
           forceLoad(Math.floor(l.x/16),Math.floor(l.z/16),2);
           const at=(lx,y,lz)=>getB(Math.floor(l.x+lx),l.y0+y,Math.floor(l.z+lz));
-          return {lane:at(37,0,8),light:at(38,0,8),strip:at(38,14,8),floor:at(33,0,3),door:at(30,1,3),pier:at(30,1,8),lowArch:at(30,7,3),
+          return {lane:at(37,0,4),light:at(38,0,4),strip:at(38,14,8),floor:at(33,0,3),door:at(30,1,3),pier:at(30,1,8),lowArch:at(30,7,3),
                   spandrel:at(30,9,3),glass:at(30,10,3),eastWall:at(45,3,3),roof:at(33,14,3),
                   crown:at(30,15,3),crownEnd:at(30,16,5),above:at(33,17,3),wideAir:at(36,3,6),wideFloor:at(42,0,6),
+                  start:at(38,0,8),startBack:at(38,0,-8),past:at(38,0,9),short:at(38,0,7),
                   kaaba:at(0,3,0),outside:at(20,4,0)}})()""")
-        assert r["light"] == loaded.ev("B.GREEN") and r["strip"] == loaded.ev("B.GREEN"), \
-            f"Expected the green light strip down the ceiling and its line on the ground below, observed {r}"
-        assert r["lane"] == loaded.ev("B.PATH") and r["floor"] == loaded.ev("B.MARBLE"), \
-            f"Expected the running lane's paving and the marble hall floor beside it, observed {r}"
+        glow = loaded.ev("B.GLOW")
+        green = loaded.ev("B.GREEN")
+        assert r["strip"] == glow and loaded.ev("DEFS[B.GLOW].emis") and not loaded.ev("DEFS[B.GREEN].emis"), \
+            f"Expected the light strip down the ceiling to emit green light, observed {r}"
+        assert r["light"] == green and r["floor"] == green, \
+            f"Expected the green floor under the light strips, observed {r}"
+        assert r["lane"] == green and r["short"] == green and r["start"] == green and r["startBack"] == green, \
+            f"Expected the whole floor between the two checkpoints to be green, observed {r}"
+        assert r["past"] != green, \
+            f"Expected the green floor to stop at the checkpoint where the run begins, observed {r}"
         assert r["door"] == 0 and r["pier"] != 0, f"Expected open bays between the piers on the mataf side, observed {r}"
         assert r["lowArch"] == loaded.ev("B.ARCH") and r["spandrel"] == loaded.ev("B.MARBLE") and r["glass"] == loaded.ev("B.GLASS"), \
             f"Expected two tiers of arches over the open arcade, observed {r}"
@@ -4822,20 +4960,31 @@ class TestSaee:
     def test_the_round_courts_hold_the_hills_of_safa_and_marwa(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
           return {ground:h(38,0,36),hill:h(38,1,36),step:h(38,2,33),peak:h(38,8,36),top:h(38,9,36),south:h(38,1,-36),
-                  skirt:h(42,1,36),flank:h(40,3,36),clear:h(42,4,36),walk:h(38,1,41),
-                  rail:h(38,1,42),fence:h(38,2,42),cap:h(38,3,42),pave:h(35,0,41),outside:h(33,0,30),
+                  skirt:h(42,1,36),flank:h(40,3,36),clear:h(42,4,36),rimLane:h(38,1,41),rimLaneTop:h(38,2,41),
+                  rail:h(38,-4,41),railBase:h(38,-5,41),pave:h(35,0,41),outside:h(33,0,30),
+                  trench:h(38,0,41),trenchFill:h(38,0,40),trenchDeep:h(38,-4,40),trenchFloor:h(38,-5,40),
+                  base:h(38,-4,36),lip:h(38,1,40),
+                  rim:h(41,1,41),rimTop:h(41,2,41),rimClear:h(41,3,41),rimSide:h(44,1,36),
                   oculus:h(38,14,36),roof:h(30,14,36),lantern:h(38,11,36),chat:h(38,13,36)}})()""")
         stone = loaded.ev("B.STONE")
         assert r["hill"] == stone and r["step"] == stone and r["peak"] == stone and r["south"] == stone, \
             f"Expected rock hills inside the round courts at both ends, observed {r}"
         assert r["ground"] == stone, \
             f"Expected each hill to start under the floor, with rock in the ground course itself, observed {r}"
-        assert r["skirt"] == stone and r["flank"] == stone and r["clear"] == 0 and r["walk"] == 0, \
-            f"Expected hills wider than they are tall, stopping clear of the rail, observed {r}"
+        assert r["skirt"] == stone and r["flank"] == stone and r["clear"] == 0 and r["rimLane"] == loaded.ev("B.LATTICE"), \
+            f"Expected hills wider than they are tall, stopping clear at a railed lane, observed {r}"
         assert r["top"] == 0 and r["pave"] == loaded.ev("B.PATH") and r["outside"] == loaded.ev("B.MARBLE"), \
             f"Expected a round paved court at each end with the hills under it, observed {r}"
-        assert r["rail"] == loaded.ev("B.LIMEP") and r["fence"] == loaded.ev("B.LATTICE") and r["cap"] == 0, \
-            f"Expected a waist-high rail around the hills so nobody climbs them, observed {r}"
+        assert r["rail"] == loaded.ev("B.LATTICE") and r["railBase"] == loaded.ev("B.LIMEP"), \
+            f"Expected a rail round the rock at the trench floor, observed {r}"
+        assert r["trench"] == 0 and r["trenchFill"] == 0 and r["trenchDeep"] == 0 and r["trenchFloor"] == stone, \
+            f"Expected a trench two blocks wide and five deep dug round each hill's foot, observed {r}"
+        assert r["base"] == stone and r["lip"] == stone, \
+            f"Expected the hills' rock to carry on down into the trench and overhang its inner edge, observed {r}"
+        assert r["rim"] == loaded.ev("B.LATTICE") and r["rimTop"] == loaded.ev("B.LIMEP") and r["rimClear"] == 0, \
+            f"Expected a rail round the rim of the trench, observed {r}"
+        assert r["rimSide"] == loaded.ev("B.LATTICE") and r["rimLaneTop"] == loaded.ev("B.LIMEP"), \
+            f"Expected the rail to ring the whole trench and close over the lane, observed {r}"
         assert r["oculus"] == 0 and r["roof"] == loaded.ev("B.LIMEP"), f"Expected an open circle over each court, observed {r}"
         assert r["lantern"] == loaded.ev("B.LANTERN") and r["chat"] == loaded.ev("B.LIMEP"), \
             f"Expected a lantern hanging over each court, observed {r}"
@@ -4843,41 +4992,95 @@ class TestSaee:
     def test_the_green_crown_and_ceiling_strip_light_the_masaa(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
           return {crown:h(30,15,3),top:h(30,16,9),ends:h(30,16,44),inner:h(38,15,3),
-                  strip:h(38,14,3),stripEnd:h(37,14,25),ceiling:h(33,14,3),lane:h(38,0,20),path:h(37,0,20),beside:h(41,0,20),
-                  hill:h(38,1,36),rail:h(38,1,42),pier:h(30,1,8),
+                  strip:h(38,14,3),stripA:h(35,14,4),stripB:h(41,14,4),plain:h(37,14,4),stripEnd:h(37,14,25),stripFar:h(38,14,20),ceiling:h(33,14,3),
+                  lane:h(38,0,20),path:h(37,0,20),beside:h(41,0,20),
+                  midLine:h(38,0,3),midPath:h(37,0,3),midMark:h(38,0,8),midMarkBack:h(38,0,-8),midOuter:h(38,0,9),
+                  hill:h(38,1,36),rail:h(38,-4,41),pier:h(30,1,8),
                   gold:[h(38,13,36),h(38,12,36),h(30,1,8),h(45,3,3),h(30,7,3)]}})()""")
         green = loaded.ev("B.GREEN")
+        glow = loaded.ev("B.GLOW")
         gold = loaded.ev("B.GOLD")
+        marble = loaded.ev("B.MARBLE")
         assert r["crown"] == green and r["top"] == green and r["ends"] == green and r["inner"] != green, \
             f"Expected one green crown along the roof, observed {r}"
-        assert r["strip"] == green and r["stripEnd"] == green and r["ceiling"] != green, \
-            f"Expected one green light strip down the middle of the ceiling, observed {r}"
-        assert r["lane"] == green and r["beside"] != green and r["path"] != green, \
-            f"Expected the strip's narrow light line on the ground under it, observed {r}"
+        assert r["strip"] == glow and r["stripA"] == glow and r["stripB"] == glow, \
+            f"Expected a few light strips down the middle of the ceiling that emit green light, observed {r}"
+        assert r["plain"] != green and r["ceiling"] != green and r["stripEnd"] != green and r["stripFar"] != green, \
+            f"Expected plain lime panels between the strips and past the middle, observed {r}"
+        assert all(r[k] == marble for k in ["lane", "path", "beside", "midOuter"]), \
+            f"Expected the lane's floor past the checkpoints to be plain marble, observed {r}"
+        assert r["midMark"] == green and r["midMarkBack"] == green and r["midLine"] == green and r["midPath"] == green, \
+            f"Expected the whole floor between the checkpoints to be green, observed {r}"
         assert all(v != green for v in [r["hill"], r["rail"], r["pier"], r["beside"], r["ceiling"]]), \
             f"Expected no green on the rock, the rail or the marble, observed {r}"
         assert all(v != gold for v in r["gold"]), f"Expected no gold inside the hall, observed {r}"
 
-    def test_the_masaa_walks_its_middle_and_runs_its_sides(self, started):
+    def test_the_masaa_runs_its_green_middle_and_walks_its_sides(self, started):
+        """Under the green lights on the hall's ceiling the people run; either side of them they walk."""
         g = started
         r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');player.x=l.x+38.5;player.y=l.y0+1;player.z=l.z+.5;updateCamera();
           botN=0;saeeCrowdReady=false;saeeDraw();
-          const c=__saeeCrowd(),w=[],run=[];
-          for(let i=0;i<c.n;i++)(c.runs[i]?run:w).push(i);
-          const drawn=c.ph.map((v,i)=>v>0?i:-1).filter(i=>i>=0),drun=drawn.filter(i=>c.runs[i]),dwalk=drawn.filter(i=>!c.runs[i]);
-          return {n:c.n,walk:w.length,run:run.length,
-                  wmid:Math.max(...w.map(i=>Math.abs(c.ox[i]))),rmid:Math.min(...run.map(i=>Math.abs(c.ox[i]))),
-                  whi:Math.max(...w.map(i=>c.sp[i])),rlo:Math.min(...run.map(i=>c.sp[i])),
-                  drawn:drawn.length,drun:drun.length,dwalk:dwalk.length,
-                  across:drawn.length?Math.max(...drawn.map(i=>Math.abs(c.x[i]-(l.x+38.5)))):0,
-                  along:drawn.length?Math.max(...drawn.map(i=>Math.abs(c.z[i]-(l.z+.5)))):0,
-                  legs:drun.every(i=>c.leg[i]===1)&&dwalk.every(i=>c.leg[i]===.5),
-                  arms:drun.every(i=>c.arm[i]>0)}})()""")
-        assert r["n"] == 20 and r["walk"] == 8 and r["run"] == 12, f"Expected eight walkers and twelve runners in the Masaa, observed {r}"
-        assert r["wmid"] <= 1 and r["rmid"] >= 2, f"Expected the walkers down the middle and the runners along the sides, observed {r}"
-        assert r["whi"] < 1.6 and r["rlo"] > 2.2, f"Expected the middle to walk and the sides to run, observed {r}"
+          const c=__saeeCrowd(),zone=c.s.map(v=>Math.abs(v)<=c.mid),w=[],run=[],drawn=[];
+          for(let i=0;i<c.n;i++){if(c.ph[i]>0)drawn.push(i);(c.runs[i]?run:w).push(i)}
+          return {n:c.n,mid:c.mid,walk:w.length,run:run.length,zone,drawn:drawn.length,
+                  pace:c.runs.every((v,i)=>v===zone[i]),
+                  wsp:Math.max(1,...w.map(i=>c.sp[i])),rsp:Math.min(3,...run.map(i=>c.sp[i])),
+                  across:Math.max(0,...drawn.map(i=>Math.abs(c.x[i]-(l.x+38.5)))),
+                  along:Math.max(0,...drawn.map(i=>Math.abs(c.z[i]-(l.z+.5))))}})()""")
+        assert r["n"] == 20 and 0 < r["mid"] < 20, f"Expected twenty people under a green middle in the Masaa, observed {r}"
+        assert r["zone"].count(True) and r["zone"].count(False), \
+            f"Expected people both under the green lights and out on its sides, observed {r}"
+        assert r["pace"] and r["run"] == r["zone"].count(True) and r["walk"] == r["zone"].count(False), \
+            f"Expected them to run under the green lights and walk its sides, observed {r}"
+        assert r["wsp"] < 1.6 and r["rsp"] > 2.2, f"Expected the sides to walk and the green middle to run, observed {r}"
         assert r["drawn"] > 0 and r["across"] < 5 and r["along"] < 29, f"Expected the people inside the hall, observed {r}"
-        assert r["dwalk"] and r["drun"] and r["legs"] and r["arms"], f"Expected walking middle and running sides with swinging arms, observed {r}"
+        mid = g.ev("""(()=>{SAEE_CROWD.forEach(p=>{p.s=0;p.tm=0});botN=0;saeeDraw();const c=__saeeCrowd();
+          return {run:c.run,walk:c.walk,legs:c.leg.every(v=>v===1),arms:c.arm.every(v=>v>0)}})()""")
+        assert mid["run"] == 20 and mid["walk"] == 0, f"Expected all twenty to run under the green lights, observed {mid}"
+        assert mid["legs"] and mid["arms"], f"Expected running legs and swinging arms under the lights, observed {mid}"
+        side = g.ev("""(()=>{const out=[];
+          for(const d of [1,-1]){
+            player.yaw=d>0?Math.PI:0;updateCamera();
+            SAEE_CROWD.forEach(p=>{p.s=d*20;p.tm=0});botN=0;saeeDraw();
+            const c=__saeeCrowd(),i=c.ph.map((v,k)=>v>0?k:-1).filter(k=>k>=0);
+            out.push({dir:d,run:c.run,walk:c.walk,drawn:i.length,
+              legs:i.every(k=>c.leg[k]===.5),arms:i.every(k=>c.arm[k]===0)});
+          }
+          return out})()""")
+        for s in side:
+            assert s["run"] == 0 and s["walk"] == 20, \
+                f"Expected all twenty to walk on both sides of the green lights, observed {side}"
+            assert s["legs"] and s["arms"], f"Expected walking legs and still arms on its sides, observed {side}"
+
+    def test_the_masaa_crowd_swings_its_arms_slowly(self, started):
+        """The runners' hands pump about once a stride, not a blur of a dozen swings a second."""
+        g = started
+        g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');player.x=l.x+38.5;player.y=l.y0+1;player.z=l.z+.5;updateCamera();
+          botN=0;saeeCrowdReady=false;saeeDraw()})()""")
+        a = g.ev("({t:performance.now(),c:__saeeCrowd()})")
+        g.page.wait_for_timeout(int(T(200)))
+        g.ev("saeeDraw()")
+        b = g.ev("({t:performance.now(),c:__saeeCrowd()})")
+        secs = max(.001, (b["t"] - a["t"]) / 1000)
+        runs = [i for i in range(a["c"]["n"]) if a["c"]["runs"][i] and a["c"]["ph"][i] > 0]
+        assert runs, f"Expected people running under the green lights, observed {a['c']['runs']}"
+        rates = [abs(b["c"]["arm"][i] - a["c"]["arm"][i]) / secs for i in runs]
+        assert max(rates) > .1 and max(rates) < 4, \
+            f"Expected the arms to pump about once a stride, not a blur, observed {rates} rad/s"
+
+    def test_the_masaa_people_stay_drawn_with_the_tawaf_ring_in_view(self, started):
+        """The tawaf ring can fill the figure buffer alone; turning toward the Kaaba must not empty the hall."""
+        g = started
+        r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram'),out={};
+          for(const [k,yaw] of [['lane',Math.PI],['kaaba',Math.PI/2],['back',0]]){
+            player.x=l.x+38.5;player.y=l.y0+1;player.z=l.z+.5;player.yaw=yaw;player.pitch=0;updateCamera();
+            saeeCrowdReady=false;botN=0;SAEE_CROWD.forEach(p=>{p.fig.ph=0});fillBotGeo();
+            out[k]=__saeeCrowd().ph.filter(v=>v>0).length}
+          return {out,n:__saeeCrowd().n,cap:botGeo.length/7,used:botN}})()""")
+        assert r["out"]["kaaba"] == r["n"], \
+            f"Expected the Masaa's people drawn with the tawaf ring in view, observed {r}"
+        assert all(v > 0 for v in r["out"].values()), f"Expected people down the lane whichever way it is faced, observed {r}"
+        assert r["used"] <= r["cap"], f"Expected the frame inside the figure buffer, observed {r}"
 
     def test_the_masaa_opens_onto_the_mataf_through_its_arcade(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
@@ -4906,7 +5109,8 @@ class TestTalbiyyah:
         near = g.ev("__talbiyyah()")
         assert near["d"] < 26 and near["level"] > 0, f"Expected the chant at the Kaaba, observed {near}"
         assert "Labbayk Allahumma Labbayk" in g.ev("document.getElementById('talbiyyah').textContent")
-        g.ev(f"__tp({k['x']}+80,{k['z']},0,0,true)")
+        g.wait("__talbiyyah().audio", "the Talbiyyah recording to load", timeout=10000, observe="__talbiyyah()")
+        g.ev(f"__tp({k['x']}+130,{k['z']},0,0,true)")
         g.wait("!__talbiyyah().on&&__talbiyyah().level===0", "the chant to fade away from the Kaaba", timeout=10000, observe="__talbiyyah()")
 
 

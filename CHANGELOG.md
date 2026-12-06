@@ -333,6 +333,98 @@ Change: the test file was merged with a line-ending-normalised `git merge-file` 
 
 Future: the small domes sit on the galleries' upper deck rather than inside its roof, so a roof terrace or skylight there has to leave their seven spots clear; the gallery's upper arches at the east end now look onto the Masaa's roof, where its west arcade used to be.
 
+## 2026-12-05: Dig a trench round the foot of each hill of Safa and Marwa
+
+Keywords: haram, Saee, Masaa, Safa, Marwa, hill, rock, trench, five blocks deep, round court, SAEE_FOOT, SAEE_TRENCH, haramSaee, ymin, test_the_round_courts_hold_the_hills_of_safa_and_marwa, issue 11
+
+Context: each hill rose straight off the court's paving, its widest course being the floor itself, so the foot of the mountain met the walk flat and the rock had no base below the floor.
+
+Change: the rock's foot is now inset to `SAEE_FOOT` (3) and the court out to `SAEE_TRENCH` (5) is a pit five blocks below the floor, so a trench two blocks wide runs 360 degrees round the base of each mountain, its inner half under the rock's overhanging brow, open to the sky like the ring of a moat. The rail that used to fence the whole court now rings the rock down at the pit's floor. The hill's rock carries on down into the pit (`haramSaee` answers y -5..-1), only the Saee reaches below the floor (`haram` returns -1 for y < 0 after the Saee), and the haram landmark's `ymin` drops from 0 to -5 so the pit is cut in `genChunk`. The round court's paving, lantern, oculus and green crown are unchanged.
+
+Test: `test_the_round_courts_hold_the_hills_of_safa_and_marwa` now reads the pit and its fill, the pit's floor at y -5, the rail at the pit's floor and the rock under the hill; the hills, paving and crown assertions are unchanged.
+
+Future: the pit is two blocks wide because the court's paving ends at radius 6.4; a wider trench would need the court and its galleries to grow.
+
+## 2026-12-05: Fence the rim of the Saee trench
+
+Keywords: haram, Saee, Masaa, Safa, Marwa, hill, trench, pit, rail, fence, rim, LATTICE, LIMEP, haramSaee, test_the_round_courts_hold_the_hills_of_safa_and_marwa, issue 11
+
+Context: the pit round each hill's foot is open to the sky, so anyone crossing the round court could step from the paving straight into the five-block drop.
+
+Change: a two-course fence now stands right at the pit's mouth: `haramSaee` puts `B.LATTICE` at y 1 and its `B.LIMEP` cap at y 2 on the court's paving between radius `SAEE_TRENCH` and `SAEE_PAVE` (5..6.4), in the same az 30..43 stretch as the pit, so the whole 360-degree ring is closed and the green running lane stops at the fence instead of running into the pit. The rail at the pit's floor is unchanged.
+
+Test: `test_the_round_courts_hold_the_hills_of_safa_and_marwa` now reads the fence at the rim (`rim`), its cap (`rimTop`), the clear air above it (`rimClear`), the same fence on the far side of the pit (`rimSide`) and the fence closing over the lane (`rimLane`/`rimLaneTop`); the rail assertions are unchanged.
+
+Future: the fence is two blocks tall and cannot be climbed; the green running lane now stops at it instead of running up to the pit.
+
+## 2026-12-05: Light the green middle of the Masaa and run it
+
+Keywords: haram, Saee, Masaa, Safa, Marwa, green, middle, middle area, ceiling, green lights, light strip, run, walk, walking sides, SAEE_MID, haramSaee, saeeDraw, saeeCrowd, test_the_masaa_runs_its_green_middle_and_walks_its_sides, test_the_green_crown_and_ceiling_strip_light_the_masaa, issue 11
+
+Context: the one green strip ran the whole length of the ceiling and the crowd was split by its lane (eight walkers down the middle, twelve runners along the sides), so the hall's middle had no place of its own.
+
+Change: the ceiling over the hall's middle (local `|z|` within `SAEE_MID` 8 of 44) now carries the green lights: the strip down the lane's centre plus a green band across the lanes every four blocks (lx 36..40), with plain lime panels beyond them toward the two courts. `saeeDraw` no longer picks walkers and runners: each of the twenty keeps its own place along the lane (`p.s`, turning back at the two courts) and `p.run` is `|p.s| <= SAEE_MID`, so they break into a run under the green lights and walk both sides of them, 1-1.4 against 2.5-3.4 blocks a second. `__saeeCrowd` reports the middle (`mid`), each person's place (`s`) and direction (`dir`) and the speed it keeps.
+
+Test: `test_the_masaa_runs_its_green_middle_and_walks_its_sides` replaces `test_the_masaa_walks_its_middle_and_runs_its_sides`: it reads the seeded crowd, then sets everyone in the middle and everyone at ±20 blocks and reads the running, the walking, the legs and the arms each time; `test_the_green_crown_and_ceiling_strip_light_the_masaa` now reads the band across the middle and that the strip stops at the middle.
+
+Future: the green lights cover the middle of the lane only, so the rest of the ceiling stays lime; the crowd can still clip the arcade piers at the lane's edges.
+
+## 2026-12-05: Keep the green tiles midway between the hills of the Masaa
+
+Keywords: haram, Saee, Masaa, Safa, Marwa, green, tiles, green tiles, midway, middle, floor, marble, PATH, GREEN, SAEE_MID, haramSaee, test_the_green_crown_and_ceiling_strip_light_the_masaa, issue 11
+
+Context: the green paved lane (the `B.GREEN` line and the `B.PATH` band at lx 37..39) ran the whole 44 blocks from Safa to Marwa, so the green carpet reached both round courts instead of only the middle stretch under the lights where the people run, unlike the real hall.
+
+Change: `haramSaee`'s floor line now paints the green line and its patterned paving only under the lit middle (`az <= SAEE_MID`); beyond it the lane is plain `B.MARBLE`, and the round paving round the two hills still wins at `court <= SAEE_PAVE`. The green tiles now sit midway between the two hills, exactly where the ceiling strip and the running zone already are.
+
+Test: `test_the_green_crown_and_ceiling_strip_light_the_masaa` now reads `lane`/`path` at 20 blocks out as plain marble and adds `midLine`/`midPath`/`midEdge` (green at |z| 3 and 8) and `midOuter` (marble at 9), so both the middle and its edge are pinned.
+
+Future: the green zone's edge is a hard line; a soft transition or a second strip of tiles near each court could follow if the hall wants more green light.
+
+## 2026-12-05: Plain ground, a few green ceiling strips and calm arms in the Masaa
+
+Keywords: haram, Saee, Masaa, green, tiles, floor, ground, marble, ceiling, lights, strips, green lights, arm, arms, hand, swing, animation, run, walk, crowd, SAEE_MID, haramSaee, saeeDraw, drawBotFig, test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba, test_the_green_crown_and_ceiling_strip_light_the_masaa, test_the_masaa_crowd_swings_its_arms_slowly, issue 11
+
+Context: after the green was pulled into the middle, the lane floor still carried green tiles, and the runners' hands blurred: `saeeDraw` fed `f.arm=tm*9` into `drawBotFig`'s `1.3+Math.sin(b.arm*9)*.5`, which swung the arms about thirteen times a second. The middle is meant to be plain floor under a few strips of light.
+
+Change: `haramSaee`'s floor is plain `B.MARBLE` right through the lane (the rock's base, the trench's mouth and the round paving stay), and the ceiling's green lights are three narrow strips down the lane (lx 35..36, 38..39, 41..42) over `|lz| <= SAEE_MID`, plain lime between and beyond them; the crown is untouched. `saeeDraw` gives a runner `f.arm=tm*.9+p.sw`, so the arm pumps about once a stride (roughly 1.3 swings a second), and a walker keeps `f.arm=0` and swings gently with its leg.
+
+Test: `test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba` reads the lane's floor as marble, and `test_the_green_crown_and_ceiling_strip_light_the_masaa` checks the three ceiling strips, the lime panels between them and the plain floor right through the middle. `test_the_masaa_crowd_swings_its_arms_slowly` samples the running arms twice and holds their pace under 4 rad/s.
+
+Future: the strips are one block wide; a soft glow on the floor below them could follow if the hall wants the light to reach the ground after all.
+
+## 2026-12-05: Green checkpoint lines on the Masaa floor where the run begins
+
+Keywords: haram, Saee, Masaa, green, floor, ground, checkpoint, line, start, run, pace, SAEE_MID, haramSaee, test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba, test_the_green_crown_and_ceiling_strip_light_the_masaa
+
+Context: the lane's floor was plain marble right through the green middle, so nothing on the ground showed where the run begins and where it goes back to a walk.
+
+Change: `haramSaee` lays a one-block green line across the lane's plain floor at `|lz| === SAEE_MID`, the two starts of the green middle, so the checkpoint sits directly under the ends of the ceiling strips. The rock, the trench, the paving and the rest of the floor are untouched.
+
+Test: `test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba` reads green on the floor at `lz ±8` and marble a block either side of it; `test_the_green_crown_and_ceiling_strip_light_the_masaa` checks both green markers and keeps the plain floor between them.
+
+## 2026-12-05: Green floor between the checkpoints and glowing light strips in the ceiling
+
+Keywords: haram, Saee, Masaa, green, tiles, floor, ground, run, checkpoint, light, lights, strips, ceiling, roof, glow, glow tile, B.GLOW, T.GLOWG, emissive, emis, def, glaze, SAEE_MID, SAEE_TOP, haramSaee, test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba, test_the_green_crown_and_ceiling_strip_light_the_masaa
+
+Context: the checkpoint lines were one green block wide, so only the two starts of the run showed green and the floor between them stayed plain marble; and the ceiling's green strips were ordinary `B.GREEN` tiles, shaded like the rest of the roof, so they only painted green rather than giving light.
+
+Change: `haramSaee`'s floor paints `B.GREEN` over the whole run (`az <= SAEE_MID`) instead of at `az === SAEE_MID` only, so the floor between the two checkpoints is green up to the lines at either end and plain `B.MARBLE` from `|lz|` 9 outward. The ceiling's three strips (`lx 35..36`, `38..39`, `41..42`) are cut from a new block `B.GLOW` ("Green light", id 50) whose texture `T.GLOWG` is the same green glaze as `B.GREEN` but is defined with kind `'e'`, so `DEFS[...].emis` is true and the mesher burns it full bright: the strips glow over the run at any time of day. The crown, the rock, the rail, the trench and the paving are untouched, and `B.GREEN` itself stays an ordinary tile, so no other green in the game changes.
+
+Test: `test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba` reads green across the run's floor (`lane`, `floor`, `short`, both marks) and marble just past it, and reads the ceiling strip as `B.GLOW` with `DEFS[B.GLOW].emis` true and `DEFS[B.GREEN].emis` false; `test_the_green_crown_and_ceiling_strip_light_the_masaa` checks the three strips are `B.GLOW` and the green floor runs between the two marks.
+
+## 2026-12-06: Keep the Masaa's people on screen while the tawaf ring is in view
+
+Keywords: haram, Saee, Masaa, people, crowd, figures, disappear, vanish, figure buffer, botGeo, botN, fillBotGeo, haramDraw, saeeDraw, drawBotFig, HARAM_CROWD, SAEE_CROWD, saeeCrowdReady, haramCrowdReady, reserve, thinning, test_the_masaa_people_stay_drawn_with_the_tawaf_ring_in_view, issue 11
+
+Context: the Masaa's twenty people kept disappearing, sometimes all at once, as the camera turned. Every crowd in a frame is drawn into one shared vertex buffer (`botGeo`, 71145 slots) and the tawaf ring around the Kaaba draws first; its 250 people filled 70902 of those slots on their own, so `saeeDraw` found no room and drew nobody (facing the Kaaba from the lane: 0 of 20 drawn, facing away 6, down the lane 12). On top of that, half the hall's people were skipped past 24 blocks, so walkers popped in and out halfway down the lane, and a re-seed (`saeeCrowdReady=false`) pushed a second copy of the crowd onto the first instead of replacing it.
+
+Change: while the Masaa is in sight (`Math.hypot(player.x-l.x-38.5,player.z-l.z) < farFog*1.5`) `haramDraw` stops at `botGeo.length/7-14000`, keeping room for the hall's twenty (one figure is 534 vertices) and for the prison, the lifts and the other players; the ring takes what is left. `saeeDraw` no longer thins its people out with distance, and it skips a figure it cannot fit instead of breaking out of its loop, so everyone keeps walking when the buffer is short. Both crowds clear their arrays when they re-seed, so a new world gets twenty fresh people rather than twenty more.
+
+Test: new `test_the_masaa_people_stay_drawn_with_the_tawaf_ring_in_view` faces the lane toward the Kaaba, down it and away from it and reads all twenty drawn toward the Kaaba, some drawn whichever way it is faced, and the frame inside the figure buffer.
+
+Future: with the hall in sight the ring still leaves its outermost walkers undrawn; a larger shared buffer, or a buffer per crowd, would let both draw in full.
+
 ## 2026-12-06: Keep the camera above stairs while sprinting
 Keywords: stairs, sprint, camera, collision, 4-play, stepplayer, stepoff, test_sprinting_up_stairs_keeps_camera_above_treads
 Context: Consecutive steps at sprint speed could accumulate camera lag and put the view underneath a tread.
@@ -344,6 +436,66 @@ Keywords: fish, lake, water, pond, fishpool, fishsurface, waterfishdraw, 4b-bots
 Context: Fish were visible only in the aquarium.
 Change: Give nearby water with a continuous 10-by-10 surface a small animated school, including player-built pools. Scan loaded chunks periodically and keep fish within the detected water.
 Future: Schools are decorative and do not need save data.
+
+## 2026-12-06: Play the Talbiyyah on loop across the Haram
+
+Keywords: haram, Kaaba, Talbiyyah, Labayk, Labbayk, Allahumma, chant, loop, sound, talbiyyahTick, talbiyyahLevel, kaabaSpot, TestTalbiyyah, issue 25
+
+Context: the Talbiyyah chant only sounded within 40 blocks of the Kaaba, so it started too late for someone who had already entered the Haram, and the request was for the "Labayk Allah humma Labayk" sound to run on loop from the moment the Haram is entered.
+
+Change: `talbiyyahTick` now triggers across the Haram (radius 90 instead of 40), with the level fading over that wider span, so the chant begins on entry and loops continuously while inside; the on-screen "Labbayk Allahumma Labbayk" note and the `__talbiyyah` hook stay as they were. `TestTalbiyyah`'s far point moved from +80 to +130 blocks so it still checks the fade.
+
+Future: the chant is still a synthesised drone rather than the spoken words; a fuller vocalisation would need recorded or speech-synthesised audio, which the game does not ship.
+
+## 2026-12-06: Play a real Talbiyyah recording instead of the synth hum
+
+Keywords: haram, Kaaba, Talbiyyah, Labayk, Labbayk, Allahumma, real audio, recording, mp3, base64, decodeAudioData, AudioBufferSourceNode, loop, talbiyyahTick, talbiyyahClip, TALBIYYAH_B64, __talbiyyah, TestTalbiyyah, issue 25
+
+Context: after the chant was widened to the whole Haram, the sound was still a synthesised drone, so it read as a hum rather than the Talbiyyah. The game must stay one offline file with no network requests, so the clip had to be embedded.
+
+Change: the hum's oscillators are gone. `src/5f-portals.js` now carries a 10-second mono MP3 of the Talbiyyah (muadhins of the Haramain, Internet Archive `TalbiyahByMuadhinsOfHaramain`) as base64 `TALBIYYAH_B64`; `talbiyyahClip` decodes it once with `decodeAudioData` and `talbiyyahTick` loops it through a gain that follows the Haram distance, muted when the tab hides or sound is off. The recording fades in and out so the loop does not click. `__talbiyyah()` now also reports `audio` once the clip has decoded, and `TestTalbiyyah` waits for it. The build grows from ~775 KB to ~829 KB.
+
+Future: the clip is one 10-second phrase; a longer or multiple-voice recitation would grow the file. The recording has no explicit licence beyond archive.org's `opensource_audio` collection, so check it before a commercial release.
+
+## 2026-12-06: Give the Talbiyyah a distant hall mix
+
+Keywords: haram, Kaaba, Talbiyyah, Labayk, Labbayk, Allahumma, atmosphere, reverb, distant, background, ambience, loop, mp3, base64, TALBIYYAH_B64, talbiyyahClip, talbiyyahTick, issue 25
+
+Context: the embedded recording was a dry, close-miked 10-second phrase, so next to the game's other sounds it read as a voice standing in the room rather than the Haram's ambience, and the loop repeat was easy to pick out.
+
+Change: the embedded clip is now a 23.5-second seamless loop of the same muadhins, low-passed and high-passed into a distant hall, softened with three layers of echo tail and gentle compression, and lightly widened; the seam is crossfaded so the loop does not tick. It is normalised to half scale and its level is unchanged in code, so the chant now sits under the game as background. `TALBIYYAH_B64` grows from 54 KB to 126 KB and the build from ~829 KB to ~901 KB; the hook, fade, mute-on-hidden and `TestTalbiyyah` are untouched.
+
+Future: the source recording and its licence caveat are unchanged; a proper commercially licensed recitation is still the right swap for release.
+
+## 2026-12-06: Loop the whole Talbiyyah and carry it quieter
+
+Keywords: haram, Kaaba, Talbiyyah, Labayk, Labbayk, Allahumma, cut off, chopped, phrase, loop point, seamless, background, quieter, level, peak, TALBIYYAH_B64, talbiyyahTick, atmosphere, issue 25
+
+Context: the previous embedded loop snipped 4 s to 27 s out of the recording and crossfaded the seam, so the recitation stopped in the middle of a phrase on every repeat. It also sat too high in the mix to read as background.
+
+Change: the clip is now the whole 32.9 s recording with its 0.4 s of opening room tone and its own dying-away ending, run through the same distant-hall chain, so the loop point falls in silence and no phrase is cut; the tail the echo filters add past the end is kept and the ends get only a 20 ms de-click. The mix is normalised to a 0.32 peak (RMS 0.099, down from 0.211) so it stays under the game. `talbiyyahTick`, the distance gain, the mute-on-hidden and `TestTalbiyyah` are unchanged. `TALBIYYAH_B64` grows from 126 KB to 192 KB and the build from ~901 KB to ~967 KB.
+
+Future: the single embedded clip is now 138 KB of the page; a shorter phrase-level excerpt could win back ~60 KB if size ever matters. Licence caveat unchanged.
+
+## 2026-12-06: Rebuild the phone HUD as one top row and a landscape rail
+
+Keywords: hud, phone, portrait, landscape, rail, drawer, btnMore, drQuest, drPass, drSet, drCon, mission strip, one line, missionMin, missionUser, --mp, pointer events, look drag, __hud, hudLayout, drawerSet, TestPhoneHud, 390x844, 844x390
+
+Context: on a 360-390 px phone the top row measured about 257 px of the 268 px available and the mission card spanned the whole look-drag area, so a drag meant to turn the view stopped on the card; in landscape the HUD stacked over the world and the mission plus prayer cards crowded the view. The approved mock puts one row of five chips over a one-line mission strip in portrait, and a left rail with a drawer in landscape.
+
+Change: `src/1-head.html` moves `#map` into `#top` (still 122x100 absolute on a wide screen, a 44 px static chip on a phone), adds `#btnMore`, wraps the join, ground, lift, helicopter and passport chips in `#ctxchips`, adds the `#drawer` with `#drQuest`, `#drPass`, `#drSet` and `#drCon`, and limits pointer events to the HUD's buttons, chips and the drawer so the mission strip is no longer a dead zone. Two media blocks do the layouts: `max-width:520px` gives the five-chip row with a plain prayer-time clock, the mission collapsed to one line and the drawer as a bottom sheet; `(orientation:landscape) and (max-height:480px)` gives a 56 px full-height left rail carrying the pills, a `--mp` progress strip on its edge, the joystick 64 px in from the rail, and the drawer to its right holding the mission and prayer cards. `src/7-ui.js` adds `hudLayout()` (reparents those two cards when the orientation changes), `drawerSet()` and the `__hud()` hook; the menu closes on Close, on a tap outside it, when it opens a card, and it refuses to open over a card. `src/5-game.js` remembers a manual expand/collapse with `missionUser`, starts collapsed on a phone and publishes mission progress as `--mp`. `src/4b-bots.js` measures the rail as a side band so name tags still show beside a full-height HUD. Tests: `_hud_open` opens Quests or Settings from the menu row on a phone, and `TestPhoneHud` covers 390x844 (five chips in one row, one-line strip, the four menu rows, a look-drag through the strip) and 844x390 (rail width, joystick clear of it, mission in the drawer).
+
+Future: the drawer's height is capped at 62vh on a phone, so a much longer extension of its rows would scroll rather than fit; the strip's own buttons are the only tap targets on it, and the map stays a free-standing canvas on wide screens instead of joining the row.
+
+## 2026-12-06: Fix builders teleporting away when the player comes near
+
+Keywords: bots, builders, teleport, jump, snap, botRespawn, botStep, botTick, botUnstick, mvT, give way, issue 34, 4b-bots, test_a_builder_stays_put_when_the_player_walks_up_to_it
+
+Context: issue #34 - the builder bots jumped to another spot as soon as the player walked close. `botTick` respawned any builder whose body was within 2.76 blocks of the player (8-20 blocks away, `botRespawn`), and a builder whose path the player blocked was refused by `botStep`'s 3-block rule, so the stuck watch (`mvT` + `b.stk`) counted the wait as being stuck and moved it through `botUnstick`, while a stuck tidy or build step fell back to `botToSite`/`botEject`, all of which place the bot somewhere else in one frame.
+
+Change: `src/4b-bots.js` only. `botStep` returns -2 (with `b.mvT` reset) when the player, not the world, is what stops the step, and the wander, build and tidy callers treat -2 as "wait for the player" instead of retrying, re-planning or moving the builder, so a blocked builder is never mistaken for a stuck one. The proximity respawn is replaced by a give-way on real contact only (under 1.1 blocks): that builder walks out along the line away from the player at normal speed instead of jumping. Approaching a builder now changes nothing about it. Test: `test_a_builder_stays_put_when_the_player_walks_up_to_it` walks the player in from 8 to 2 blocks and stands beside the builder for 3 s of game time, and fails if any single tick moves it more than 0.6 blocks (a builder walks at most 0.22 per tick).
+
+Future: the one-off `startPlay` respawn in `7-ui.js` (`botRespawn` for builders further than 26 or nearer than 7 blocks on a fresh world load) is unchanged; it runs at load, not while walking.
 
 ## 2026-12-06: Match Dubai Aquarium's visitor layout and let fish wander
 Keywords: dubai aquarium, underwater zoo, tunnel, floor plan, aq_tank, swimfish, fish, 3a10-aquarium, 4b-bots

@@ -9,6 +9,7 @@ builder bots behave as intended. The suite never edits the game.
 | Group | Tests | What it checks |
 |---|---|---|
 | Startup | welcome + progress + Play + HUD layout on 5 screens; landscape joystick; network | Title and progress bar appear fast, progress climbs to 100%, Play starts the game; HUD on screen and clear of the hotbar (360x740, 390x844, 844x390, 1024x768 touch, 1280x720 mouse); the page requests nothing except the game file |
+| Phone HUD | portrait 390x844 (five chips in one row, one-line mission strip, ⋯ sheet, a look-drag through the strip), landscape 844x390 (left rail, drawer, joystick clear of it, Place/Break, Jump and hotbar still direct) | The phone top row is map, stars, prayer time, Blocks and ⋯ inside 390 px; Quests and Settings moved into the ⋯ sheet; the mission is one line under the row and its text lets a drag reach the canvas; in landscape the HUD is a rail no wider than 64 px with the mission inside the drawer |
 | Controls | joystick, camera drag, two fingers (CDP), tap place / break, WASD + jump, no self-placing, unbreakable floor | Real touch gestures and keys; a tap places a block in Place mode and removes it in Break mode |
 | Missions | blueprint + 0/8, tap-to-build, all 7 missions, Show me (near, then far) | Counters 8, 18, 13, 25, 33, 49, 26; +5 stars and Building +1 each; rewards unlock; the next mission is never blocked by a locked block |
 | Quiz | open chest, wrong answer, right answer, 300 generated questions, 28 letters | Exactly 3 distinct answers; a wrong answer keeps the chest; a right answer gives 3 stars, removes the chest and bumps the right skill; every generated question has one correct, verifiable answer |
@@ -73,7 +74,7 @@ See `.github/workflows/e2e.yml` in the repo root. One small job checks that `dis
 * Chromium starts with `--use-angle=swiftshader` so WebGL works without a GPU.
 * No sleeps for progress: every wait polls a condition with a timeout and, on failure, says what was expected and what was
   observed. The only fixed waits are one "nothing must happen" check in the hidden-page test (800 ms).
-* Game time is moved forward with the game's own test hooks (`__stepBots`, `__tp`, `__find`, `__stats`, `__genHash`, ...) and by
+* Game time is moved forward with the game's own test hooks (`__stepBots`, `__tp`, `__find`, `__stats`, `__genHash`, `__hud`, ...) and by
   writing the game's own state (for example the play timer for the 20 minute break reminder). A small helper script
   (`JS_HELPERS` in the test file) is injected into the page; it only reads game state or logs calls to `setBlock`.
 * Taps on the 3D scene are real touch taps. The game drops a tap whose press and release are more than 350 ms apart, which
@@ -123,7 +124,7 @@ The game file documents this in a comment at its top. Summary:
 
 ## Added in the final pass
 
-New groups: SAFE START (`TestSafeStart`: fresh start at all five viewports on Low and High graphics, unsafe saved positions in water, mid-air, solid, a mosque wall, a tree top and at the world edge, reset then Play, importSave, Show me, the 20 s Swim to shore helper, joystick out of deep water), WELCOME LIVE (`TestWelcomeLive`: stage 1 at first paint, live scene, 12 sampled frames of the menu loop checked with the game's own projection and raycasts, loop closes, no overlaps at five viewports, Play ends the scene, saved time of day, WebGL failure, no old name), SAVE/RESUME additions (`TestSaveResume`), the modal click guard (`TestModalGuard`), tidy-up (`TestTidyUp`) and start view / HUD layout (`TestStartViewAndHud`: no bot within 3 blocks of the player for 10 s after Play; HUD elements never overlap, collapsed or expanded).
+New groups: SAFE START (`TestSafeStart`: fresh start at all five viewports on Low and High graphics, unsafe saved positions in water, mid-air, solid, a mosque wall, a tree top and at the world edge, reset then Play, importSave, Show me, the 20 s Swim to shore helper, joystick out of deep water), WELCOME LIVE (`TestWelcomeLive`: stage 1 at first paint, live scene, 12 sampled frames of the menu loop checked with the game's own projection and raycasts, loop closes, no overlaps at five viewports, Play ends the scene, saved time of day, WebGL failure, no old name), SAVE/RESUME additions (`TestSaveResume`), the modal click guard (`TestModalGuard`), tidy-up (`TestTidyUp`), start view / HUD layout (`TestStartViewAndHud`: no bot within 3 blocks of the player for 10 s after Play; HUD elements never overlap, collapsed or expanded) and the phone HUD (`TestPhoneHud`: the top row and one-line strip at 390x844, the ⋯ sheet's four rows, a look-drag through the strip, and the left rail with its drawer at 844x390).
 
 Run: `cd tests/e2e && python3 -m pytest -q` (set `GAME_URL=file:///.../musliMineCraft.html` to test another build). The full suite takes about 25 minutes on one machine, or about 7 minutes as four `E2E_SHARD` quarters.
 
