@@ -456,3 +456,13 @@ Context: after the chant was widened to the whole Haram, the sound was still a s
 Change: the hum's oscillators are gone. `src/5f-portals.js` now carries a 10-second mono MP3 of the Talbiyyah (muadhins of the Haramain, Internet Archive `TalbiyahByMuadhinsOfHaramain`) as base64 `TALBIYYAH_B64`; `talbiyyahClip` decodes it once with `decodeAudioData` and `talbiyyahTick` loops it through a gain that follows the Haram distance, muted when the tab hides or sound is off. The recording fades in and out so the loop does not click. `__talbiyyah()` now also reports `audio` once the clip has decoded, and `TestTalbiyyah` waits for it. The build grows from ~775 KB to ~829 KB.
 
 Future: the clip is one 10-second phrase; a longer or multiple-voice recitation would grow the file. The recording has no explicit licence beyond archive.org's `opensource_audio` collection, so check it before a commercial release.
+
+## 2026-12-06: Give the Talbiyyah a distant hall mix
+
+Keywords: haram, Kaaba, Talbiyyah, Labayk, Labbayk, Allahumma, atmosphere, reverb, distant, background, ambience, loop, mp3, base64, TALBIYYAH_B64, talbiyyahClip, talbiyyahTick, issue 25
+
+Context: the embedded recording was a dry, close-miked 10-second phrase, so next to the game's other sounds it read as a voice standing in the room rather than the Haram's ambience, and the loop repeat was easy to pick out.
+
+Change: the embedded clip is now a 23.5-second seamless loop of the same muadhins, low-passed and high-passed into a distant hall, softened with three layers of echo tail and gentle compression, and lightly widened; the seam is crossfaded so the loop does not tick. It is normalised to half scale and its level is unchanged in code, so the chant now sits under the game as background. `TALBIYYAH_B64` grows from 54 KB to 126 KB and the build from ~829 KB to ~901 KB; the hook, fade, mute-on-hidden and `TestTalbiyyah` are untouched.
+
+Future: the source recording and its licence caveat are unchanged; a proper commercially licensed recitation is still the right swap for release.
