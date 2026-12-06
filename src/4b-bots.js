@@ -562,7 +562,7 @@ function botPick(o,d){
  return best?{bot:best,t:bt}:null;
 }
 /* ---- name tags (HTML labels positioned from 3D) ---- */
-let hudCk=0,hudBot=90,tagEls=null;const tagOrd=[];
+let hudCk=0,hudBot=90,hudSide=0,tagEls=null;const tagOrd=[];
 /* a builder's name is only worth reading at hand; farther tags covered the view and swallowed taps (issue #26) */
 const TAG_RANGE=12;
 /* inside the walled strip of the Open Air Prison: gzD is signed, so below 0 means inside (issue #27) */
@@ -571,7 +571,8 @@ function updateTags(){
  if(!tagEls){tagEls=[];const box=$('tags');for(let i=0;i<MAXB;i++){const d=document.createElement('div');d.className='ntag';d.innerHTML='<span><img class="pt" alt=""><i></i></span><button class="hb">Help build</button>';
   d.querySelector('button').onclick=e=>{e.stopPropagation();openBotCard(bots[i])};d.style.display='none';box.appendChild(d);
   d.firstChild.firstChild.src=botPortrait(i);tagEls.push({d,s:d.firstChild.lastChild,b:d.lastChild,txt:'',hb:false,shown:false,i,x:0,y:0,ty:0,h:26,w:150,wd:true,chip:false,dist:0,cand:false,px:-9999,py:-9999,op:1})}}
- if(--hudCk<=0){hudCk=20;const hb=$('hud').getBoundingClientRect();hudBot=hb.bottom+4}
+ if(--hudCk<=0){hudCk=20;const hb=$('hud').getBoundingClientRect(),land=$('app').classList.contains('hudLand');
+  hudBot=land?0:hb.bottom+4;hudSide=land?hb.right+4:0}
  let nv=0,hbBest=-1,hbD=1e9;
  for(let i=0;i<MAXB;i++){
   const t=tagEls[i],b=bots[i];let show=false;
@@ -579,7 +580,7 @@ function updateTags(){
    const dist=Math.hypot(b.x-player.x,b.z-player.z);
    if(dist<TAG_RANGE){const p=project(b.x,b.y+2.25,b.z);
     if(p){const x=(p[0]*.5+.5)*vw,y=(.5-p[1]*.5)*vh;
-     if(x>-60&&x<vw+60&&y>hudBot+26&&y<vh+30){
+     if(x>hudSide-60&&x<vw+60&&y>hudBot+26&&y<vh+30){
       show=true;t.x=x;t.y=y;t.dist=dist;
       t.cand=b.st===BS.BUILD&&dist<15&&!JB;
       if(t.cand&&dist<hbD){hbD=dist;hbBest=i}

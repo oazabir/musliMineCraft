@@ -541,8 +541,14 @@ class TestStartup:
         info = g.ev("""(()=>{const R=s=>{const e=document.querySelector(s);if(!e)return null;const cs=getComputedStyle(e);
             if(cs.display==='none'||cs.visibility==='hidden')return 'hidden';const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]};
             const o={vw:innerWidth,vh:innerHeight,hotbar:R('#hotbar')};
-            for(const s of ['#btnStats','#clock','#btnSet','#mission','#btnJump','#btnMode','#joy','#hotbar'])o[s]=R(s);return o})()""")
-        names = ["#btnStats", "#clock", "#btnSet", "#mission", "#hotbar"] + (["#btnJump", "#btnMode"] + ([] if vp[0] == "phone-landscape-844x390" else ["#joy"]) if vp[3] else [])
+            for(const s of ['#map','#btnStats','#clock','#btnSet','#btnInventory','#btnMore','#mission','#btnJump','#btnMode','#joy','#hotbar'])o[s]=R(s);return o})()""")
+        hud = g.ev("__hud()")
+        if hud["land"]:
+            names = ["#map", "#btnStats", "#clock", "#btnInventory", "#btnMore", "#hotbar"]
+        elif hud["phone"]:
+            names = ["#map", "#btnStats", "#clock", "#btnInventory", "#btnMore", "#mission", "#hotbar", "#btnJump", "#btnMode", "#joy"]
+        else:
+            names = ["#btnStats", "#clock", "#btnSet", "#mission", "#hotbar"] + (["#btnJump", "#btnMode", "#joy"] if vp[3] else [])
         hb = info["#hotbar"]
         problems = []
         for n in names:
@@ -572,7 +578,7 @@ class TestStartup:
         g.ev("input.jy=1")
         g.wait("Math.hypot(player.x-1024.5,player.z-1024.5)>1", "the player to walk a little", observe="[player.x,player.z]")
         g.ev("input.jy=0")
-        g.page.click("#btnSet")
+        _hud_open(g, "#btnSet", "#drSet")
         g.close_modal("ok")
         base = lambda u: u.split("?")[0].split("#")[0]   # the test boot adds ?e2e=fast to the game file
         extra = [u for u in g.requests if base(u) != base(GAME_URL) and not u.startswith(("data:", "blob:", "about:"))]
@@ -593,6 +599,21 @@ def _look_start(g):
         if g.ev("(a)=>{const e=document.elementFromPoint(a[0],a[1]);return !!e&&e.id==='gl'}", [x, y]):
             return x, y
     pytest.fail("Could not find a bare canvas point on the right side of the screen to start a look-drag")
+
+
+def _chip_shown(g, selector):
+    return g.ev("(s)=>{const e=document.querySelector(s);return !!e&&e.getClientRects().length>0}", selector)
+
+
+def _hud_open(g, chip, row):
+    """Open a card from its HUD chip, or on a phone from the same row of the ⋯ menu."""
+    if _chip_shown(g, chip):
+        g.page.locator(chip).tap()
+        return
+    g.page.locator("#btnMore").tap()
+    g.wait("!document.getElementById('drawer').hidden", "the phone menu to open",
+           observe="[document.getElementById('drawer').hidden, !!document.getElementById('btnMore')]")
+    g.page.locator(row).tap()
 
 
 def _flat_spot(g, x=1048.5, z=1027.5):
@@ -1122,7 +1143,7 @@ class TestSave:
         g.ev("setBlock(1040,24,1045,B.MARBLE,0);setBlock(1041,24,1045,B.GOLD,0)")
         before = g.ev(SAVED_STATE_JS)
         # no manual save: the game must save by itself soon after a change
-        g.wait(f"(async()=>{{const d=JSON.parse(localStorage.getItem(PROG_KEY)||'{{}}');return d.stars===8&&d.mission===1&&(await __e2e.idbChunks())>0}})()",
+        g.wait("(async()=>{const d=JSON.parse(localStorage.getItem(PROG_KEY)||'{}');return d.stars===8&&d.mission===1&&(await __e2e.idbChunks())>0})()",
                "the game to auto-save the new progress (progress record + edited chunks in IndexedDB)", timeout=10000, observe="[localStorage.getItem(PROG_KEY)&&localStorage.getItem(PROG_KEY).slice(0,160), PERSIST.dirty.size, PERSIST.ok]")
         g.page.reload(wait_until="commit")
         g.ready()
@@ -1261,7 +1282,7 @@ class TestBots:
         _wait_bots(g, 6, timeout=30000)
         assert g.ev("__stats().bots") == 6, f"Expected 6 bots on Auto, observed {g.ev('__stats().bots')}"
         for expect in ("low", "high", "auto"):
-            g.page.click("#btnSet")
+            _hud_open(g, "#btnSet", "#drSet")
             g.click("[data-a=gfx]")                      # Auto -> Low -> High -> Auto (card re-opens each time)
             g.wait(f"S.settings.gfx==='{expect}'", f"graphics to switch to {expect}", observe="S.settings.gfx")
             g.close_modal("ok")                          # bots only move while no card is open
@@ -1657,7 +1678,7 @@ class TestWellbeingAndSettings:
     def test_sound_and_graphics_settings_survive_a_reload(self, started):
         """Turning sound off and graphics to Low in Settings is remembered after reloading the page."""
         g = started
-        g.page.click("#btnSet")
+        _hud_open(g, "#btnSet", "#drSet")
         g.click("[data-a=snd]")
         g.wait("S.settings.sound===false", "sound to switch off", observe="S.settings.sound")
         g.click("[data-a=gfx]")
@@ -1669,7 +1690,7 @@ class TestWellbeingAndSettings:
         g.ready()
         g.play()
         assert g.ev("[S.settings.sound,S.settings.gfx]") == [False, "low"], f"Settings lost after reload: {g.ev('S.settings')}"
-        g.page.click("#btnSet")
+        _hud_open(g, "#btnSet", "#drSet")
         g.wait("curModal && document.getElementById('panel').textContent.includes('Settings')", "the settings card", observe="document.getElementById('panel').textContent")
         txt = g.modal_text()
         assert "Sound: Off" in txt and "Graphics: Low" in txt, f"Settings card should show 'Sound: Off' and 'Graphics: Low', saw {txt[:100]!r}"
@@ -1733,7 +1754,9 @@ class TestSkyline:
 
     def test_mission_card_can_be_collapsed_and_expanded(self, started):
         g = started
-        g.ev("closeModal()")
+        g.ev("closeModal();missionMin=false;missionUser=true;updateMissionUI()")
+        g.wait("!document.getElementById('mission').classList.contains('min')", "the mission card to start expanded",
+               observe="document.getElementById('mission').className")
         g.page.click("#mtog")
         g.wait("document.getElementById('mission').classList.contains('min')", "the mission card to collapse", observe="document.getElementById('mission').className")
         g.page.click("#mtog")
@@ -2837,7 +2860,7 @@ class TestTidyUpMore:
         before = g.ev("botSaveState()")
         assert any(len(x) for x in before), "Test set-up: no builder finished a structure"
         g.ev("saveNow(true)")
-        g.wait(f"(()=>{{const d=JSON.parse(localStorage.getItem(PROG_KEY)||'{{}}');return JSON.stringify(d.bd)===JSON.stringify(botSaveState())}})()", "the record saved", observe="1")
+        g.wait("(()=>{const d=JSON.parse(localStorage.getItem(PROG_KEY)||'{}');return JSON.stringify(d.bd)===JSON.stringify(botSaveState())})()", "the record saved", observe="1")
         before = g.ev("botSaveState()")
         g.page.wait_for_timeout(800)
         g.page.reload(wait_until="commit")
@@ -2933,6 +2956,87 @@ class TestHudClearance:
                     pytest.fail(f"Expected {ks[i]} and {ks[j]} not to overlap at {vp[0]}, observed {a} and {b}")
         for k, b in r.items():
             assert b[0] >= -1 and b[2] <= vp[1] + 1 and b[3] <= vp[2] + 1, f"Expected {k} inside the screen at {vp[0]}, observed {b}"
+
+
+# =========================================================================== PHONE HUD
+class TestPhoneHud:
+    def test_portrait_top_row_and_one_line_mission(self, game):
+        """390x844: map, stars, plain prayer time, Blocks and ⋯ in one row over a one-line mission strip."""
+        g = game(("hud-390x844", 390, 844, True))
+        g.start()
+        r = g.ev("__hud()")
+        assert r["phone"] and not r["land"], f"Expected the portrait phone layout, observed {r}"
+        for k in ("map", "stats", "clock", "blocks", "more"):
+            assert r[k], f"Expected the {k} chip on a phone, observed {r}"
+        assert r["quest"] is None and r["set"] is None, f"Quests and Settings belong in the ⋯ menu, observed {r}"
+        xs = [r[k][0] for k in ("map", "stats", "clock", "blocks", "more")]
+        assert xs == sorted(xs), f"Expected one left-to-right row, observed {xs}"
+        assert r["more"][2] <= 390, f"Expected the row inside the screen, observed {r['more']}"
+        assert r["mission"], f"Expected the mission strip under the row, observed {r}"
+        assert max(r[k][3] for k in ("map", "stats", "clock", "blocks", "more")) < r["mission"][1], \
+            f"Expected the mission strip under the top row, observed {r}"
+        assert r["mission"][3] - r["mission"][1] <= 52, f"Expected a one-line mission strip, observed {r['mission']}"
+        assert g.ev("document.getElementById('mission').classList.contains('min')"), "The mission should start collapsed on a phone"
+        assert r["joy"] and r["mode"] and r["jump"] and r["hotbar"], f"Expected the touch controls, observed {r}"
+
+    def test_portrait_more_menu_lists_four_rows_and_closes_again(self, game):
+        """The ⋯ sheet lists Quests, Passport, Settings and Console, opens one, and closes outside."""
+        g = game(("hud-menu-390x844", 390, 844, True))
+        g.start()
+        g.page.locator("#btnMore").tap()
+        g.wait("!document.getElementById('drawer').hidden", "the ⋯ menu to open", observe="__hud()")
+        rows = g.ev("[...document.querySelectorAll('#drawer .mrow')].map(b=>b.id)")
+        assert rows == ["drQuest", "drPass", "drSet", "drCon"], f"Expected four rows, observed {rows}"
+        bottom = g.ev("document.getElementById('drawer').getBoundingClientRect().bottom")
+        assert bottom > 600, f"Expected the sheet at the bottom of a 844 tall screen, observed {bottom}"
+        g.page.locator("#drQuest").tap()
+        g.wait("curModal&&document.querySelectorAll('.qitem').length===6", "the quest list",
+               observe="document.getElementById('panel').textContent.slice(0,120)")
+        assert g.ev("document.getElementById('drawer').hidden"), "the menu should close when it opens a card"
+        g.close_modal("ok")
+        g.page.locator("#btnMore").tap()
+        g.wait("!document.getElementById('drawer').hidden", "the ⋯ menu to open again")
+        g.page.locator("#clock").tap()
+        g.wait("document.getElementById('drawer').hidden", "a tap outside to close the menu", observe="__hud()")
+
+    def test_portrait_mission_strip_lets_a_look_drag_through(self, game):
+        """The mission strip is text, not a dead zone: a drag over it turns the view instead of being swallowed."""
+        g = game(("hud-drag-390x844", 390, 844, True))
+        g.start()
+        pt = g.ev("""(()=>{const r=document.getElementById('mission').getBoundingClientRect();
+            for(let dx=16;dx<r.width-16;dx+=8){const x=r.left+dx,y=r.top+r.height/2;
+              const e=document.elementFromPoint(x,y);if(e&&e.id==='gl')return [x,y]}return null})()""")
+        assert pt, "Expected the mission strip to let a look-drag reach the canvas"
+        yaw0 = g.ev("player.yaw")
+        f = Fingers(g)
+        f.down(0, pt[0], pt[1])
+        f.move_many({0: (pt[0] + 110, pt[1] + 16)})
+        f.up_all()
+        g.wait("Math.abs(player.yaw-a)>0.05", "the view to turn", arg=yaw0, observe="[player.yaw,player.pitch]")
+
+    def test_landscape_is_a_left_rail_with_a_drawer(self, game):
+        """844x390: the HUD is a left rail with a drawer; the joystick, Place/Break, Jump and hotbar stay controls."""
+        g = game(("hud-844x390", 844, 390, True))
+        g.start()
+        r = g.ev("__hud()")
+        assert r["land"], f"Expected the landscape layout, observed {r}"
+        assert r["top"][0] <= 12 and r["top"][2] <= 64, f"Expected a rail on the left edge, observed {r['top']}"
+        for k in ("map", "stats", "clock", "blocks", "more"):
+            assert r[k], f"Expected {k} in the rail, observed {r}"
+            assert r[k][2] <= 64, f"Expected {k} inside the rail, observed {r[k]}"
+        assert r["quest"] is None and r["set"] is None, f"Quests and Settings belong in the drawer, observed {r}"
+        assert r["mission"] is None, "the mission lives in the drawer while the rail is shut"
+        assert not r["drawer"], "the drawer starts shut"
+        assert r["joy"] and r["joy"][0] >= r["top"][2], f"Expected the joystick right of the rail, observed {r['joy']} rail {r['top']}"
+        assert r["mode"] and r["jump"] and r["hotbar"], f"Place/Break, Jump and the hotbar stay direct controls, observed {r}"
+        g.page.locator("#btnMore").tap()
+        g.wait("!document.getElementById('drawer').hidden", "the drawer to open", observe="__hud()")
+        d = g.ev("__hud()")
+        assert d["mission"], f"Expected the mission inside the drawer, observed {d}"
+        assert d["mission"][0] >= 50 and d["mission"][2] <= 330, f"Expected the mission in the left drawer, observed {d['mission']}"
+        assert d["mission"][3] - d["mission"][1] <= 56, f"Expected a one-line mission in the drawer, observed {d['mission']}"
+        g.page.locator("#drawerClose").tap()
+        g.wait("document.getElementById('drawer').hidden", "the drawer to close", observe="__hud()")
 
 
 class TestNameTags:
@@ -3463,7 +3567,7 @@ class TestSignposts:
 class TestQuests:
     def test_quest_button_lists_the_quests(self, started):
         g = started
-        g.page.locator("#btnQuest").tap()
+        _hud_open(g, "#btnQuest", "#drQuest")
         g.wait("curModal&&document.querySelectorAll('.qitem').length===6", "the quest list", observe="document.getElementById('panel').textContent.slice(0,120)")
         names = g.ev("[...document.querySelectorAll('.qitem b')].map(b=>b.textContent)")
         for n in ("Mosque Visit", "Museum Visit", "Save the Muslims from Drone Attacks in the Open Air Prison"):
@@ -3472,7 +3576,7 @@ class TestQuests:
     @pytest.mark.parametrize("quest", ["Mosque Visit", "Museum Visit", "Save the Muslims from Drone Attacks in the Open Air Prison", "Garden Walk", "Lake Swim", "Caravanserai Visit"])
     def test_tapping_a_quest_flies_the_player_there_and_lands_safely(self, started, quest):
         g = started
-        g.page.locator("#btnQuest").tap()
+        _hud_open(g, "#btnQuest", "#drQuest")
         g.wait("curModal&&document.querySelectorAll('.qitem').length===6", "the quest list")
         g.page.wait_for_timeout(350)
         g.page.locator(".qitem", has_text=quest).tap()
@@ -3502,21 +3606,25 @@ class TestQuests:
         g.ready()
         assert g.ev("S.q") & 16, "Finished quests survive a reload"
         g.play()
-        g.page.locator("#btnQuest").tap()
+        _hud_open(g, "#btnQuest", "#drQuest")
         g.wait("document.querySelectorAll('.qitem.ok').length===1", "the finished quest to show a tick", observe="document.querySelectorAll('.qitem.ok').length")
 
     @pytest.mark.parametrize("vp", VIEWPORTS, ids=[v[0] for v in VIEWPORTS])
     def test_quest_button_fits_the_top_bar(self, game, vp):
         g = game(vp)
         g.start()
-        r = g.ev("""(()=>{const o={};for(const s of['#btnStats','#clock','#btnQuest','#btnSet']){const b=document.querySelector(s).getBoundingClientRect();o[s]=[b.left,b.top,b.right,b.bottom]}return o})()""")
+        hud = g.ev("__hud()")
+        r = {k: hud[k] for k in ("map", "stats", "clock", "blocks", "more", "quest", "set") if hud[k]}
+        assert r.get("stats") and r.get("clock"), f"Expected the stars chip and the clock, observed {hud}"
+        if hud["phone"]:
+            assert r.get("map") and r.get("blocks") and r.get("more"), f"Expected the phone top row, observed {hud}"
         ks = list(r)
         for i in range(len(ks)):
             for j in range(i + 1, len(ks)):
                 a, b = r[ks[i]], r[ks[j]]
                 assert not (min(a[2], b[2]) - max(a[0], b[0]) > 1 and min(a[3], b[3]) - max(a[1], b[1]) > 1), f"{ks[i]} overlaps {ks[j]} at {vp[0]}: {a} {b}"
         for k, b in r.items():
-            assert b[0] >= -1 and b[2] <= vp[1] + 1, f"Expected {k} inside the screen at {vp[0]}, observed {b}"
+            assert b[0] >= -1 and b[2] <= vp[1] + 1 and b[3] <= vp[2] + 1, f"Expected {k} inside the screen at {vp[0]}, observed {b}"
 
 
 class TestStartSign:

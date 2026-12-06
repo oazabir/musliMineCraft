@@ -471,6 +471,40 @@ const heliChip=$('heliChip');
 heliChip.addEventListener('pointerdown',()=>heliAction());
 heliChip.addEventListener('click',e=>{if(e.detail===0)heliAction()});
 $('helpout').addEventListener('click',()=>{if(helpOut()){toast('Back on dry land');$('helpout').classList.remove('on')}else toast('Try walking towards the shore')});
+/* ===== phone HUD: one top row in portrait, a left rail and drawer in landscape ===== */
+const hudQ=matchMedia('(max-width:520px)'),landQ=matchMedia('(orientation:landscape) and (max-height:480px)');
+const landHud=()=>landQ.matches;
+let drawerOn=false;
+function drawerSet(on){
+ const d=$('drawer');if(!d)return;
+ on=!!on&&playing&&!curModal&&!mapDialog.open&&!LIFT_RIDE;
+ drawerOn=on;d.hidden=!on;$('btnMore').setAttribute('aria-expanded',on?'true':'false');
+}
+/* the mission and the prayer strip live under the top row in portrait and inside the drawer in landscape */
+function hudLayout(){
+ const land=landQ.matches,phone=hudQ.matches||land,m=$('mission'),pr=$('prayerHud'),top=$('drawerTop');
+ if(!m||!pr||!top)return;
+ $('app').classList.toggle('hudLand',land);
+ $('app').classList.toggle('hudPhone',phone);
+ if(land){if(m.parentNode!==top)top.appendChild(m);if(pr.parentNode!==top)top.appendChild(pr)}
+ else{if(m.parentNode!==$('hud'))$('hud').insertBefore(m,$('ctxchips'));if(pr.parentNode!==$('hud'))$('hud').insertBefore(pr,$('ctxchips'))}
+ if(!land&&drawerOn)drawerSet(false);
+ if(phone&&!missionUser&&!missionMin){missionMin=true;updateMissionUI()}
+}
+$('btnMore').addEventListener('click',()=>drawerSet(!drawerOn));
+$('drawerClose').addEventListener('click',()=>drawerSet(false));
+$('drQuest').addEventListener('click',()=>{drawerSet(false);questPanel()});
+$('drPass').addEventListener('click',()=>{drawerSet(false);passportPanel()});
+$('drSet').addEventListener('click',()=>{drawerSet(false);settingsPanel()});
+$('drCon').addEventListener('click',()=>{drawerSet(false);conOpen(true)});
+/* any touch outside the drawer, including a look-drag on the world, puts it away */
+document.addEventListener('pointerdown',e=>{if(drawerOn&&e.target.closest&&!(e.target.closest('#drawer')||e.target.closest('#btnMore')))drawerSet(false)},true);
+if(hudQ.addEventListener){hudQ.addEventListener('change',hudLayout);landQ.addEventListener('change',hudLayout)}
+window.addEventListener('resize',hudLayout);
+window.__hud=()=>{const r=id=>{const e=$(id);if(!e||!e.getClientRects().length)return null;const b=e.getBoundingClientRect();return[Math.round(b.left),Math.round(b.top),Math.round(b.right),Math.round(b.bottom)]};
+ return{land:landHud(),phone:hudQ.matches||landHud(),drawer:!$('drawer').hidden,missionMin,mp:parseFloat(getComputedStyle($('hud')).getPropertyValue('--mp'))||0,
+  top:r('top'),map:r('map'),stats:r('btnStats'),clock:r('clock'),blocks:r('btnInventory'),more:r('btnMore'),quest:r('btnQuest'),set:r('btnSet'),
+  mission:r('mission'),prayer:r('prayerHud'),joy:r('joy'),mode:r('btnMode'),jump:r('btnJump'),hotbar:r('hotbar')}};
 
 /* ===== 12. Loader, main loop and boot ===== */
 const LD={phase:'idle',gen:0,mesh:0,t0:0,menu:0};
@@ -656,7 +690,7 @@ function fatal(msg){
 }
 function boot(){
  const steps=[
-  ['Painting the blocks',.05,()=>{setTouch(window.matchMedia('(pointer: coarse)').matches);buildAtlas()}],
+  ['Painting the blocks',.05,()=>{setTouch(window.matchMedia('(pointer: coarse)').matches);hudLayout();buildAtlas()}],
   ['Preparing the graphics',.12,()=>{initGL();resize()}],
   ['Opening your world',.16,()=>{
    bootSpawn();storeInit();SV.dayKeep=dayT;
