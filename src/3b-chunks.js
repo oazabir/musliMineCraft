@@ -63,20 +63,29 @@ function clearEdit(x,y,z){
  worldDirty=true;queueSave();
 }
 function unloadAll(){while(loaded.length)unloadChunk(loaded[loaded.length-1]);qList.length=0;qPos=0;qCx=-9999}
+/* Water enters a new opening from above or beside it, then drops until it meets a floor. */
+function flowIntoOpening(x,y,z){
+ if(getB(x,y+1,z)!==B.WATER&&getB(x-1,y,z)!==B.WATER&&getB(x+1,y,z)!==B.WATER&&
+    getB(x,y,z-1)!==B.WATER&&getB(x,y,z+1)!==B.WATER)return;
+ for(;y>0&&getB(x,y,z)===B.AIR;y--){
+  if(portalPad(x,z,0)||protectedLandmarkBlock(x,y,z)||machinePostBlock(x,y,z)||!setBlock(x,y,z,B.WATER,3))break;
+ }
+}
 /* ---- edits ---- */
 function setBlock(x,y,z,b,who){
  if(!inb(x,y,z)||y>=H-1||liftProtected(x,y,z))return false;
  const k=(x>>4)+(z>>4)*NC,li=(y<<8)|((z&15)<<4)|(x&15),bot=who===1;
+ const c=chunks.get(k),opening=who===0&&b===B.AIR&&y>0&&c&&DEFS[c.v[li]].solid;
  if(!bot){const bm=bedits.get(k);if(bm&&bm.has(li)){bm.delete(li);PERSIST.botDirty=true}}
  const mp=bot?bedits:edits;let m=mp.get(k);if(!m){m=new Map();mp.set(k,m)}m.set(li,b);if(!bot){PERSIST.dirty.add(k);PERSIST.cnt++}
  if(bot){blAdd(k,li);if(botLog.length>BLOG_MAX)trimBotLog();PERSIST.botDirty=true}
  else if(JB&&who===0){const gk=gkey(x,y,z);if(b&&joinMap.get(gk)===b)JB.mine.add(gk);else JB.mine.delete(gk)}
- const c=chunks.get(k);
  if(c){c.v[li]=b;if(b&&y>c.my)c.my=y;markDirty(c,x,z);if(b===B.CHEST||c.chests.length)beamsDirty=true}
  worldDirty=true;queueSave();
  if(who===0)checkMission();
  checkJoin();
  netLocalEdit(x,y,z,b,who);
+ if(opening)flowIntoOpening(x,y,z);
  return true;
 }
 function markDirty(c,x,z){

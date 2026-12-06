@@ -824,7 +824,7 @@ function netTick(dt){
   for(const p of NET.peers)p.send({t:'p',x:player.x,y:player.y,z:player.z,yaw:player.yaw,mg:MG.on?1:0});
  }
 }
-/* called by setBlock; who 0 is the player, 1 a builder, 2 a remote edit that must not travel again */
+/* called by setBlock; who 0 is the player, 1 a builder, 2 a remote edit, 3 flowing water */
 function netLocalEdit(x,y,z,b,who){
  if(!NET.on||who===2)return;
  /* every edit is queued and none is dropped: a line that is down keeps it here until it can be sent */

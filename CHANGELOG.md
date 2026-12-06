@@ -318,6 +318,11 @@ Context: The mosque's single-level galleries and thin minarets missed key featur
 Change: Layered the mosque galleries, opened the upper arches, added tiered minarets and three western domes based on Saudipedia's description of the King Fahd expansion. The Dubai Aquarium landmark includes an underwater tunnel, thin glass panels, water stairs and a swim-up lift. The /editor page edits and saves the active world.
 Future: The mosque remains a scaled voxel interpretation.
 
+## 2026-12-05: Let water flow into broken blocks
+Keywords: water, flowing water, break, flowintoopening, setblock, chunks, persistence
+Context: Water next to a broken block stayed in place.
+Change: Fill the opening from water above or beside it and let the water fall until it meets the floor. Store the filled cells like other world edits. Breaking water directly still removes it.
+
 ## 2026-12-05: Merge the Masaa work with the expanded Haram, the aquarium and the editor
 
 Keywords: merge, conflict, haram, prayer gallery, upper deck, two storeys, haramDomes, HARAM_DOMES, haramMinaret, minaret, expansion minarets, Masaa, haramSaee, east arcade, west arcade, map pins, MAP_PLACES, mapTravel, arrival, editor, TestAquarium, TestOwnersPalace, test_haram_has_open_upper_arcades_and_the_three_western_domes, test_the_mataf_is_ringed_by_a_double_arcade_under_domes, test_map_pin_travels_to_the_named_gate
@@ -419,3 +424,15 @@ Change: while the Masaa is in sight (`Math.hypot(player.x-l.x-38.5,player.z-l.z)
 Test: new `test_the_masaa_people_stay_drawn_with_the_tawaf_ring_in_view` faces the lane toward the Kaaba, down it and away from it and reads all twenty drawn toward the Kaaba, some drawn whichever way it is faced, and the frame inside the figure buffer.
 
 Future: with the hall in sight the ring still leaves its outermost walkers undrawn; a larger shared buffer, or a buffer per crowd, would let both draw in full.
+
+## 2026-12-06: Keep the camera above stairs while sprinting
+Keywords: stairs, sprint, camera, collision, 4-play, stepplayer, stepoff, test_sprinting_up_stairs_keeps_camera_above_treads
+Context: Consecutive steps at sprint speed could accumulate camera lag and put the view underneath a tread.
+Change: Cap the camera offset at one block when stepping up. Added a regression case that sprints up a long staircase and checks the camera height.
+Future: Check the reported location separately if a particular staircase still clips.
+
+## 2026-12-06: Add fish to lakes and large pools
+Keywords: fish, lake, water, pond, fishpool, fishsurface, waterfishdraw, 4b-bots
+Context: Fish were visible only in the aquarium.
+Change: Give nearby water with a continuous 10-by-10 surface a small animated school, including player-built pools. Scan loaded chunks periodically and keep fish within the detected water.
+Future: Schools are decorative and do not need save data.
