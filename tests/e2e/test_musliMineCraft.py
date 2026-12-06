@@ -1325,6 +1325,29 @@ class TestBots:
             return {samples,bad}})()""")
         assert not res["bad"], f"Builders found inside solid blocks after {res['samples']} samples: {res['bad']}"
 
+    def test_a_builder_stays_put_when_the_player_walks_up_to_it(self, started):
+        """Walking up to a builder never moves it to another spot (issue #34): it keeps its ground, and no tick of its own moves it more than one step."""
+        g = started
+        _wait_bots(g, 3)
+        r = g.ev("""(()=>{
+            const b=bots.find(q=>q.on)||null;
+            if(!b)return{ok:false,why:'no builder around'};
+            if(!__e2e.standAt(b.x,b.y+1,b.z,8))return{ok:false,why:'no ground to stand on 8 blocks from the builder'};
+            const bx=b.x,bz=b.z,sx=player.x,sz=player.z,sy=player.y;
+            const ax=bx-sx,az=bz-sz,L=Math.hypot(ax,az)||1,tx=bx-ax/L*2,tz=bz-az/L*2;
+            let maxStep=0,lx=bx,lz=bz;
+            const keep=()=>{const s=Math.hypot(b.x-lx,b.z-lz);if(s>maxStep)maxStep=s;lx=b.x;lz=b.z};
+            for(let k=1;k<=20;k++){const u=k/20;
+              Object.assign(player,{x:sx+(tx-sx)*u,y:sy,z:sz+(tz-sz)*u,vx:0,vy:0,vz:0,hold:false});
+              for(let f=0;f<4;f++){stepBots(.1);keep()}}
+            for(let f=0;f<30;f++){stepBots(.1);keep()}   // and standing right beside it for 3 more seconds
+            return{ok:true,name:b.name,maxStep,on:b.on,x:b.x,z:b.z,bx,bz,d:Math.hypot(b.x-player.x,b.z-player.z)}})()""")
+        assert r["ok"], f"Test set-up: {r.get('why')}"
+        assert r["on"], f"{r['name']} was dropped while the player walked up to it"
+        assert r["maxStep"] < 0.6, (f"{r['name']} jumped {r['maxStep']:.2f} blocks in a single tick as the player came near "
+                                    f"(a builder walks at most 0.22 per tick): moved from {r['bx']:.1f},{r['bz']:.1f} "
+                                    f"to {r['x']:.1f},{r['z']:.1f} (issue #34)")
+
     def test_a_bot_walks_then_builds_and_finishes_a_real_structure(self, started):
         """A bot goes from wandering to building, finishes its template, and every block of that template really exists in the world."""
         g = started

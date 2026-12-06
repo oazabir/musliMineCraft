@@ -121,6 +121,7 @@ function botRespawn(b,nearX,nearZ,minD,maxD,y0,sector){
  }
  return false;
 }
+/* returns 1 when it arrived, 0 when it walked, -1 when the world blocked the step, -2 when the player did (wait, never jump) */
 function botStep(b,dt,tx,tz,sp){
  b.mvT+=dt;const dx=tx-b.x,dz=tz-b.z,d=Math.hypot(dx,dz);if(d<.15)return 1;
  const st=Math.min(sp*dt,d),nx=b.x+dx/d*st,nz=b.z+dz/d*st;
@@ -130,7 +131,9 @@ function botStep(b,dt,tx,tz,sp){
  const ny=walkY(nx,nz,b.y);
  if(ny<0||Math.abs(ny-b.y)>1.05)return -1;
  if(nearPlot(nx,nz,1)&&!nearPlot(b.x,b.z,1))return -1;
- if(Math.hypot(nx-player.x,nz-player.z)<3&&Math.hypot(nx-player.x,nz-player.z)<Math.hypot(b.x-player.x,b.z-player.z)&&Math.abs(ny-player.y)<3)return -1;
+ /* the player is not a wall to route around: a builder that would step into the player's space waits, and the
+    callers must not read that as being stuck, because a stuck builder is moved to another spot (issue #34) */
+ if(Math.hypot(nx-player.x,nz-player.z)<3&&Math.hypot(nx-player.x,nz-player.z)<Math.hypot(b.x-player.x,b.z-player.z)&&Math.abs(ny-player.y)<3){b.mvT=0;return -2}
  for(const o of bots)if(o!==b&&o.on&&Math.hypot(nx-o.x,nz-o.z)<.6&&Math.hypot(b.x-o.x,b.z-o.z)>Math.hypot(nx-o.x,nz-o.z))return -1;
  b.x=nx;b.z=nz;b.y+=(ny-b.y)*Math.min(1,dt*12);b.ph+=st*4;b.leg=1;
  return 0;
@@ -222,6 +225,7 @@ function tidyTick(b,dt){
  if(dd>near){
   const a=Math.atan2(b.z-s.z,b.x-s.x),tx=s.x+Math.cos(a)*(near-.6),tz=s.z+Math.sin(a)*(near-.6);
   const r=botStep(b,dt,tx,tz,2.2);
+  if(r===-2){b.t=0;return}
   if(r===-1||b.t>14){b.t=0;if(!botToSite(b))botEject(b)}
   return;
  }
@@ -258,7 +262,13 @@ function botTick(b,dt){
   const ix=Math.floor(b.x),iz=Math.floor(b.z),iy=Math.floor(b.y+.05),f=getAny(ix,iy,iz),h=getAny(ix,iy+1,iz);
   if((f&&(DEFS[f].solid||f===B.WATER))||(h&&(DEFS[h].solid||h===B.WATER)))botEject(b);
  }
- if(playing&&!(JB&&JB.bot===b)&&Math.abs(b.y-player.y)<3&&(b.x-player.x)**2+(b.z-player.z)**2<7.6){b.stk=0;botRespawn(b,player.x,player.z,8,20,undefined,b.i*1.047)}
+ /* a player who stands in a builder's body is walked out of, never jumped out of, and only on real contact: walking
+    up to a builder leaves it where it is instead of sending it 8-20 blocks away (issue #34) */
+ const pd=Math.hypot(b.x-player.x,b.z-player.z);
+ if(playing&&!(JB&&JB.bot===b)&&pd<1.1&&Math.abs(b.y-player.y)<3){
+  b.stk=0;const a=pd>.2?Math.atan2(b.z-player.z,b.x-player.x):b.i*1.047;
+  botStep(b,dt,player.x+Math.cos(a)*3.2,player.z+Math.sin(a)*3.2,1.8);return;
+ }
  b.stk+=dt;
  if(b.stk>3.5){if(b.mvT>2.5&&Math.hypot(b.x-b.pxs,b.z-b.pzs)<.6&&b.st!==BS.CELE)botUnstick(b);b.pxs=b.x;b.pzs=b.z;b.stk=0;b.mvT=0}
  if(b.idle>0)b.idle-=dt;
@@ -267,6 +277,7 @@ function botTick(b,dt){
   if(b.done.length>=2){tidyStart(b);return}
   b.pl-=dt;if(b.pl<=0){b.pl=.8;if(planSite(b))return}
   const r=botStep(b,dt,b.tx,b.tz,1.7);
+  if(r===-2)return;
   if(r!==0&&(b.t>.4||r===1)){
    b.idle=r===1?0.4+Math.random()*.8:.15;
    for(let k=0;k<6;k++){const a=Math.random()*6.283,d=5+Math.random()*10,x=b.x+Math.cos(a)*d,z=b.z+Math.sin(a)*d;if(!botJail(x,z)&&walkY(x,z,b.y)>=0){b.tx=x;b.tz=z;break}}
@@ -285,6 +296,7 @@ function botTick(b,dt){
   if(dd>4.2||Math.abs(c[1]-b.y)>4){
    const s=b.site,ax=cx-s.x,az=cz-s.z,l=Math.hypot(ax,az)||1,sx=cx+ax/l*2.2,sz=cz+az/l*2.2;
    const r=botStep(b,dt,sx,sz,2.1);
+   if(r===-2){b.t=0;return}
    if(r===-1||b.t>9){b.t=0;
     if(dd<7&&Math.abs(c[1]-b.y)<5){b.np=0}else{b.skip.push(c);b.ci++;if(Math.random()<.3&&!(JB&&JB.bot===b))botToSite(b)}}
    if(b.np>0)return;
