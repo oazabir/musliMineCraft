@@ -173,3 +173,9 @@ Keywords: masjid al-haram, haram, mataf, king fahd gate, minaret, prayer gallery
 Context: The mosque's single-level galleries and thin minarets missed key features of the real building. The aquarium and editor were also pending locally.
 Change: Layered the mosque galleries, opened the upper arches, added tiered minarets and three western domes based on Saudipedia's description of the King Fahd expansion. The Dubai Aquarium landmark includes an underwater tunnel, thin glass panels, water stairs and a swim-up lift. The /editor page edits and saves the active world.
 Future: The mosque remains a scaled voxel interpretation.
+
+## 2026-12-06: Keep the camera above stairs while sprinting
+Keywords: stairs, sprint, camera, collision, 4-play, stepplayer, stepoff, test_sprinting_up_stairs_keeps_camera_above_treads
+Context: Consecutive steps at sprint speed could accumulate camera lag and put the view underneath a tread.
+Change: Cap the camera offset at one block when stepping up. Added a regression case that sprints up a long staircase and checks the camera height.
+Future: Check the reported location separately if a particular staircase still clips.
