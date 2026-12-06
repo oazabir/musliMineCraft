@@ -5,6 +5,10 @@ Run:   pytest            (see README.md for env vars: GAME_URL, HEADED, SLOW)
 
 Design notes
   * One Chromium per session, one fresh browser context (clean localStorage) per test.
+  * Booting the game is most of a test's run time, so tests open it with ?e2e=fast: the welcome
+    buttons appear as soon as the spawn ring is built, the menu panorama (RAD 6, ~160 chunks) is
+    skipped, graphics stay on Low, and Play puts the player down at once instead of gliding for a
+    second. Tests that are about the menu/welcome screen pass menu=True and boot the real way.
   * Every test fails if the page logs a console error or throws an uncaught error
     (checked in fixture teardown).
   * No fixed sleeps for progress: everything waits on a condition with a timeout.
@@ -28,6 +32,7 @@ from playwright.sync_api import sync_playwright
 # --------------------------------------------------------------------------- config
 HERE = Path(__file__).resolve().parent
 GAME_URL = os.environ.get("GAME_URL") or (HERE.parent.parent / "dist" / "musliMineCraft.html").as_uri()
+FAST_URL = GAME_URL + ("&" if "?" in GAME_URL else "?") + "e2e=fast"   # the game's test boot, see E2E_FAST in src/7-ui.js
 HEADED = os.environ.get("HEADED") == "1"
 SLOW = os.environ.get("SLOW") == "1"
 SAVE_KEY = "musliMineCraft_save_v1"          # compact fallback copy (only used when IndexedDB is unavailable)
@@ -248,9 +253,10 @@ JS_HELPERS = r"""
 
 # --------------------------------------------------------------------------- Game wrapper
 class Game:
-    def __init__(self, browser, vp=PHONE, init_scripts=(), dsf=None):
+    def __init__(self, browser, vp=PHONE, init_scripts=(), dsf=None, menu=False):
         _id, w, h, touch = vp
         self.vp = vp
+        self.url = GAME_URL if menu else FAST_URL
         self.w, self.h, self.touch = w, h, touch
         self.ctx = browser.new_context(
             viewport={"width": w, "height": h},
@@ -307,7 +313,7 @@ class Game:
             pytest.fail(f"Expected {what} within {T(timeout)} ms, but observed: {json.dumps(seen, default=str)[:600]}")
 
     def goto(self, url=None):
-        self.page.goto(url or GAME_URL, wait_until="commit")
+        self.page.goto(url or self.url, wait_until="commit")
 
     def ready(self):
         self.wait("!!document.querySelector('[data-a=play]') && document.querySelector('[data-a=play]').offsetParent !== null",
@@ -447,10 +453,11 @@ def browser():
 
 @pytest.fixture
 def game(browser):
-    """Factory: game(vp=PHONE, save=<legacy save dict|str|None>, prog=<new progress record>, init=[js,...]) -> Game. Fresh context per call."""
+    """Factory: game(vp=PHONE, save=<legacy save dict|str|None>, prog=<new progress record>, init=[js,...], menu=True) -> Game.
+    Fresh context per call. The page boots fast unless menu=True (the tests of the welcome screen and its live panorama)."""
     made = []
 
-    def make(vp=PHONE, save=None, init=(), dsf=None, prog=None):
+    def make(vp=PHONE, save=None, init=(), dsf=None, prog=None, menu=False):
         scripts = list(init)
         if save is not None:
             raw = save if isinstance(save, str) else json.dumps(save)
@@ -458,7 +465,7 @@ def game(browser):
             scripts.append(f"try{{if(!localStorage.getItem({json.dumps(PROG_KEY)}))localStorage.setItem({json.dumps(OLD_KEY)},{json.dumps(raw)})}}catch(e){{}}")
         if prog is not None:
             scripts.append(f"try{{if(!sessionStorage.getItem('__seeded'))localStorage.setItem({json.dumps(PROG_KEY)},{json.dumps(prog if isinstance(prog,str) else json.dumps(prog))});sessionStorage.setItem('__seeded','1')}}catch(e){{}}")
-        g = Game(browser, vp, scripts, dsf)
+        g = Game(browser, vp, scripts, dsf, menu)
         made.append(g)
         return g
 
@@ -567,7 +574,7 @@ class TestStartup:
         g.ev("input.jy=0")
         g.page.click("#btnSet")
         g.close_modal("ok")
-        base = lambda u: u.split("#")[0]
+        base = lambda u: u.split("?")[0].split("#")[0]   # the test boot adds ?e2e=fast to the game file
         extra = [u for u in g.requests if base(u) != base(GAME_URL) and not u.startswith(("data:", "blob:", "about:"))]
         assert g.requests, "Expected at least the game file to be requested, observed no requests"
         assert not extra, f"Expected no requests other than the game file, but observed: {extra[:5]}"
@@ -996,9 +1003,11 @@ def _travel(g, x, z, yaw=-1.5708):
 
 
 class TestWorld:
-    def test_travelling_600_blocks_keeps_chunks_and_memory_bounded(self, started):
+    def test_travelling_600_blocks_keeps_chunks_and_memory_bounded(self, game):
         """Walking (teleporting in steps) 600 blocks at the highest graphics setting never loads more than 330 chunks or 40 MB."""
-        g = started
+        # the real boot: the test boot pins graphics to Low, and this test is about the High setting's peak
+        g = game(PHONE, menu=True)
+        g.start()
         g.freeze_bots()
         g.ev("S.settings.gfx='high';applyGfx();__e2e.peak()")
         for i in range(1, 11):
@@ -2096,7 +2105,7 @@ class TestSaveV3:
 
 class TestWelcome:
     def test_welcome_shows_title_tagline_and_buttons_then_goes_live(self, game):
-        g = game(PHONE)
+        g = game(PHONE, menu=True)
         g.goto()
         g.ready()
         assert g.ev("getComputedStyle(document.getElementById('welcome')).display!=='none'")
@@ -2114,7 +2123,7 @@ class TestWelcome:
         assert not g.ev("document.getElementById('app').classList.contains('pre')")
 
     def test_tip_rotates(self, game):
-        g = game(PHONE)
+        g = game(PHONE, menu=True)   # the tips rotate in the menu loop
         g.goto()
         g.ready()
         a = g.ev("document.getElementById('wtip').textContent")
@@ -2323,7 +2332,7 @@ class TestWelcomeLive:
 
     def test_live_world_is_shown_behind_the_menu_and_the_camera_moves(self, game):
         """After loading, the illustration fades out so the real world shows, and the camera slowly moves."""
-        g = game(("phone-360x740", 360, 740, True))
+        g = game(("phone-360x740", 360, 740, True), menu=True)
         g.goto(); g.ready()
         g.wait("document.getElementById('welcome').classList.contains('live')", "the live panorama to show", observe="document.getElementById('welcome').className")
         a = g.ev("[player.x,player.z,player.yaw,W.t]")
@@ -2333,7 +2342,7 @@ class TestWelcomeLive:
 
     def test_twelve_sampled_frames_show_the_real_mosque_builders_and_terrain(self, game):
         """At least 9 of 12 evenly spaced frames of the loop show the real grand mosque, 2-4 builders and terrain, with a clear camera."""
-        g = game(("phone-360x740", 360, 740, True))
+        g = game(("phone-360x740", 360, 740, True), menu=True)
         g.goto(); g.ready()
         g.wait("__wm().ready", "the menu scene to be ready", observe="__wm()")
         g.wait("menuK>0.99", "the menu light to be fully on", observe="menuK")
@@ -2345,7 +2354,7 @@ class TestWelcomeLive:
 
     def test_loop_returns_seamlessly_to_its_start_pose(self, game):
         """The camera pose at the end of the period equals the pose at the start."""
-        g = game(("phone-360x740", 360, 740, True))
+        g = game(("phone-360x740", 360, 740, True), menu=True)
         g.goto(); g.ready()
         g.wait("__wm().ready", "the menu scene", observe="__wm()")
         a = g.ev("(()=>{__wset(0);return [player.x,player.y,player.z,player.yaw,player.pitch]})()")
@@ -2355,7 +2364,7 @@ class TestWelcomeLive:
     @pytest.mark.parametrize("vp", VIEWPORTS, ids=[v[0] for v in VIEWPORTS])
     def test_menu_elements_do_not_overlap(self, game, vp):
         """Title, tagline, buttons, badges and tip line do not overlap each other at any viewport."""
-        g = game(vp)
+        g = game(vp, menu=True)
         g.goto(); g.ready()
         r = g.ev("""(()=>{const o={};for(const [k,s] of [['title','.wtitle'],['tag','.wtag'],['play','#wready .play'],['r2','#wready .r2'],['feat','#wfeat'],['tip','#wtip']]){const e=document.querySelector(s);if(!e||!e.offsetParent){continue}const b=e.getBoundingClientRect();o[k]=[b.left,b.top,b.right,b.bottom]}return o})()""")
         names = list(r)
@@ -2367,7 +2376,7 @@ class TestWelcomeLive:
 
     def test_play_ends_the_panorama_and_controls_work(self, game):
         """Play removes the menu builders and the menu light, the player is on the ground and the joystick walks."""
-        g = game(PHONE)
+        g = game(PHONE, menu=True)
         g.start()
         assert g.ev("!__wm().on && WM.act.length>=0 && !(W.on&&!playing)"), "Expected the menu scene to be off after Play"
         x0, z0 = g.ev("[player.x,player.z]")
@@ -2947,12 +2956,13 @@ class TestNameTags:
         assert 0 < near[0] < 12 and near[1] and not near[2] and near[4], f"Test set-up: builder {i} should be close, on screen and tagged, observed {near}"
         far = g.ev("""(i)=>{const b=bots[i];b.z=player.z-14;
           return [Math.hypot(b.x-player.x,b.z-player.z),!!project(b.x,b.y+2.25,b.z)]}""", i)
-        g.settle()
         assert far[0] > 12 and far[1], f"Test set-up: builder {i} should be far but still on screen, observed {far}"
-        assert not g.ev("(i)=>tagEls[i].shown||tagEls[i].hid", i), f"Expected no tag for builder {i} 14 blocks away"
+        # settling the world does not promise a frame after the move, so wait for the tag to go
+        g.wait("(i)=>!tagEls[i].shown&&!tagEls[i].hid", f"builder {i} 14 blocks away to lose its tag", timeout=8000, arg=i,
+               observe="(i)=>({d:Math.hypot(bots[i].x-player.x,bots[i].z-player.z),shown:tagEls[i].shown,hid:tagEls[i].hid})")
         g.ev("(i)=>{bots[i].z=1056.5}", i)
-        g.settle()
-        assert g.ev("(i)=>tagEls[i].shown&&!tagEls[i].hid", i), f"Expected the tag back for builder {i} at hand again"
+        g.wait("(i)=>tagEls[i].shown&&!tagEls[i].hid", f"the tag back for builder {i} at hand again", timeout=8000, arg=i,
+               observe="(i)=>({d:Math.hypot(bots[i].x-player.x,bots[i].z-player.z),shown:tagEls[i].shown,hid:tagEls[i].hid})")
 
     def test_overlapping_tags_are_stacked_at_most_three_full_the_rest_name_chips_and_none_cut_off(self, started):
         g = started
@@ -3391,7 +3401,7 @@ class TestOpenAirPrison:
 # --------------------------------------------------------------------------- loader image, signposts, quests
 class TestLoaderImage:
     def test_the_builders_picture_shows_behind_the_loader_then_gives_way_to_the_live_view(self, game):
-        g = game(PHONE)
+        g = game(PHONE, menu=True)
         g.goto()
         g.wait("!!document.getElementById('wshot')&&!!document.getElementById('wtrack')", "the loader picture and progress bar", timeout=5000)
         r = g.ev("""(()=>{const e=document.getElementById('wshot'),c=getComputedStyle(e),b=e.getBoundingClientRect();
@@ -3833,7 +3843,7 @@ class TestPortals:
         g = desktop
         g.page.keyboard.press("m")
         g.page.get_by_role("dialog", name="World map").wait_for(state="visible")
-        assert g.ev("mapPins.length === MAP_PLACES.length && mapPins.length === 12")
+        assert g.ev("mapPins.length === MAP_PLACES.length && mapPins.length === 15")
         g.page.keyboard.press("Escape")
         g.page.get_by_role("dialog", name="World map").wait_for(state="hidden")
         g.page.get_by_role("button", name="Expand world map").click()
@@ -3842,6 +3852,23 @@ class TestPortals:
         r = g.ev("""(()=>{const p=MAP_PLACES.find(p=>p.name==='The Treasury at Petra').gate;
           return [Math.hypot(player.x-p.x,player.z-p.z),collides(player.x,player.y,player.z)]})()""")
         assert 1.5 < r[0] < 4.5 and not r[1], f"Expected dry land beside Petra's gate, observed {r}"
+
+    def test_the_map_pin_lands_the_player_in_the_saee_lanes(self, desktop):
+        g = desktop
+        g.page.get_by_role("button", name="Expand world map").click()
+        g.page.get_by_role("dialog", name="World map").wait_for(state="visible")
+        g.page.get_by_role("button", name="Travel to Saee (Safa to Marwa)").click()
+        g.page.get_by_role("dialog", name="World map").wait_for(state="hidden")
+        r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram'),x=Math.floor(player.x),z=Math.floor(player.z);
+          return {dx:player.x-(l.x+38),dz:player.z-l.z,y:player.y,y0:l.y0,floor:getB(x,l.y0,z),
+                  roof:getB(Math.floor(l.x+34),l.y0+14,Math.floor(l.z)),strip:getB(Math.floor(l.x+38),l.y0+14,Math.floor(l.z)),air:getB(x,l.y0+1,z),
+                  coll:collides(player.x,player.y,player.z)}})()""")
+        assert abs(r["dx"]) < 5 and abs(r["dz"]) < 5, f"Expected to land on the Saee's lanes, observed {r}"
+        assert r["air"] == 0 and r["floor"] != 0 and abs(r["y"] - (r["y0"] + 1)) <= 1, f"Expected to stand on the hall floor, observed {r}"
+        assert not r["coll"], f"The player must not land inside blocks, observed {r}"
+        assert r["roof"] == g.ev("B.LIMEP") and r["strip"] == g.ev("B.GREEN"), \
+            f"Expected the hall's roof and its green light strip over the lanes, observed {r}"
+        assert "Saee" in g.ev("document.getElementById('toast').textContent")
 
     def test_signs_and_builders_keep_off_the_gate_pads(self, started):
         g = started
@@ -3857,7 +3884,7 @@ class TestPortals:
         r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');return{
           courtyard:haram(l,48,0,0),edge:haram(l,55,0,13),extension:haram(l,0,15,-40),hall:haram(l,8,8,-40),
           clock:haram(l,-61,23,-4),clockTop:haram(l,-68,31,-4),extent:[l.ex,l.ez],
-          southRoof:haram(l,0,9,44),eastRoof:haram(l,44,9,0),gate:haram(l,0,2,52),openMataf:haram(l,21,4,0),
+          southRoof:haram(l,0,9,44),eastRoof:haram(l,50,9,0),gate:haram(l,0,2,52),openMataf:haram(l,21,4,0),
           paths:HARAM_GATES.every(([,nx,nz,d,a])=>[d-12,d-2,d,d+2].every(k=>
             [1,2,3].every(y=>haram(l,nx*k+(nx?0:a),y,nz*k+(nz?0:a))===B.AIR))),
           towers:HARAM_TOWERS.every(([x,z,w])=>[1,2,3].every(y=>haram(l,x+w,y,z)===B.AIR&&haram(l,x,y,z)===B.AIR))}})()""")
@@ -3885,7 +3912,7 @@ class TestPortals:
         r = loaded.ev("""(()=>{
           const l=lmOf('haram'),at=(x,y,z)=>haram(l,x,y,z);
           return {domes:[9,19,29].map(z=>at(-46,21,z)===B.MARBLE||at(-46,21,z)===B.LIMEP),
-            arcade:at(34,13,4)===B.AIR&&at(34,13,8)===B.MARBLE&&at(34,17,4)===B.LIMEP,
+            arcade:at(-34,13,4)===B.AIR&&at(-34,13,8)===B.MARBLE&&at(-34,17,4)===B.LIMEP,  /* the west arcade: the east one is the Masaa */
             minaret:at(-52,16,30)===B.ARCH&&at(-52,35,27)===B.GOLD,
             openMataf:at(16,1,0)===-1&&at(16,0,0)===B.MARBLE};
         })()""")
@@ -4730,3 +4757,153 @@ class TestMachineGun:
         g.wait("__machinePost().on", "the player to mount the machine gun once it is free", observe="__machinePost()")
         g.ev("leaveMachinePost()")
         g.wait("!__machinePost().on", "the player to leave the machine gun", observe="__machinePost()")
+
+
+class TestMouseLock:
+    def test_a_refused_capture_after_esc_does_not_disable_the_mouse(self, desktop):
+        """Chrome can refuse one capture right after Esc; the click after that must bring the mouse back."""
+        g = desktop
+        r = g.ev("""(() => {
+          const c=document.querySelector('canvas');
+          let calls=0;
+          Object.defineProperty(document,'pointerLockElement',{configurable:true,get:()=>calls>1?c:null});
+          HTMLCanvasElement.prototype.requestPointerLock=function(){calls++;return calls>1?Promise.resolve():Promise.reject(new Error('cooldown'))};
+          curModal=null;mapDialog.open=false;playing=true;noLock=false;lockFails=0;wantLock=false;
+          c.dispatchEvent(new PointerEvent('pointerdown',{pointerType:'mouse',button:0}));
+          return new Promise(res=>setTimeout(()=>{
+            const first={noLock,wantLock,fails:lockFails,locked:!!document.pointerLockElement,clicks:calls};
+            c.dispatchEvent(new PointerEvent('pointerdown',{pointerType:'mouse',button:0}));
+            setTimeout(()=>res({first,after:{noLock,wantLock,fails:lockFails,locked:!!document.pointerLockElement,clicks:calls}}),0);
+          },0));
+        })()""")
+        assert r["first"]["clicks"] == 1 and not r["first"]["locked"], f"Test set-up: the first click should be refused, observed {r['first']}"
+        assert not r["first"]["noLock"], f"A refused capture must not disable the mouse, observed {r['first']}"
+        assert r["after"]["clicks"] == 2 and r["after"]["locked"], f"The next click should capture the mouse, observed {r['after']}"
+        assert not r["after"]["noLock"], f"The mouse must stay usable, observed {r['after']}"
+
+
+class TestSaee:
+    def test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba(self, loaded):
+        r = loaded.ev("""(()=>{const l=fixedList().find(l=>l.t==='haram');
+          forceLoad(Math.floor(l.x/16),Math.floor(l.z/16),2);
+          const at=(lx,y,lz)=>getB(Math.floor(l.x+lx),l.y0+y,Math.floor(l.z+lz));
+          return {lane:at(37,0,8),light:at(38,0,8),strip:at(38,14,8),floor:at(33,0,3),door:at(30,1,3),pier:at(30,1,8),lowArch:at(30,7,3),
+                  spandrel:at(30,9,3),glass:at(30,10,3),eastWall:at(45,3,3),roof:at(33,14,3),
+                  crown:at(30,15,3),crownEnd:at(30,16,5),above:at(33,17,3),wideAir:at(36,3,6),wideFloor:at(42,0,6),
+                  kaaba:at(0,3,0),outside:at(20,4,0)}})()""")
+        assert r["light"] == loaded.ev("B.GREEN") and r["strip"] == loaded.ev("B.GREEN"), \
+            f"Expected the green light strip down the ceiling and its line on the ground below, observed {r}"
+        assert r["lane"] == loaded.ev("B.PATH") and r["floor"] == loaded.ev("B.MARBLE"), \
+            f"Expected the running lane's paving and the marble hall floor beside it, observed {r}"
+        assert r["door"] == 0 and r["pier"] != 0, f"Expected open bays between the piers on the mataf side, observed {r}"
+        assert r["lowArch"] == loaded.ev("B.ARCH") and r["spandrel"] == loaded.ev("B.MARBLE") and r["glass"] == loaded.ev("B.GLASS"), \
+            f"Expected two tiers of arches over the open arcade, observed {r}"
+        assert r["eastWall"] == loaded.ev("B.MARBLE") and r["roof"] == loaded.ev("B.LIMEP"), \
+            f"Expected a marble east wall and a roof over the hall, observed {r}"
+        assert r["crown"] == loaded.ev("B.GREEN") and r["crownEnd"] == loaded.ev("B.GREEN") and r["above"] == 0, \
+            f"Expected the green crown along the roof, observed {r}"
+        assert r["wideAir"] == 0 and r["wideFloor"] != 0, f"Expected a hall wide open across its floor, observed {r}"
+        assert r["kaaba"] == loaded.ev("B.STONE") and r["outside"] == 0, \
+            f"The Masaa should stand beside the Kaaba in the courtyard, observed {r}"
+
+    def test_the_round_courts_hold_the_hills_of_safa_and_marwa(self, loaded):
+        r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
+          return {ground:h(38,0,36),hill:h(38,1,36),step:h(38,2,33),peak:h(38,8,36),top:h(38,9,36),south:h(38,1,-36),
+                  skirt:h(42,1,36),flank:h(40,3,36),clear:h(42,4,36),walk:h(38,1,41),
+                  rail:h(38,1,42),fence:h(38,2,42),cap:h(38,3,42),pave:h(35,0,41),outside:h(33,0,30),
+                  oculus:h(38,14,36),roof:h(30,14,36),lantern:h(38,11,36),chat:h(38,13,36)}})()""")
+        stone = loaded.ev("B.STONE")
+        assert r["hill"] == stone and r["step"] == stone and r["peak"] == stone and r["south"] == stone, \
+            f"Expected rock hills inside the round courts at both ends, observed {r}"
+        assert r["ground"] == stone, \
+            f"Expected each hill to start under the floor, with rock in the ground course itself, observed {r}"
+        assert r["skirt"] == stone and r["flank"] == stone and r["clear"] == 0 and r["walk"] == 0, \
+            f"Expected hills wider than they are tall, stopping clear of the rail, observed {r}"
+        assert r["top"] == 0 and r["pave"] == loaded.ev("B.PATH") and r["outside"] == loaded.ev("B.MARBLE"), \
+            f"Expected a round paved court at each end with the hills under it, observed {r}"
+        assert r["rail"] == loaded.ev("B.LIMEP") and r["fence"] == loaded.ev("B.LATTICE") and r["cap"] == 0, \
+            f"Expected a waist-high rail around the hills so nobody climbs them, observed {r}"
+        assert r["oculus"] == 0 and r["roof"] == loaded.ev("B.LIMEP"), f"Expected an open circle over each court, observed {r}"
+        assert r["lantern"] == loaded.ev("B.LANTERN") and r["chat"] == loaded.ev("B.LIMEP"), \
+            f"Expected a lantern hanging over each court, observed {r}"
+
+    def test_the_green_crown_and_ceiling_strip_light_the_masaa(self, loaded):
+        r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
+          return {crown:h(30,15,3),top:h(30,16,9),ends:h(30,16,44),inner:h(38,15,3),
+                  strip:h(38,14,3),stripEnd:h(37,14,25),ceiling:h(33,14,3),lane:h(38,0,20),path:h(37,0,20),beside:h(41,0,20),
+                  hill:h(38,1,36),rail:h(38,1,42),pier:h(30,1,8),
+                  gold:[h(38,13,36),h(38,12,36),h(30,1,8),h(45,3,3),h(30,7,3)]}})()""")
+        green = loaded.ev("B.GREEN")
+        gold = loaded.ev("B.GOLD")
+        assert r["crown"] == green and r["top"] == green and r["ends"] == green and r["inner"] != green, \
+            f"Expected one green crown along the roof, observed {r}"
+        assert r["strip"] == green and r["stripEnd"] == green and r["ceiling"] != green, \
+            f"Expected one green light strip down the middle of the ceiling, observed {r}"
+        assert r["lane"] == green and r["beside"] != green and r["path"] != green, \
+            f"Expected the strip's narrow light line on the ground under it, observed {r}"
+        assert all(v != green for v in [r["hill"], r["rail"], r["pier"], r["beside"], r["ceiling"]]), \
+            f"Expected no green on the rock, the rail or the marble, observed {r}"
+        assert all(v != gold for v in r["gold"]), f"Expected no gold inside the hall, observed {r}"
+
+    def test_the_masaa_walks_its_middle_and_runs_its_sides(self, started):
+        g = started
+        r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');player.x=l.x+38.5;player.y=l.y0+1;player.z=l.z+.5;updateCamera();
+          botN=0;saeeCrowdReady=false;saeeDraw();
+          const c=__saeeCrowd(),w=[],run=[];
+          for(let i=0;i<c.n;i++)(c.runs[i]?run:w).push(i);
+          const drawn=c.ph.map((v,i)=>v>0?i:-1).filter(i=>i>=0),drun=drawn.filter(i=>c.runs[i]),dwalk=drawn.filter(i=>!c.runs[i]);
+          return {n:c.n,walk:w.length,run:run.length,
+                  wmid:Math.max(...w.map(i=>Math.abs(c.ox[i]))),rmid:Math.min(...run.map(i=>Math.abs(c.ox[i]))),
+                  whi:Math.max(...w.map(i=>c.sp[i])),rlo:Math.min(...run.map(i=>c.sp[i])),
+                  drawn:drawn.length,drun:drun.length,dwalk:dwalk.length,
+                  across:drawn.length?Math.max(...drawn.map(i=>Math.abs(c.x[i]-(l.x+38.5)))):0,
+                  along:drawn.length?Math.max(...drawn.map(i=>Math.abs(c.z[i]-(l.z+.5)))):0,
+                  legs:drun.every(i=>c.leg[i]===1)&&dwalk.every(i=>c.leg[i]===.5),
+                  arms:drun.every(i=>c.arm[i]>0)}})()""")
+        assert r["n"] == 20 and r["walk"] == 8 and r["run"] == 12, f"Expected eight walkers and twelve runners in the Masaa, observed {r}"
+        assert r["wmid"] <= 1 and r["rmid"] >= 2, f"Expected the walkers down the middle and the runners along the sides, observed {r}"
+        assert r["whi"] < 1.6 and r["rlo"] > 2.2, f"Expected the middle to walk and the sides to run, observed {r}"
+        assert r["drawn"] > 0 and r["across"] < 5 and r["along"] < 29, f"Expected the people inside the hall, observed {r}"
+        assert r["dwalk"] and r["drun"] and r["legs"] and r["arms"], f"Expected walking middle and running sides with swinging arms, observed {r}"
+
+    def test_the_masaa_opens_onto_the_mataf_through_its_arcade(self, loaded):
+        r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
+          return {bay:h(30,1,3),lane:h(36,1,0),head:h(30,7,3),band:h(30,9,3),glass:h(30,10,3),
+                  pier:h(30,1,8),cap:h(30,13,8),east:h(45,6,3),corner:h(44,6,44)}})()""")
+        air = loaded.ev("B.AIR")
+        assert r["bay"] == air and r["lane"] == air, f"The Masaa must open from the mataf onto its lanes, observed {r}"
+        assert r["pier"] != air and r["head"] == loaded.ev("B.ARCH"), f"Expected piers with arches over the open bays, observed {r}"
+        assert r["band"] == loaded.ev("B.MARBLE") and r["glass"] == loaded.ev("B.GLASS"), \
+            f"Expected a marble band and glass windows over the lower arches, observed {r}"
+        assert r["cap"] == loaded.ev("B.MARBLE") and r["east"] == loaded.ev("B.MARBLE") and r["corner"] == loaded.ev("B.MARBLE"), \
+            f"Expected marble walls shutting the hall on the other sides, observed {r}"
+
+    def test_the_saee_is_a_place_that_signposts_can_name(self, loaded):
+        assert loaded.ev("""(()=>{placesNear(0,0);const s=placeBase.find(p=>p.n==='Saee (Safa to Marwa)'),l=fixedList().find(l=>l.t==='haram');
+          return !!s&&Math.abs(s.x-(l.x+38))<1&&Math.abs(s.z-l.z)<1&&protectedLandmarkBlock(s.x,l.y0+1,s.z)})()"""), \
+            "Expected the Saee as a protected place in the hall east of the Kaaba"
+
+
+class TestTalbiyyah:
+    def test_the_talbiyyah_is_heard_beside_the_kaaba_and_fades_away(self, desktop):
+        g = desktop
+        k = g.ev("(()=>{const l=fixedList().find(l=>l.t==='haram');return {x:l.x,z:l.z}})()")
+        g.ev(f"__tp({k['x']}+24,{k['z']},0,0,true)")
+        g.wait("__talbiyyah().on&&__talbiyyah().level>0", "the Talbiyyah beside the Kaaba", timeout=10000, observe="__talbiyyah()")
+        near = g.ev("__talbiyyah()")
+        assert near["d"] < 26 and near["level"] > 0, f"Expected the chant at the Kaaba, observed {near}"
+        assert "Labbayk Allahumma Labbayk" in g.ev("document.getElementById('talbiyyah').textContent")
+        g.ev(f"__tp({k['x']}+80,{k['z']},0,0,true)")
+        g.wait("!__talbiyyah().on&&__talbiyyah().level===0", "the chant to fade away from the Kaaba", timeout=10000, observe="__talbiyyah()")
+
+
+class TestHaramRecreation:
+    def test_the_mataf_is_ringed_by_a_double_arcade_under_domes(self, loaded):
+        r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(x,y,z)=>haram(l,x,y,z);
+          return {walk:h(-31,5,0),pier:h(-32,3,8),arch:h(-32,4,8),opening:h(-32,2,2),cornice:h(-31,10,0),
+                  parapet:h(-31,11,0),dome:h(-48,18,3),tip:h(-48,20,0),clear:h(-48,21,0),kaaba:h(0,6,0),door:h(3,2,0)}})()""")
+        assert r["walk"] == loaded.ev("B.MARBLE") and r["cornice"] == loaded.ev("B.LIMEP"), f"Expected a raised walkway and a cornice, observed {r}"
+        assert r["opening"] == 0 and r["pier"] != 0 and r["arch"] != 0, f"Expected piers with open arches, observed {r}"
+        assert r["parapet"] != 0, f"Expected a parapet over the arcade, observed {r}"
+        assert r["dome"] == loaded.ev("B.LIMEP") and r["tip"] == loaded.ev("B.GOLD") and r["clear"] == -1, f"Expected small domes on the roofs, observed {r}"
+        assert r["kaaba"] == loaded.ev("B.GOLD") and r["door"] == loaded.ev("B.GOLD"), f"Expected the gold band and the gold door on the Kaaba, observed {r}"

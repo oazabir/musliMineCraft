@@ -140,8 +140,9 @@ Environment variables:
 - `GAME_URL`: page to test. Default is `dist/musliMineCraft.html` in this repo.
 - `HEADED=1`: show the browser window.
 - `SLOW=1`: make every wait three times longer, for slow machines.
+- `E2E_SHARD=2/4`: run every fourth test, so four machines can run the suite at once (CI does this).
 
-The full suite takes about 15 to 20 minutes. Run one group with `pytest -k Bots`. More detail is in `tests/e2e/README.md`.
+The full suite takes about 25 minutes on one machine, or about 7 minutes as four shards. Run one group with `pytest -k Bots`. More detail is in `tests/e2e/README.md`.
 
 ## Project structure
 

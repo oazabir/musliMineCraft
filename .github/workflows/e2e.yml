@@ -5,17 +5,12 @@ on:
   pull_request:
 
 jobs:
-  e2e:
+  # the committed build must match src/; checked once instead of in all four shards
+  dist:
     runs-on: ubuntu-latest
-    # the full suite takes 55-70 min on a shared runner, and a run cut off at the cap
-    # prints no failure names, so leave room for the slower runners to finish the suite
-    timeout-minutes: 90
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
 
       - name: Check that dist/musliMineCraft.html is up to date
         run: |
@@ -26,21 +21,42 @@ jobs:
             exit 1
           fi
 
+  e2e:
+    needs: dist
+    runs-on: ubuntu-latest
+    # four runners each take a quarter of the suite (~10 min); the rest is headroom, because a run cut
+    # off at the cap prints no failure names
+    timeout-minutes: 45
+    strategy:
+      # one unlucky shard must not cancel the others: their logs are what a failure is read from
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    name: e2e (${{ matrix.shard }}/4)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Install Python requirements
         run: pip install -r tests/e2e/requirements.txt
 
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
 
+      # every test boots the game itself, so the tests share no state and a shard is just every fourth test
       - name: Run end-to-end tests
         working-directory: tests/e2e
         env:
           SLOW: "1"
+          E2E_SHARD: "${{ matrix.shard }}/4"
         shell: bash
         # the world is procedural, so a few tests are randomized and can miss on one unlucky draw: a failed
         # test gets two more tries before the job goes red, and a real break still fails all three and is
         # named by the next step (the summary line reports the reruns)
-        run: python -m pytest -q --reruns 2 --reruns-delay 5 2>&1 | tee pytest-output.txt
+        run: python -m pytest -q --reruns 2 --reruns-delay 2 2>&1 | tee pytest-output.txt
 
       # the log is only visible inside the run; surface the failing names as annotations
       - name: Name the failing tests
@@ -53,7 +69,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-output
+          name: e2e-output-${{ matrix.shard }}
           path: |
             tests/e2e/pytest-output.txt
             tests/e2e/test-results/

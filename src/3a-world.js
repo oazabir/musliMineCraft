@@ -368,10 +368,85 @@ function haramHotel(lx,y,lz){
  }
  return -1;
 }
+/* the Masaa: one tall, wide, straight hall from Safa to Marwa taking the mataf's whole east side, so
+   you walk in from the court between its piers. Each end holds an open round court with the rocky
+   hill of Safa or Marwa, railed off so nobody can climb it; its one green marker is the crown */
+const SAEE_EZ=44,SAEE_X0=30,SAEE_X1=46,SAEE_TOP=14,SAEE_PAVE=6.4;
+const saeeCourt=(lx,az)=>Math.hypot(lx-38,az-36);
+/* Safa and Marwa are broad rock mounds: their widest course is the ground itself, so each hill starts
+   under the floor and steps up to a low summit; the court's rail keeps everyone off the rock */
+const saeeRock=r=>r<=1?8:r<=1.9?7:r<=2.7?6:r<=3.5?5:r<=4.1?3:r<=4.6?2:r<=4.9?1:0;
+function haramSaee(lx,y,lz){
+ const az=Math.abs(lz);
+ if(lx<SAEE_X0||lx>SAEE_X1||az>SAEE_EZ)return -1;
+ const edge=lx<=SAEE_X0+1||lx>=SAEE_X1-1||az>=SAEE_EZ-1;
+ const court=saeeCourt(lx,az);
+ /* the floor: the rock's buried base, the green light line of the running lane, the round paving */
+ if(y===0)return court<=5?B.STONE:lx===38?B.GREEN:(lx>=37&&lx<=39||court<=SAEE_PAVE)?B.PATH:B.MARBLE;
+ /* the roof, open over each round end court, with the green light strip down the lane and the crown */
+ if(y===SAEE_TOP)return court<=6.6?B.AIR:lx>=37&&lx<=38?B.GREEN:B.LIMEP;
+ if(y===SAEE_TOP+1)return edge?B.GREEN:B.AIR;
+ if(y===SAEE_TOP+2)return edge?B.GREEN:-1;
+ if(y>SAEE_TOP+2||y<1)return -1;
+ /* the end walls behind the round courts */
+ if(az>=SAEE_EZ-1)return y===13?B.LIMEP:B.MARBLE;
+ /* the west arcade: wide piers between open bays, with two tiers of arches over the mataf */
+ if(lx<=SAEE_X0+1){
+  if(az%8<=1)return B.MARBLE;
+  if(y<=6)return B.AIR;
+  if(y<=8)return B.ARCH;
+  if(y===9)return B.MARBLE;
+  if(y<=11)return B.GLASS;
+  return B.ARCH;
+ }
+ /* the east wall: plain marble under a limestone cornice */
+ if(lx>=SAEE_X1-1)return y===13?B.LIMEP:B.MARBLE;
+ /* Safa and Marwa: a round court at each end with a stepped rock hill railed off against climbing,
+    and a lantern hanging into the open court from the roof */
+ if(az>30&&az<SAEE_EZ-1){
+  if(court<=1&&y>=11)return y===13?B.LIMEP:B.LANTERN;
+  if(court>5.3&&court<=6.3)return y===2?B.LATTICE:y===1?B.LIMEP:B.AIR;
+  const top=saeeRock(court);
+  return top&&y<=top?B.STONE:B.AIR;
+ }
+ /* the hall's own volume: nothing of the galleries behind it may cut across it */
+ return B.AIR;
+}
+/* the double arcade round the mataf, as the TurboSquid model shows it: piers, two tiers of arches, a walkway between them and a parapet */
+function haramRing(lx,y,lz){
+ const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az),d=ax+az;
+ if(!((m>=30&&m<=33)||(d>=56&&d<=62))||y<1)return -1;
+ if(y===10)return B.LIMEP;
+ if(y===11)return (ax+az)&1?B.LIMEP:B.ARCH;
+ const along=ax>=az?lz:lx;
+ if(y===5)return B.MARBLE;
+ if((along&3)===0)return y===4||y===9?B.ARCH:B.MARBLE;
+ if(y===4||y===9)return B.ARCH;
+ return B.AIR;
+}
+/* small domes along the gallery roofs, one of the model's clearest sights from above; the galleries have an
+   upper deck now, so the domes sit on that roof (y 17) and rise three courses above it */
+function haramDomes(lx,y,lz){
+ if(y<17||y>20)return -1;
+ for(const [cx,cz] of HARAM_DOMES){
+  const r=Math.hypot(lx-cx,lz-cz);
+  if(r>4)continue;
+  if(y===17)return r>3?B.LIMEP:B.MARBLE;
+  if(y===18)return r>2.4?B.LIMEP:B.MARBLE;
+  if(y===19)return r>1.4?B.LIMEP:B.TURQ;
+  return r<1?B.GOLD:-1;
+ }
+ return -1;
+}
+const HARAM_DOMES=[[40,40],[40,-40],[-40,40],[-40,-40],[48,0],[-48,0],[0,48]];
 function haram(l,lx,y,lz){
  const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az);
+ /* the Saee comes before the gates: the east gates open onto its gallery, not through it */
+ const saee=haramSaee(lx,y,lz);if(saee>=0)return saee;
  const gate=haramGate(lx,y,lz);if(gate>=0)return gate;
  const hotel=haramHotel(lx,y,lz);if(hotel>=0)return hotel;
+ const ring=haramRing(lx,y,lz);if(ring>=0)return ring;
+ const domes=haramDomes(lx,y,lz);if(domes>=0)return domes;
  /* broad marble mataf with the northern expansion and its four minarets */
  if(y===0){if(m<=56)return m>=54?B.ARCH:(m>21&&(lx%8===0||lz%8===0)?B.PATH:B.MARBLE);
   return lx>=-95&&lx<-56&&az<=33?(lx%5===0||lz%5===0?B.PATH:B.MARBLE):-1}
@@ -426,7 +501,8 @@ function haram(l,lx,y,lz){
    return B.AIR;
   }
  }
- if(ax<=3&&az<=3&&y>=1&&y<=7)return B.STONE;
+ /* the Kaaba: the gold band round the top of the kiswah and the gold door on its east face */
+ if(ax<=3&&az<=3&&y>=1&&y<=8)return y===6||y===7?B.GOLD:lx===3&&az<=1&&y<=3?B.GOLD:B.STONE;
  return -1;
 }
 const LMT={

@@ -1,5 +1,8 @@
 
 /* ===== 10. Interface: modals, HUD, hotbar ===== */
+/* automated tests open the game with ?e2e=fast: no menu panorama, low graphics and Play lands at once,
+   which is most of what a test waits for. Never set by the game itself. */
+const E2E_FAST=/[?&]e2e=fast(&|$)/.test(location.search);
 const modalQ=[];let curModal=null,modalT=0,modalCloseT=-999,inPanelClick=false;
 /* a card opened from a button of the card itself (settings redraws its own card) is not guarded against that same click */
 $('panel').addEventListener('click',()=>{inPanelClick=true;setTimeout(()=>{inPanelClick=false},0)},true);
@@ -94,8 +97,9 @@ function setMapOpen(open){
 function mapTravel(p){
  if(!playing||!mapDialog.open)return;
  if(MG.on)leaveMachinePost();
- const g=p.gate;
- const arrived=g?teleport(g.x+g.nx*2.8,g.z+g.nz*2.8,Math.atan2(-g.nx,-g.nz),-.08,g.base+1):p.arrival?teleport(...p.arrival):spawnPlayer();
+ const g=p.gate,t=p.travel;
+ /* a place inside a building (the Saee) lands in its own hall, on its floor, facing along it */
+ const arrived=t?teleport(t.x,t.z,Math.PI,-.08,t.y):g?teleport(g.x+g.nx*2.8,g.z+g.nz*2.8,Math.atan2(-g.nx,-g.nz),-.08,g.base+1):p.arrival?teleport(...p.arrival):spawnPlayer();
  setMapOpen(false);toast(arrived?`Arrived at ${p.name}`:'Could not find a safe place nearby.');
 }
 for(let i=0;i<MAP_PLACES.length;i++){
@@ -180,10 +184,10 @@ function startScreen(){
  const su=$('wsum'),bd=$('wbadge');
  if(has&&sm){su.style.display='block';su.textContent=sm.stars+' stars · Mission '+sm.mission+' · '+sm.blocks+' blocks built';bd.style.display='block';bd.textContent=(sm.rank||rankOf(sm.stars))+' · '+sm.stars+' stars'}
  else{su.style.display='none';bd.style.display='none'}
- W.on=true;if(RAD<6)RAD=6;
+ W.on=!E2E_FAST;if(!E2E_FAST&&RAD<6)RAD=6;
  worldsList();
  /* two frames later the illustration fades into the live panorama */
- requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!playing)$('welcome').classList.add('live')}));
+ if(!E2E_FAST)requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!playing)$('welcome').classList.add('live')}));
 }
 function howCard(){
  const how=touchMode?['Drag the round pad to walk. Drag anywhere else to look.','Tap a block to break or place it. Use the Place / Break button to switch. Tap Blocks for the inventory.','Follow the glowing blueprint, open the glowing chests, and tap a builder to build together.','Swim east to the Open Air Prison, or tap My Skills then Open Air Prison. Build shelters with roofs to keep families safe from the drones.']
@@ -205,7 +209,7 @@ function startPlay(){
  const fin=()=>{$('app').classList.remove('pre');$('welcome').style.display='none';$('welcome').style.opacity='';playing=true;glide=null;applyGfx();if(!touchMode)wantLock=true;
   if(netGuest()){toast('You are in the host\'s world now.')}else if(editorActive()){toast('World editor. Open the block inventory to build.')}else if(resumed||SV.has){toast('Welcome back!')}else if(S.mission<MISSIONS.length){missionIntro(false)}else toast('Free building. Have fun!');
   if(!curModal)relock()};
- if(Math.hypot(from[0]-to[0],from[2]-to[2])<90&&Math.abs(from[1]-to[1])<40){
+ if(!E2E_FAST&&Math.hypot(from[0]-to[0],from[2]-to[2])<90&&Math.abs(from[1]-to[1])<40){
   glide={t:0,from,to,fin};player.x=from[0];player.y=from[1];player.z=from[2];player.yaw=from[3];player.pitch=from[4];
  }else{fin()}
 }
@@ -333,10 +337,12 @@ function breakReminder(){
 }
 
 /* ===== 11. Input ===== */
-function tryLock(){try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{noLock=true})}catch(e){noLock=true}}
-let noLock=false,aim=null,aimTime=0,hintTimer=0;
+function tryLock(){try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(lockFailed)}catch(e){lockFailed()}}
+let noLock=false,aim=null,aimTime=0,hintTimer=0,lockFails=0;
 /* wantLock: the mouse should be captured whenever no card is open. Esc clears it, so the player is never forced back in. */
 let wantLock=false;
+/* a refused capture (Esc, a card closing, the browser's short cooldown) must never disable the mouse for good; only five refusals in a row mean the browser cannot lock here */
+function lockFailed(){if(!wantLock)return;if(++lockFails>=5)noLock=true}
 function relock(){
  if(!wantLock||touchMode||noLock||!playing||curModal||mapDialog.open||LIFT_RIDE||document.pointerLockElement)return;
  try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}
@@ -344,6 +350,7 @@ function relock(){
 document.addEventListener('pointerlockchange',()=>{
  const h=$('lockhint');clearTimeout(hintTimer);
  if(document.pointerLockElement===canvas){
+  lockFails=0;
   /* a card opened while the lock request was pending: give the mouse back so its buttons can be clicked */
   if(curModal||mapDialog.open||LIFT_RIDE){document.exitPointerLock();return}
   h.classList.add('on');hintTimer=setTimeout(()=>h.classList.remove('on'),6000);
@@ -410,7 +417,7 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('contextmenu',e=>e.preventDefault());
 for(const ev of['gesturestart','gesturechange','dblclick'])document.addEventListener(ev,e=>e.preventDefault());
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
-document.addEventListener('pointerlockerror',()=>{noLock=true});
+document.addEventListener('pointerlockerror',lockFailed);
 window.addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();
  if(LIFT_RIDE)return;
@@ -487,6 +494,8 @@ function loadStep(now){
  setProg(Math.min(.99,p),g<gT?'Shaping the dunes and oasis':'Raising the buildings');
  /* fallback: never keep a child waiting more than a few seconds */
  if((m>=mT&&g>=gT)||now-LD.t0>8000){
+  /* a test boot shows the buttons as soon as the spawn ring is built; the panorama costs ~2.5 s per test */
+  if(E2E_FAST){setProg(1,'Ready');LD.phase='ready';applyGfx();startScreen();return}
   if(editorPage&&editorActive()){setProg(1,'Ready');LD.phase='ready';startPlay();return}
   /* the live menu scene (grand mosque and its avenue) is loaded before the buttons appear */
   if(!LD.menu){LD.menu=now;W.on=true;W.t=0;W.snap=1;RAD=6;qCx=-9999}
@@ -495,7 +504,7 @@ function loadStep(now){
  }
 }
 function applyGfx(){
- const g=S.settings.gfx;
+ const g=E2E_FAST?'low':S.settings.gfx;
  if(g==='low'){RAD=3;dprCur=1}else if(g==='high'){RAD=7;dprCur=1.5}else{RAD=3;dprCur=1}
  if(LD.phase==='chunks')RAD=2;
  resize();
@@ -631,7 +640,7 @@ function frame(now){
  else{busyFrame=streamWork(4,2,now)>0;if(now-lastUnload>400){lastUnload=now;unloadFar()}}
  if(beamsDirty&&now-beamsT>300){beamsT=now;rebuildBeams()}
  $('building').style.display=playing&&player.hold?'block':'none';
- drawMap(now);updateCamera();fillBotGeo();updateTags();updateSigns(dt);dohaMiaTitle();aquariumLabels();museumHud(dt);fillExGeo(now);uiWater();liftHud();heliHud();
+ drawMap(now);updateCamera();fillBotGeo();updateTags();updateSigns(dt);talbiyyahTick(dt);dohaMiaTitle();aquariumLabels();museumHud(dt);fillExGeo(now);uiWater();liftHud();heliHud();
  hitView=null;
  if(playing&&!curModal&&!mapDialog.open){
   let r=null;
@@ -679,6 +688,7 @@ function boot(){
 }
 /* ---- hooks for automated tests ---- */
 window.__stats=()=>{const m=memBytes();return{loadedChunks:loaded.length,meshedChunks:m[1],queue:Math.max(0,qList.length-qPos)+dirtySet.size,radius:RAD,dpr:Math.min(window.devicePixelRatio||1,dprCur),approxBytes:m[0],fps:Math.round(1/Math.max(.001,emaDt)),bots:bots.filter(b=>b.on).length,phase:LD.phase,hold:player.hold}};
+window.__lock=()=>({noLock,wantLock,fails:lockFails,locked:!!document.pointerLockElement});
 window.__tp=(x,z,yaw,pitch,sync)=>{rawTeleport(x,z,yaw,pitch);if(sync){const cx=Math.floor(x/16),cz=Math.floor(z/16);forceLoad(cx,cz,2);qCx=-9999;stepPlayer(.016);player.hold=false;let n=0;while(collides(player.x,player.y,player.z)&&n++<44)player.y+=1;player.vy=0}};
 window.__find=(type,x,z)=>{
  x=x===undefined?player.x:x;z=z===undefined?player.z:z;let best=null,bd=1e12;

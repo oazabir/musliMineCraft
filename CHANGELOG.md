@@ -168,6 +168,150 @@ Context: Issue #27 - the prison is joined to the mainland by the Rafah Crossing,
 Change: new `botJail(x,z)` (`gzD(x,z)<0`, the inside of the walled strip) in `4b-bots.js`. `botStep` refuses a step into the strip from outside it, so a builder caught inside can still walk out; wander targets and `botRespawn` skip the strip too. New `TAG_RANGE=12` replaces the 26-block reach of `updateTags`, so a builder shows a tag only at hand. Tests: a builder in front of the Rafah gate is stepped at the strip and must stop outside it, and a builder 14 blocks away shows no tag until it is back at hand.
 Future: nothing keeps the people of the prison (`5d-prison`) out of a build site or the museum; a builder respawned near a player standing inside the strip walks out again, which is allowed by design.
 
+## 2026-12-05: Keep the mouse lockable after Esc instead of losing it for good
+
+Keywords: pointer lock, mouse, Esc, escape, lockhint, wantLock, relock, tryLock, lockFailed, lockFails, noLock, pointerlockerror, 7-ui, issue 28, test_a_refused_capture_after_esc_does_not_disable_the_mouse
+
+Context: Issue #28 - once the player pressed Esc the mouse never came back, even after clicking again. `pointerlockerror` set `noLock=true`, and `tryLock` did the same on a rejected request, so one refused capture - Chrome refuses one right after Esc, and a request can be refused too - turned the mouse off for the rest of the session.
+
+Change: `lockFailed` replaces both latches. It counts a refusal only while `wantLock` is set and latches `noLock` after five refusals in a row, which is a browser where pointer lock cannot work at all (headless); `pointerlockchange` clears the count whenever the lock is captured. A click after Esc therefore asks again and the mouse comes back.
+
+Test: `test_a_refused_capture_after_esc_does_not_disable_the_mouse` refuses the first `requestPointerLock` and resolves the second: the first click leaves `noLock` false, and the next click captures the mouse.
+
+Future: the click that asks for the lock is still swallowed, so the first click on a headless browser only tries to capture the mouse; asking and acting in the same click would be friendlier.
+
+## 2026-12-05: The Saee between Safa and Marwa, and the Talbiyyah beside the Kaaba
+
+Keywords: haram, Masjid al-Haram, Kaaba, Saee, Sa'i, Safa, Marwa, haramSaee, placeBase, saeePlace, placesNear, signposts, Talbiyyah, Labbayk, talbiyyahTick, talbiyyahLevel, kaabaSpot, tVoice, 1-head, 5e-places, 5f-portals, issue 11, issue 25, test_the_saee_gallery_stands_between_safa_and_marwa_east_of_the_kaaba, test_the_saee_is_a_place_that_signposts_can_name, test_the_talbiyyah_is_heard_beside_the_kaaba_and_fades_away
+
+Context: Issues #11 and #25 - the Haram had the Kaaba and the mataf, but no Saee (the walk between Safa and Marwa) and nothing of the Talbiyyah could be heard there.
+
+Change: `haramSaee` builds a roofed gallery east of the Kaaba from Safa to Marwa: the running lanes down the middle, piers with open arches along the sides, a roof, lanterns and the green markers at both ends, all inside the protected Haram. `saeePlace` adds "Saee (Safa to Marwa)" to the places the signposts name. `talbiyyahTick` raises a soft, wordless synthesised chant (like every other sound, nothing is downloaded) within 40 blocks of the Kaaba, and shows "Labbayk Allahumma Labbayk" in Arabic and Latin on a chip that fades in and out.
+
+Test: `test_the_saee_gallery_stands_between_safa_and_marwa_east_of_the_kaaba` reads the lanes, piers, arches and green markers off the world blocks; `test_the_saee_is_a_place_that_signposts_can_name`; `test_the_talbiyyah_is_heard_beside_the_kaaba_and_fades_away` stands by the Kaaba and then walks away.
+
+Future: the chant is a hum, not a recitation - a recorded Talbiyyah would need an audio file, and the build cannot download one. The Saee is one straight gallery rather than the real two-lane mas'a with its moving crowd.
+
+## 2026-12-05: Make the e2e suite four times faster with a test boot and four shards
+
+Keywords: ci, e2e, e2e.yml, conftest.py, E2E_SHARD, shard, parallel, matrix, fail-fast, slow suite, run time, fast boot, e2e=fast, E2E_FAST, FAST_URL, menu=True, Game.url, loadStep, startScreen, startPlay, applyGfx, glide, menu panorama, WM, welcome, RAD, reruns-delay, 7-ui, tests/e2e/README
+
+Context: the whole pipeline took 43 min 53 s for 316 tests (~8 s each), and nearly all of it was the same thing repeated: every test opened a fresh tab, loaded the 2048 x 2048 world at device scale factor 2 so Chromium rasterised it on the CPU, waited for the live menu panorama around the grand mosque to build (RAD 6, ~160 chunks plus the menu builders: 2.7 s of the 5 s before the Play button), then pressed Play and waited for the 1 s glide plus a re-centre of the streaming ring. Tests also ran one at a time in one process, so the runner's other cores were idle, and a failing test paid a 5 s pause before each of its two reruns.
+
+Change:
+- New test-only boot in `7-ui.js`: `const E2E_FAST=/[?&]e2e=fast(&|$)/.test(location.search)`. With it `loadStep` shows the buttons as soon as the spawn ring is built (no menu phase), `startScreen` skips `W.on`/`RAD=6` and the `live` class, `applyGfx` forces the Low preset, and `startPlay` calls its finish function instead of gliding. Nothing sets the flag itself, so the game is unchanged for players; a URL without the parameter behaves exactly as before.
+- Measured on this machine (390x844, software WebGL): Play visible at 2.46 s instead of 4.95 s, playing and standing at 3.38 s instead of 8.30 s.
+- `tests/e2e/test_musliMineCraft.py`: `Game` takes `menu=False` and opens `FAST_URL` (`GAME_URL` + `?e2e=fast`), `game(..., menu=True)` for the tests that are about the welcome screen, the live panorama or the menu (`TestWelcome` title/goes-live and tip, all of `TestWelcomeLive`'s menu tests, `TestLoaderImage`). The no-network test now compares URLs without their query, since the fast boot adds one.
+- `tests/e2e/conftest.py` (new): `E2E_SHARD="2/4"` runs every fourth collected test, so four runners each take a quarter; no new dependency and no in-process parallelism, which a few timing tests could not survive. `pytest_deselected` reports the split (81/81/80/80 of 322).
+- `.github/workflows/e2e.yml`: the dist-up-to-date check moved into its own small job (run once, not four times), and the suite runs as a `shard: [1,2,3,4]` matrix with `fail-fast: false`, each shard uploading its own log artifact. Reruns stay (the world is procedural) but the pause drops from 5 s to 2 s.
+- Docs: `AGENTS.md`, `README.md` and `tests/e2e/README.md` describe the fast boot, `menu=True` and `E2E_SHARD`, with the new run times.
+
+Checked locally: `./build.sh` (dist rebuilt), `node --check` on every `src/*.js`, `py_compile` on the test module and conftest, `--collect-only` for each shard (81/81/80/80 = 322) and an invalid shard exits with a message; `pytest -k "TestStartup or TestWelcome or TestLoaderImage or TestSkyline"` 33 passed, and `pytest -k "TestWelcomeLive or TestSaveResume or TestMissions or TestStartViewAndHud"` 30 passed, both including the menu tests that still boot the real way. `shellcheck` is not installed on this machine, so that check was not run.
+
+Future: `dsf=2` on touch contexts is still there and no longer buys much: the game caps its own device pixel ratio at 1 on Low, so the phone tests could drop to `dsf=1` for a little more time without changing layout, if a test that reads real pixels ever needs the difference. The 4 shards are equal by count, not by duration: `E2E_SHARD` splits collection order round robin, which mixes the slow groups (missions, prison, lobby) but does not balance them. If one shard turns out consistently slower, add a duration histogram to conftest.py.
+
+## 2026-12-05: Recreate Masjid al-Haram from the TurboSquid model previews
+
+Keywords: haram, Masjid al-Haram, Kaaba, mataf, tawaf, haramRing, haramDomes, HARAM_DOMES, double arcade, piers, parapet, dome, gold band, kiswah, gold door, model previews, TurboSquid 1163528, issue 29, test_the_mataf_is_ringed_by_a_double_arcade_under_domes
+
+Context: Issue #29 - the Haram was a plain marble court with one arcade and galleries; the TurboSquid previews (and its 360 turntable) show the parts it was missing: the octagonal double arcade around the mataf with piers and two tiers of arches, a walkway and a parapet between them, small domes along the roofs, and the gold band and gold door on the Kaaba.
+
+Change: `haramRing` builds the double arcade round the mataf (30-33 blocks out, octagonal at the corners) with a marble walkway at 5, arch heads at 4 and 9, a cornice at 10 and a parapet at 11. `haramDomes` sets seven small domes on the roofs at 10-13 with gold finials. The Kaaba got its gold band and east gold door, and the Saee moved out of the tawaf floor to the east hall (34-39), so the tawaf circle stays open.
+
+Test: `test_the_mataf_is_ringed_by_a_double_arcade_under_domes` reads the walkway, piers, openings, cornice, parapet, a dome and the Kaaba band and door off the world blocks.
+
+Future: the recreation is at two metres per block, so the arches are single blocks and the long King Abdullah wing still has no projecting bays or canopies; the model's 387,269 polygons are far too fine for a block world.
+## 2026-12-05: Open the Saee's long walls into arcades so it is walked into from the mataf
+
+Keywords: haram, Saee, Sa'i, Safa, Marwa, arcade, access, haramSaee, Al-Fath Gate, blank wall, walk in, issue 11, test_the_saee_gallery_is_an_arcade_walked_into_from_the_mataf
+
+Context: The Saee gallery could not be reached from the tawaf floor. Its long walls at local x 34 and 39 were solid marble from the floor up to y 2, so the only ways in were a one-block gap on the Al-Fath Gate axis or a walk round to the open ends; from the mataf it read as a blank wall, and the gallery could not be found or entered. The prayer gallery beside it is already an open arcade at ground level, so the Saee's own walls did not match their building.
+
+Change: `haramSaee` now builds the long walls as ground-level arcades: marble piers every six blocks with lime capitals at 11, arches at 7 and 8 over open bays from the floor (y 1 to 6) under a solid band up to the roof at 12, no pier on the Al-Fath Gate axis so an eleven-block portal opens straight from the gate corridor into the lanes, and both ends open. From the mataf you now see the lanes through the arches and can walk in anywhere along the gallery.
+
+Test: `test_the_saee_gallery_is_an_arcade_walked_into_from_the_mataf` reads the gate corridor, the doorway, a bay, an arch head, the band, a pier with its capital and the lanes, all off the world blocks; the existing Saee, place and recreation tests still pass.
+
+Future: The arches are one block deep and the gallery has no markings on the running lanes beyond B.PATH.
+## 2026-12-05: Put the Saee on the World map so it can be travelled to
+
+Keywords: map, world map, MAP_PLACES, mapTravel, saeePin, travel, Saee (Safa to Marwa), Masjid al-Haram, issue 11, test_map_pin_travels_to_the_named_gate, test_the_map_pin_lands_the_player_in_the_saee_lanes
+
+Context: The Saee can only be reached on foot inside Masjid al-Haram, 1.2 km from the start, and the World map's only Makkah pin lands at the Haram's return gate on its east side, 65 blocks from the gallery. Players who used that pin kept asking where the Saee was.
+
+Change: The World map gets a pin of its own, "Saee (Safa to Marwa)" in Makkah, Saudi Arabia, added by `saeePin` in `5f-portals` right after the Haram's. A map place may now carry a `travel` position with the floor height, and `mapTravel` in `7-ui` uses it to land inside the building on its own floor and face along it, instead of landing beside a gate; the Saee pin lands on its lanes at the Haram's `y0+1`, facing north.
+
+Test: `test_the_map_pin_lands_the_player_in_the_saee_lanes` taps the pin and checks the landing is on the gallery floor under its roof, out of blocks, with the arrival toast; the pin count in `test_map_pin_travels_to_the_named_gate` is now 13.
+
+Future: Only the Saee has a `travel` position; other interior places could get one. The pin numbers after the Haram's shift by one.
+## 2026-12-05: Make the Saee a long gallery with green Safa and Marwa pavilions
+
+Keywords: haram, Saee, Sa'i, Safa, Marwa, green, markers, pavilion, drum, finial, SAEE_EZ, haramSaee, green light band, lanes, PATH, test_the_saee_gallery_stands_between_safa_and_marwa_east_of_the_kaaba, issue 11
+
+Context: The Saee was 56 blocks long and marked only by two small green tiles at its ends, set back in the side bays, so nobody walking its lanes saw any green at all; it read as a plain marble corridor.
+
+Change: `haramSaee` now runs 89 blocks (local z -44 to 44) and marks the whole way: green Safa and Marwa pavilions close both ends (green panelled walls with gold trim and a gold base course, sealed end walls with arches, green floors), green drums and gold finials over their roofs, a green light band under the ceiling down the middle of the lanes between the pavilions (y 11), and a green line across the running lanes every eight blocks. The arcades, piers, arches and the roof are unchanged.
+
+Test: `test_the_saee_gallery_stands_between_safa_and_marwa_east_of_the_kaaba` now reads the lane marks, the ceiling band, the pavilion wall, its drum and gold finial as well as the lane, the arcade and the roof.
+
+Future: The green band is one course deep under the roof; the pavilion drums are a stepped block approximation of a dome, and the hall is still 6 blocks wide where the real Masaa is about 20.
+## 2026-12-05: Put the Saee's green markers on its own walls, where you can see them
+
+Keywords: haram, Saee, green, markers, frieze, pier, base, wall, haramSaee, arcade, test_the_saee_gallery_stands_between_safa_and_marwa_east_of_the_kaaba, issue 11
+
+Context: The previous entry marked the Saee with green pavilions at both ends and a band under its ceiling, but from the tawaf floor the long arcade stands in front of them: you saw the marble wall first and the green only through its bays, which is exactly the report that followed.
+
+Change: The Saee's long walls now carry the markers themselves: a continuous glazed green tile frieze at y 9 along the whole hall on both sides (over the arches, under a marble course and the lime cornice), and a green base course on every arcade pier at y 1. The pavilions, drums, finials, ceiling band and lane bars stay.
+
+Test: the Saee test now also reads the frieze at y 9 and a pier's green base off the world blocks, so a regression that hides the green behind the arcade fails.
+
+Future: The frieze is one course high; a wider hall (the real Masaa is about 20 blocks across, this is 6) is still the biggest fidelity gap.
+## 2026-12-05: Cut the Saee's green to one crown you can see from the tawaf floor
+
+Keywords: haram, Saee, green, marker, crown, arcade, parapet, haramSaee, saeeCrown, tawaf, test_the_saee_gallery_stands_between_safa_and_marwa_east_of_the_kaaba, test_one_green_crown_marks_the_saee_over_the_east_arcade, issue 11
+
+Context: Seven green touches (pavilions, drums, ceiling band, friezes, pier bases, lane bars, end floors) still hid behind the east arcade from the tawaf floor: its solid parapet at y 9-11 stands between the court and the hall, so looking east you saw the wall first and small green scraps through its bays.
+
+Change: the Saee now has exactly one green marker, `saeeCrown`: the crown of the east arcade, y 9-11 and x 30-33, green from Safa to Marwa, right above the wall the tawaf floor sees. Every other green in the hall is gone: the floor is marble with brown running-lane setts, the friezes and pier bases are marble, the ceiling band and the lane bars are removed, and the Safa and Marwa pavilions are marble drums under gold finials.
+
+Test: new `test_one_green_crown_marks_the_saee_over_the_east_arcade` reads the crown on the arcade's inner face, cap and top and that it stops at the hall's ends, plus no green left in the hall; the gallery test now expects the marble floor and pavilions instead of the old green.
+
+Future: if one crown is still hard to find, the next step is a tall green gatehouse over the hall's middle bay, rising clear above the arcade; the green is on the arcade, so the hall itself still reads as plain marble from inside.
+## 2026-12-05: Rebuild the Masaa as one tall, wide, straight hall with round Safa and Marwa courts
+
+Keywords: haram, Saee, Masaa, hall, arcade, Safa, Marwa, hill, round court, oculus, railing, lantern, crown, green, gold, beams, prayer gallery, haramSaee, saeeCourt, SAEE_X0, SAEE_X1, SAEE_TOP, saeePlace, test_the_masaa_is_a_tall_wide_hall_east_of_the_kaaba, test_the_round_courts_hold_the_hills_of_safa_and_marwa, test_the_green_crown_marks_the_masaa_and_nothing_inside_is_green_or_gold, test_the_masaa_opens_onto_the_mataf_through_its_arcade, issue 11
+
+Context: the Saee was 6 blocks wide behind the mataf's east arcade, its interior left open so the east prayer gallery's y 9-10 lime and ashlar roof beams ran straight across it, with rows of gallery columns at x 34, 42 and 52 in front: from the tawaf floor it read as a narrow parkour of pillars and random gold beams, and the hills of Safa and Marwa were only hinted at by drums and finials.
+
+Change: `haramSaee` is now one hall 17 blocks wide taking the mataf's whole east side (x 30..46, z -44..44, 14 tall), so the court walks straight in between its wide piers. Its own volume is claimed (air), so no gallery beam or column cuts it; its west arcade has two tiers of arches over open bays, its east wall is plain marble and its roof carries the one green crown. Each end holds an open round court (a hole in the roof, radius 5.6) with a stepped rock hill (5 tall) railed off behind a lattice fence so nobody can climb it, and a lantern hangs over it. No gold is left in the hall. The Saee place and its map pin move to the hall's middle (x +38).
+
+Test: the four Saee tests now read the wide hall, the two tiers of the arcade, the round courts with their railed rock hills, the open circle, the lantern and the single green crown, and that nothing inside is green or gold; the mataf ring test reads the west arcade because the hall now replaces the east one, and the expansion and map-pin tests follow the new roof and pin.
+
+Future: the hall still overlaps the King Abdullah expansion's south-east corner, which it clears; each round court is paved in the running lane's setts so the circle reads on the floor, and a long green light line down the ceiling (as the real Masaa has) is the next detail if it reads too plain.
+
+## 2026-12-05: Make the Masaa's hills rise out of the floor and light the hall green
+
+Keywords: haram, Saee, Masaa, Safa, Marwa, hill, rock, round court, rail, oculus, ceiling, green light strip, lane, saeeRock, SAEE_PAVE, saeeCourt, haramSaee, test_the_round_courts_hold_the_hills_of_safa_and_marwa, test_the_green_crown_and_ceiling_strip_light_the_masaa, issue 11
+
+Context: each round court held a small grey pyramid five blocks tall standing on the paving, so from the lane it read as a bump rather than the rocky hills of Safa and Marwa, and the ceiling above the running lane was a plain lime deck with nothing on it.
+
+Change: `saeeRock` replaces the hand-written terraces. Each hill's widest course is now the ground itself (stone out to radius 5 in the y 0 floor course), so the rock starts under the floor and steps up through 1, 2, 3, 5, 6, 7 to a summit 8 blocks above the lane. The courts grew with them: paving radius 6.4, the rail moved out to 5.3..6.3 and the roof oculus to 6.6, so there is still a rail between the walk and the rock. The ceiling carries a green light strip two blocks wide down the middle of the running lane for the whole hall, and the floor answers it with one green course down the middle of a 3-block tan lane, so the light reads on the ground too.
+
+Test: the court test reads the rock in the ground course, a wide skirt at radius 4 and the summit clearing at y 9; the green test reads the ceiling strip and its single line on the floor with nothing else green on the rock, rail or marble; the map-pin test samples the roof beside the strip.
+
+Future: the strip is plain green tile because the world has no light propagation; a glowing green block would let the marble under it take the tint instead of a painted line.
+
+## 2026-12-05: Give the Masaa its own people, walking its middle and running its sides
+
+Keywords: haram, Saee, Masaa, people, crowd, pilgrims, walkers, runners, green light strip, lane, SAEE_CROWD, saeeDraw, saeeCrowdReady, drawBotFig, HARAM_CROWD, __saeeCrowd, test_the_masaa_walks_its_middle_and_runs_its_sides, issue 11
+
+Context: the tall hall between Safa and Marwa was an empty corridor: the only figures in the Haram circled the Kaaba in the tawaf crowd, so walking the Masaa felt like walking a museum, not the busiest path of the pilgrimage.
+
+Change: `SAEE_CROWD` holds twenty people in the hall, seeded once from `SEED+1517` and drawn each frame by `saeeDraw` right after `haramDraw`. Eight walk slowly down the middle under the green ceiling strip (within a block of the lane's centre, 1.0-1.4 blocks a second), twelve run along its sides in six lanes at 2.5, 3.5 and 4.5 blocks from the centre (2.5-3.4 blocks a second, arms pumping). Everyone ping-pongs between the two courts, turning round at the hills like the pilgrims do, skips every other figure past 24 blocks and is cut by the figure buffer like the tawaf crowd. A `__saeeCrowd` test hook reports the crowd.
+
+Test: `test_the_masaa_walks_its_middle_and_runs_its_sides` draws the crowd with the player in the lane and reads eight walkers inside the middle, twelve runners on the sides faster than the walkers, every figure inside the hall, and walking legs in the middle against running legs and swinging arms on the sides.
+
+Future: the crowd passes through the player and can clip the rail or the arcade piers at its lanes' edges; a world's people could also join the hall from the two courts, and the crowd is seeded from SEED, so a world rebuilt with a new seed needs `saeeCrowdReady` reset the same way the tawaf crowd does.
+
 ## 2026-12-05: Expand Masjid al-Haram and add the aquarium and world editor
 Keywords: masjid al-haram, haram, mataf, king fahd gate, minaret, prayer gallery, aquarium, water stairs, glass panels, editor, github pages
 Context: The mosque's single-level galleries and thin minarets missed key features of the real building. The aquarium and editor were also pending locally.
@@ -178,6 +322,16 @@ Future: The mosque remains a scaled voxel interpretation.
 Keywords: water, flowing water, break, flowintoopening, setblock, chunks, persistence
 Context: Water next to a broken block stayed in place.
 Change: Fill the opening from water above or beside it and let the water fall until it meets the floor. Store the filled cells like other world edits. Breaking water directly still removes it.
+
+## 2026-12-05: Merge the Masaa work with the expanded Haram, the aquarium and the editor
+
+Keywords: merge, conflict, haram, prayer gallery, upper deck, two storeys, haramDomes, HARAM_DOMES, haramMinaret, minaret, expansion minarets, Masaa, haramSaee, east arcade, west arcade, map pins, MAP_PLACES, mapTravel, arrival, editor, TestAquarium, TestOwnersPalace, test_haram_has_open_upper_arcades_and_the_three_western_domes, test_the_mataf_is_ringed_by_a_double_arcade_under_domes, test_map_pin_travels_to_the_named_gate
+
+Context: `main` had moved on with the two-storey Haram galleries, the Dubai Aquarium, the Owners House palace and the /editor page while this branch carried the Masaa (Safa to Marwa) hall, its crowd and the fast e2e boot, so the push was refused and the two sides had to be reconciled by hand. Git stopped on six files, and the test file conflicted as a whole because the local copy had been written with CRLF line endings.
+
+Change: the test file was merged with a line-ending-normalised `git merge-file` (no conflicts, LF kept). `mapTravel` now takes all three arrivals: the Saee's `travel`, a gate's beside-point and the palace's `arrival` array. `loadStep` keeps both early exits, the fast test boot first and the editor second. The frame keeps `talbiyyahTick` and gains `aquariumLabels`; the figure pass keeps `saeeDraw` and gains `aquariumFishDraw`. The galleries arrived two storeys tall (deck at y 17), so the small domes that crowned the old single-storey roof moved up with it: `haramDomes` now runs y 17..20. The four plain expansion minarets at the north corners were dropped in favour of the taller `haramMinaret` towers the expansion builds at the gates and beside the hall. The Saee still takes the mataf's whole east side, so the upper-arcade test reads the west arcade instead, and the map-pin count follows the two new places (15).
+
+Future: the small domes sit on the galleries' upper deck rather than inside its roof, so a roof terrace or skylight there has to leave their seven spots clear; the gallery's upper arches at the east end now look onto the Masaa's roof, where its west arcade used to be.
 
 ## 2026-12-06: Keep the camera above stairs while sprinting
 Keywords: stairs, sprint, camera, collision, 4-play, stepplayer, stepoff, test_sprinting_up_stairs_keeps_camera_above_treads

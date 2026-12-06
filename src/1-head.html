@@ -97,6 +97,10 @@ svg.i.s{fill:none;stroke:currentColor;stroke-width:7;stroke-linecap:round;stroke
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #lockhint{position:absolute;left:50%;top:calc(50% + 44px);transform:translateX(-50%);background:rgba(8,61,68,.82);color:#f6e8c6;border:2px solid var(--gold);border-radius:12px;padding:6px 14px;font-weight:800;font-size:15px;opacity:0;pointer-events:none;transition:opacity .3s;white-space:nowrap}
 #lockhint.on{opacity:1}
+#talbiyyah{position:absolute;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(520px,86vw);padding:6px 14px;text-align:center;background:rgba(8,61,68,.86);color:#fff4d5;border:2px solid var(--gold);border-radius:12px;opacity:0;pointer-events:none;transition:opacity .8s}
+#talbiyyah.on{opacity:1}
+#talbiyyah b{display:block;font-size:15px;font-weight:800;letter-spacing:.3px}
+#talbiyyah span{display:block;font-size:17px;margin-top:2px}
 #modal{position:fixed;z-index:70;left:0;top:0;right:0;bottom:0;background:rgba(5,35,40,.6);display:none;align-items:center;justify-content:center;padding:calc(var(--st) + 10px) calc(var(--sr) + 10px) calc(var(--sb) + 10px) calc(var(--sl) + 10px);touch-action:manipulation}
 #modal.on{display:flex}
 #panel{background:var(--sand);border:4px solid var(--gold);border-radius:22px;padding:18px 20px;width:min(480px,100%);max-height:100%;overflow-y:auto;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:18px;line-height:1.4;touch-action:pan-y}
@@ -356,6 +360,7 @@ body.touch #con{bottom:calc(var(--sb) + 226px)}
 <div id="toast"></div>
 <div id="warp" aria-hidden="true"><b></b><i></i></div>
 <div id="lockhint">Press Esc to release the mouse</div>
+<div id="talbiyyah" role="note"><b>Labbayk Allahumma Labbayk</b><span lang="ar" dir="rtl">&#1604;&#1576;&#1610;&#1603; &#1575;&#1604;&#1604;&#1607;&#1605; &#1604;&#1576;&#1610;&#1603;</span></div>
 </div>
 <div id="modal"><div id="panel"></div></div>
 <div id="con" role="dialog" aria-label="Command console"><div id="conHead"><span>Console</span><button id="conClose" type="button" aria-label="Close the console">Close</button></div><div id="conLog" aria-live="polite"></div><div id="conRow"><span id="conPre" aria-hidden="true">/</span><input id="conIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Command" placeholder="share"></div></div>

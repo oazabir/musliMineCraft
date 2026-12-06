@@ -55,14 +55,21 @@ HEADED=1 pytest -k Controls # watch it run
 | `GAME_URL` | `file://.../dist/musliMineCraft.html` (two folders above `tests/e2e/`) | Page to test. Any `http(s)://` or `file://` URL works. |
 | `HEADED` | unset | `HEADED=1` shows the browser window. |
 | `SLOW` | unset | `SLOW=1` multiplies every wait timeout by 3 for slow CI machines. |
+| `E2E_SHARD` | unset | `E2E_SHARD=2/4` runs every fourth test (`conftest.py`). Set it on four machines to run the suite four times faster. |
 
 ## GitHub Actions
 
-See `.github/workflows/e2e.yml` in the repo root. It checks that `dist/musliMineCraft.html` matches `./build.sh`, then runs the suite with `SLOW=1`.
+See `.github/workflows/e2e.yml` in the repo root. One small job checks that `dist/musliMineCraft.html` matches `./build.sh`; then four runners each run a quarter of the suite (`E2E_SHARD=1/4` … `4/4`) with `SLOW=1`, so the suite finishes in about a quarter of the time. The tests share no state, and separate machines keep the few timing-sensitive tests from competing for CPU.
 
 ## How it works (for maintainers)
 
 * One Chromium for the whole run, one fresh browser context (empty localStorage) per test.
+* Booting the game is most of a test's run time, so every test opens it with `?e2e=fast`: the Play button
+  appears as soon as the spawn ring is built instead of after the menu panorama (about 160 chunks and the
+  menu builders), graphics stay on Low, and Play puts the player down at once instead of gliding for a second.
+  That is about 3 s instead of 8 s of startup. Tests about the welcome screen, the live panorama or the menu
+  ask for the real boot with `game(..., menu=True)`, and so does a test that measures the High graphics setting,
+  because the test boot pins graphics to Low.
 * Chromium starts with `--use-angle=swiftshader` so WebGL works without a GPU.
 * No sleeps for progress: every wait polls a condition with a timeout and, on failure, says what was expected and what was
   observed. The only fixed waits are one "nothing must happen" check in the hidden-page test (800 ms).
@@ -78,9 +85,11 @@ See `.github/workflows/e2e.yml` in the repo root. It checks that `dist/musliMine
 
 ## Run time
 
-About 15 to 20 minutes headless on a shared machine (212 tests); faster on a quiet or 4-core machine. Each test starts a new
-context and the game itself needs about 1.2 s to build its first chunks, so tests are not run in parallel by default
-(`pytest -n` is not part of the pinned dependencies).
+About 25 minutes headless on one machine (about 320 tests, ~4.5 s each, nearly all of it the game starting up), and
+about 7 minutes as four shards. Each test starts a new context and boots the game with `?e2e=fast`, which takes about
+3.4 s on a quiet machine instead of 8.3 s; the rest is the test itself. Tests are not run in parallel inside one
+machine (`pytest -n` is not part of the pinned dependencies): they are sharded across machines instead, because a few
+tests check timing and would otherwise compete for the same CPU cores.
 
 ## Known real bugs the suite reports
 
@@ -116,7 +125,7 @@ The game file documents this in a comment at its top. Summary:
 
 New groups: SAFE START (`TestSafeStart`: fresh start at all five viewports on Low and High graphics, unsafe saved positions in water, mid-air, solid, a mosque wall, a tree top and at the world edge, reset then Play, importSave, Show me, the 20 s Swim to shore helper, joystick out of deep water), WELCOME LIVE (`TestWelcomeLive`: stage 1 at first paint, live scene, 12 sampled frames of the menu loop checked with the game's own projection and raycasts, loop closes, no overlaps at five viewports, Play ends the scene, saved time of day, WebGL failure, no old name), SAVE/RESUME additions (`TestSaveResume`), the modal click guard (`TestModalGuard`), tidy-up (`TestTidyUp`) and start view / HUD layout (`TestStartViewAndHud`: no bot within 3 blocks of the player for 10 s after Play; HUD elements never overlap, collapsed or expanded).
 
-Run: `cd tests/e2e && python3 -m pytest -q` (set `GAME_URL=file:///.../musliMineCraft.html` to test another build). The full suite takes about 15 to 20 minutes on a shared machine.
+Run: `cd tests/e2e && python3 -m pytest -q` (set `GAME_URL=file:///.../musliMineCraft.html` to test another build). The full suite takes about 25 minutes on one machine, or about 7 minutes as four `E2E_SHARD` quarters.
 
 For the embedding API, see the main `README.md` and the comment at the top of `src/5c-save.js`.
 
