@@ -4884,6 +4884,20 @@ class TestSaee:
         assert max(rates) > .1 and max(rates) < 4, \
             f"Expected the arms to pump about once a stride, not a blur, observed {rates} rad/s"
 
+    def test_the_masaa_people_stay_drawn_with_the_tawaf_ring_in_view(self, started):
+        """The tawaf ring can fill the figure buffer alone; turning toward the Kaaba must not empty the hall."""
+        g = started
+        r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram'),out={};
+          for(const [k,yaw] of [['lane',Math.PI],['kaaba',Math.PI/2],['back',0]]){
+            player.x=l.x+38.5;player.y=l.y0+1;player.z=l.z+.5;player.yaw=yaw;player.pitch=0;updateCamera();
+            saeeCrowdReady=false;botN=0;SAEE_CROWD.forEach(p=>{p.fig.ph=0});fillBotGeo();
+            out[k]=__saeeCrowd().ph.filter(v=>v>0).length}
+          return {out,n:__saeeCrowd().n,cap:botGeo.length/7,used:botN}})()""")
+        assert r["out"]["kaaba"] == r["n"], \
+            f"Expected the Masaa's people drawn with the tawaf ring in view, observed {r}"
+        assert all(v > 0 for v in r["out"].values()), f"Expected people down the lane whichever way it is faced, observed {r}"
+        assert r["used"] <= r["cap"], f"Expected the frame inside the figure buffer, observed {r}"
+
     def test_the_masaa_opens_onto_the_mataf_through_its_arcade(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
           return {bay:h(30,1,3),lane:h(36,1,0),head:h(30,7,3),band:h(30,9,3),glass:h(30,10,3),

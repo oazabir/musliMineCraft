@@ -355,7 +355,7 @@ const HARAM_CROWD=[];let haramCrowdReady=false;
 function haramDraw(){
  if(!playing)return;const l=fixedList().find(q=>q.t==='haram');if(!l)return;
  const dx=l.x-player.x,dz=l.z-player.z,lim=farFog+22;if(dx*dx+dz*dz>lim*lim)return;
- if(!haramCrowdReady){haramCrowdReady=true;const rnd=mulberry(SEED+913),TAU=Math.PI*2;
+ if(!haramCrowdReady){haramCrowdReady=true;HARAM_CROWD.length=0;const rnd=mulberry(SEED+913),TAU=Math.PI*2;
   for(let r=0;r<9;r++){const rad=6.5+r*2.65,n=Math.floor(TAU*rad/3.8),off=rnd()*TAU;
    for(let i=0;i<n;i++){const look=Object.assign({},BLOOK[Math.floor(rnd()*MAXB)]);
     if(look.m){look.dress=[.96,.95,.9];look.pants=[.9,.89,.84];look.sash=[.72,.71,.67]}
@@ -364,6 +364,9 @@ function haramDraw(){
   }
  }
  const tm=performance.now()*.001,lim2=farFog*farFog*1.1,eye=cam.e,fw=cam.fw,base=l.y0+1;
+ /* every crowd this frame shares one figure buffer and the tawaf ring alone can fill all of it, which emptied
+    the Masaa as soon as its people were drawn after it: while the Masaa is in sight the ring keeps them room */
+ const top=botGeo.length/7-(Math.hypot(player.x-l.x-38.5,player.z-l.z)<farFog*1.5?14000:0);
  const k={x:l.x+.5,y:l.y0+4.5,z:l.z+.5,yaw:0};
  if(botN+36*52<botGeo.length/7){part(k,0,0,0,3.54,3.54,3.54,[.055,.055,.055]);
   const band=l.y0+5.4,gold=[.83,.64,.22],dark=[.5,.33,.1],foot=[.73,.71,.65],low=base-k.y+.09;
@@ -379,7 +382,7 @@ function haramDraw(){
   const p=HARAM_CROWD[i],a=p.a-tm*p.sp+Math.sin(tm*.42+p.phase)*.035,r=p.r+Math.sin(tm*.7+p.phase)*.14,
    x=l.x+.5+Math.cos(a)*r,z=l.z+.5+Math.sin(a)*r;
   const vx=x-eye[0],vz=z-eye[2],d2=vx*vx+vz*vz;if(d2>lim2||vx*fw[0]+(base-eye[1])*fw[1]+vz*fw[2]<-3)continue;
-  if(d2>28*28&&i%2)continue;if(botN+720>botGeo.length/7)break;
+  if(d2>28*28&&i%2)continue;if(botN+720>top)break;
   const f=p.fig;f.x=x;f.y=base;f.z=z;f.yaw=-a+Math.sin(tm*.5+p.phase)*.09;f.ph=tm*4+p.phase;f.leg=.65+Math.sin(tm*.6+p.phase)*.12;
   drawBotFig(f);
  }
@@ -391,7 +394,8 @@ function saeeDraw(){
  if(!playing)return;const l=fixedList().find(q=>q.t==='haram');if(!l)return;
  const dx=l.x-player.x,dz=l.z-player.z,lim=farFog+22;if(dx*dx+dz*dz>lim*lim)return;
  const tm=performance.now()*.001,L=28.4;
- if(!saeeCrowdReady){saeeCrowdReady=true;const rnd=mulberry(SEED+1517);
+ /* a reset re-seeds the crowd rather than stacking a second copy of it on the first */
+ if(!saeeCrowdReady){saeeCrowdReady=true;SAEE_CROWD.length=0;const rnd=mulberry(SEED+1517);
   for(let i=0;i<20;i++){
    const look=Object.assign({},BLOOK[Math.floor(rnd()*MAXB)]);
    if(look.m){look.dress=[.96,.95,.9];look.pants=[.9,.89,.84];look.sash=[.72,.71,.67]}
@@ -401,7 +405,7 @@ function saeeDraw(){
  }
  const eye=cam.e,fw=cam.fw,base=l.y0+1,z0=l.z+.5,lim2=farFog*farFog*1.1;
  for(let i=0;i<SAEE_CROWD.length;i++){
-  const p=SAEE_CROWD[i];if(botN+720>botGeo.length/7)break;
+  const p=SAEE_CROWD[i];
   const dt=p.tm?Math.min(.1,tm-p.tm):0;p.tm=tm;
   /* the green lights set the pace: they run under them and walk the sides beyond them */
   p.run=Math.abs(p.s)<=SAEE_MID;
@@ -410,7 +414,9 @@ function saeeDraw(){
   const x=l.x+38.5+p.ox+Math.sin(tm*.5+p.sw)*.22,z=z0+p.s;
   const vx=x-eye[0],vz=z-eye[2],d2=vx*vx+vz*vz;
   if(d2>lim2||vx*fw[0]+(base+1-eye[1])*fw[1]+vz*fw[2]<-3)continue;
-  if(d2>24*24&&i%2)continue;
+  /* twenty people are cheap, so none of them is thinned out with distance (which popped half the lane's
+     walkers in and out at 24 blocks) and a short buffer skips a figure without stopping the others walking */
+  if(botN+560>botGeo.length/7)continue;
   const f=p.fig;f.x=x;f.y=base;f.z=z;f.yaw=(p.dir>0?Math.PI:0)+Math.sin(tm*.7+p.sw)*.06;
   /* the arm pumps with the stride, not a blur: a slow phase into drawBotFig's swing */
   f.ph=tm*(p.run?7:4)+p.sw;f.leg=p.run?1:.5;f.arm=p.run?tm*.9+p.sw:0;
