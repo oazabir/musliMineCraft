@@ -351,6 +351,65 @@ function part(b,ox,oy,oz,hx,hy,hz,col,sw,pv){
    botGeo[o+3]=col[0]*s*am[0];botGeo[o+4]=col[1]*s*am[1];botGeo[o+5]=col[2]*s*am[2];botGeo[o+6]=1;botN++}
  }
 }
+/* The Black Stone's silver mount: a pointed-oval bezel with a dark dome inside, as on the real Kaaba.
+   Built once in the stone's local frame (x out of the wall, y up, z across) and transformed each frame. */
+const BSTONE=(()=>{
+ const NSEG=32,RG=[[.44,.66,.02],[.43,.64,.12],[.38,.57,.17],[.21,.29,.155],[.185,.255,.08]],
+  SIL=[.88,.88,.83],SILD=[.58,.58,.54],WALL=[.46,.46,.43],frame=[],stone=[];
+ function pt(w,h,t){
+  const q=(w*w+h*h)/(2*w),c=(h*h-w*w)/(2*w),v=Math.cos(t),s=Math.sin(t),
+   u=Math.sqrt(Math.max(0,q*q-(v*h)*(v*h)))-c;
+  return [Math.sign(s||1)*u,v*h];
+ }
+ const P=RG.map(r=>{const a=[];for(let i=0;i<NSEG;i++){const p=pt(r[0],r[1],i/NSEG*Math.PI*2);a.push([r[2],p[1],p[0]])}return a});
+ function sh(a,b,c){
+  const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+  let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+  const l=Math.hypot(nx,ny,nz)||1,d=Math.abs((nx*.45+ny*.55+nz*.7)/l);
+  return .42+.78*d+.35*d*d*d*d*d*d;
+ }
+ function tri(list,a,b,c,col,s){list.push({a,b,c,col,s})}
+ for(let r=0;r<4;r++)for(let i=0;i<NSEG;i++){
+  const j=(i+1)%NSEG,A=P[r][i],B=P[r][j],C=P[r+1][j],D=P[r+1][i],col=r===1||r===2?SIL:SILD,s=sh(A,B,C);
+  tri(frame,A,B,C,col,s);tri(frame,A,C,D,col,s);
+ }
+ for(let i=0;i<NSEG;i++){
+  const j=(i+1)%NSEG,A=P[0][i],B=P[0][j],C=[-.05,B[1],B[2]],D=[-.05,A[1],A[2]];
+  tri(frame,A,B,C,WALL,.55);tri(frame,A,C,D,WALL,.55);
+ }
+ const E=[],M=[];
+ for(let i=0;i<NSEG;i++){
+  const t=i/NSEG*Math.PI*2,e=pt(.18,.25,t),m=pt(.12,.17,t);
+  E.push([.075,e[1],e[0]]);M.push([.112,m[1],m[0]]);
+ }
+ for(let i=0;i<NSEG;i++){
+  const j=(i+1)%NSEG,f=.5+.5*Math.sin(i/NSEG*Math.PI*2*3.1+1.7),col=[.008+f*.022,.005+f*.014,.004+f*.009];
+  tri(stone,E[i],E[j],M[j],col,.85);tri(stone,E[i],M[j],M[i],col,.95);
+ }
+ for(let i=0;i<NSEG;i++){
+  const j=(i+1)%NSEG,f=.5+.5*Math.sin(i/NSEG*Math.PI*2*3.1+1.7),col=[.01+f*.02,.006+f*.012,.005+f*.008];
+  tri(stone,M[i],M[j],[.125,0,0],col,1.15);
+ }
+ return {frame,stone};
+})();
+let bsFrameAt=0,bsStoneAt=0;
+function bsVert(st,sy,cy,am,p,col,s){
+ const o=botN*7;
+ botGeo[o]=st.x+p[0]*cy+p[2]*sy;botGeo[o+1]=st.y+p[1];botGeo[o+2]=st.z-p[0]*sy+p[2]*cy;
+ botGeo[o+3]=col[0]*s*am[0];botGeo[o+4]=col[1]*s*am[1];botGeo[o+5]=col[2]*s*am[2];botGeo[o+6]=1;
+ botN++;
+}
+function blackStoneDraw(st){
+ bsFrameAt=bsStoneAt=0;
+ const need=(BSTONE.frame.length+BSTONE.stone.length)*3;
+ if((botN+need)*7>botGeo.length)return;
+ const sy=Math.sin(st.yaw),cy=Math.cos(st.yaw),am=partAmb||sky.amb;
+ bsFrameAt=botN;
+ for(const t of BSTONE.frame){bsVert(st,sy,cy,am,t.a,t.col,t.s);bsVert(st,sy,cy,am,t.b,t.col,t.s);bsVert(st,sy,cy,am,t.c,t.col,t.s)}
+ bsStoneAt=botN;
+ for(const t of BSTONE.stone){bsVert(st,sy,cy,am,t.a,t.col,t.s);bsVert(st,sy,cy,am,t.b,t.col,t.s);bsVert(st,sy,cy,am,t.c,t.col,t.s)}
+}
+window.__blackStone=()=>({frame:bsFrameAt,stone:bsStoneAt,n:botN,frameR:bsFrameAt?botGeo[bsFrameAt*7+3]:0,stoneR:bsStoneAt?botGeo[bsStoneAt*7+3]:0});
 const HARAM_CROWD=[];let haramCrowdReady=false;
 function haramDraw(){
  if(!playing)return;const l=fixedList().find(q=>q.t==='haram');if(!l)return;
@@ -368,19 +427,17 @@ function haramDraw(){
     the Masaa as soon as its people were drawn after it: while the Masaa is in sight the ring keeps them room */
  const top=botGeo.length/7-(Math.hypot(player.x-l.x-38.5,player.z-l.z)<farFog*1.5?14000:0);
  const k={x:l.x+.5,y:l.y0+4.5,z:l.z+.5,yaw:0};
- if(botN+36*52<botGeo.length/7){part(k,0,0,0,3.54,3.54,3.54,[.055,.055,.055]);
+ if(botN+36*84<botGeo.length/7){part(k,0,0,0,3.54,3.54,3.54,[.055,.055,.055]);
   const band=l.y0+5.4,gold=[.83,.64,.22],dark=[.5,.33,.1],foot=[.73,.71,.65],low=base-k.y+.09;
   part(k,0,low,3.52,3.63,.09,.18,foot);part(k,3.52,low,0,.18,.09,3.52,foot);part(k,-3.52,low,0,.18,.09,3.52,foot);
   part(k,0,band-k.y,-3.56,3.55,.12,.025,gold);part(k,0,band-k.y,3.56,3.55,.12,.025,gold);part(k,3.56,band-k.y,0,.025,.12,3.55,gold);part(k,-3.56,band-k.y,0,.025,.12,3.55,gold);
-  /* the Black Stone: set into the eastern corner, a black stone proud of a silver case with a gold inner line, like the modern one */
-  const stone={x:k.x+3.52,y:base+1.5,z:k.z+3.52,yaw:-Math.PI/4},silver=[.82,.82,.78],silverD=[.62,.62,.58],gold2=[.83,.64,.22];
-  part(stone,.08,0,0,.05,.34,.3,[.02,.012,.01]);
-  part(stone,0,0,0,.05,.46,.4,silver);
-  part(stone,.11,.42,0,.06,.06,.44,silverD);part(stone,.11,-.42,0,.06,.06,.44,silverD);
-  part(stone,.11,0,.42,.06,.34,.06,silverD);part(stone,.11,0,-.42,.06,.34,.06,silverD);
-  part(stone,.1,.4,.4,.055,.06,.06,silverD);part(stone,.1,.4,-.4,.055,.06,.06,silverD);
-  part(stone,.1,-.4,.4,.055,.06,.06,silverD);part(stone,.1,-.4,-.4,.055,.06,.06,silverD);
-  part(stone,.13,.38,0,.055,.025,.34,gold2);part(stone,.13,-.38,0,.055,.025,.34,gold2);
+  /* the Black Stone: a pointed-oval silver mount across the eastern corner, like the real one */
+  const stone={x:k.x+3.52,y:base+1.5,z:k.z+3.52,yaw:-Math.PI/4};
+  blackStoneDraw(stone);
+  /* the gold seams of the kiswah's stone panel, on the two faces beside the mount */
+  part(k,3.56,base-k.y+2.35,2.25,.02,.03,1.25,gold);part(k,1.7,base-k.y+2.35,3.56,1.8,.03,.02,gold);
+  part(k,3.56,base-k.y+.5,2.25,.02,.03,1.25,gold);part(k,1.7,base-k.y+.5,3.56,1.8,.03,.02,gold);
+  part(k,3.56,base-k.y+1.42,2.2,.02,.95,.02,gold);part(k,2.2,base-k.y+1.42,3.56,.02,.95,.02,gold);
   const door={x:k.x+3.57,y:base+1.5,z:k.z,yaw:0};part(door,0,1.35,0,.035,.87,.58,dark);part(door,0,1.35,-.015,.04,.76,.47,gold);
   for(let i=-3;i<=3;i++){part(k,i,.0+band-k.y+.42,-3.585,.09,.045,.025,gold);part(k,i,.0+band-k.y+.42,3.585,.09,.045,.025,gold);part(k,3.585,.0+band-k.y+.42,i,.025,.045,.09,gold);part(k,-3.585,.0+band-k.y+.42,i,.025,.045,.09,gold)}
  }

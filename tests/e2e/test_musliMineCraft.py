@@ -4029,9 +4029,9 @@ class TestPortals:
     def test_tawaf_uses_slow_bot_figures_with_small_movement_variation(self, started):
         g = started
         r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');player.x=l.x+.5;player.y=l.y0+3;player.z=l.z+.5;updateCamera();
-          botN=0;haramCrowdReady=false;haramDraw();let lo=1,hi=0,ok=true,animated=0;
+          botN=0;haramCrowdReady=false;haramDraw();const bs=__blackStone();let lo=1,hi=0,ok=true,animated=0;
           for(const p of HARAM_CROWD){lo=Math.min(lo,p.sp*p.r);hi=Math.max(hi,p.sp*p.r);ok=ok&&p.fig.look===p.look;if(p.fig.ph>0)animated++}
-          return{n:HARAM_CROWD.length,lo,hi,ok,animated,body:botGeo[3],frame:botGeo[252*7+3],stone:botGeo[288*7+3]}})()""")
+          return{n:HARAM_CROWD.length,lo,hi,ok,animated,body:botGeo[3],frame:botGeo[bs.frame*7+3],stone:botGeo[bs.stone*7+3]}})()""")
         assert 200 < r["n"] < 300 and r["ok"] and r["animated"] > 0, f"Expected a sparser crowd using builder models, observed {r}"
         assert .6 < r["lo"] and r["hi"] < 1.2, f"Tawaf figures should walk slowly, observed {r}"
         assert g.ev("Math.max(...HARAM_CROWD.map(p=>p.r))") > 27
