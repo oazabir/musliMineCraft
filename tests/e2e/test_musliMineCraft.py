@@ -4026,6 +4026,41 @@ class TestPortals:
         })()""")
         assert r == {"domes": [True, True, True], "arcade": True, "minaret": True, "openMataf": True}
 
+    def test_only_the_haram_itself_and_its_floor_square_are_protected(self, started):
+        """The Haram's floor is one marble square 66 blocks round the Kaaba, that square and the building
+        are protected from breaking and building, and the open ground past the paving is still free."""
+        g = started
+        r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram'),sq=HARAM_SQ,
+          at=(dx,dz)=>haram(l,dx,0,dz),p=(dx,dy,dz)=>protectedLandmarkBlock(l.x+dx,l.y0+dy,l.z+dz);
+          return {sq,floor:at(sq,0),corner:at(sq,sq),beyond:at(sq+1,0),skirt:at(sq-2,-1,0),
+            floorP:p(sq,0,sq),edgeP:p(sq,1,0),matafP:p(16,1,16),saeeP:p(38,1,0),
+            apronP:p(-80,0,0),roofP:p(0,l.h,0),aboveP:p(0,l.h+1,0),beyondP:p(sq+1,1,0)}})()""")
+        marble = g.ev("B.MARBLE")
+        assert r["floor"] == marble and r["corner"] == marble and r["skirt"] == marble, \
+            f"Expected the paving to run out into a square {r['sq']} blocks round the Haram, observed {r}"
+        assert r["beyond"] == -1, f"Expected open ground past the floor square, observed {r}"
+        assert r["floorP"] and r["edgeP"] and r["matafP"] and r["saeeP"] and r["apronP"] and r["roofP"], \
+            f"Expected the Haram, its floor square and its paving to be protected, observed {r}"
+        assert not r["beyondP"] and not r["aboveP"], \
+            f"Expected the ground past the paving and the sky above the roof to stay free, observed {r}"
+        # building: the same tap is refused on the mataf and works on the ground past the paving
+        res = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram'),sq=HARAM_SQ;
+          const tryAt=(x,z)=>{forceLoad(Math.floor(x)>>4,Math.floor(z)>>4,2);__tp(x,z,0,-.7,true);updateCamera();
+            const r=playerRay(undefined,undefined),h=cast(r.o,r.d,REACH,S.sel,false);
+            if(!h)return {miss:true};
+            const c=[h.x+h.n[0],h.y+h.n[1],h.z+h.n[2]],empty=getB(c[0],c[1],c[2])===0;
+            act(undefined,undefined,2);
+            return {inside:Math.max(Math.abs(h.x-l.x),Math.abs(h.z-l.z))<=sq,empty,cell:c,placed:getB(c[0],c[1],c[2]),
+              toast:document.getElementById('toast').textContent}};
+          return {courtyard:tryAt(l.x+16.5,l.z+16.5),outside:tryAt(l.x+sq+3.5,l.z+.5)}})()""")
+        sel = g.ev("S.sel")
+        assert not res["courtyard"].get("miss") and not res["outside"].get("miss"), f"Test set-up: no block under either aim, observed {res}"
+        assert res["courtyard"]["inside"] and res["courtyard"]["empty"], f"Test set-up: expected an empty cell in the mataf, observed {res['courtyard']}"
+        assert res["courtyard"]["placed"] == 0, f"A block was placed in the mataf: {res['courtyard']}"
+        assert "protected" in res["courtyard"]["toast"], f"Expected the protection message, observed {res['courtyard']['toast']!r}"
+        assert not res["outside"]["inside"] and res["outside"]["empty"], f"Test set-up: the control aim should be past the paving: {res['outside']}"
+        assert res["outside"]["placed"] == sel, f"The same place attempt on the open ground should work: {res['outside']}"
+
     def test_tawaf_uses_slow_bot_figures_with_small_movement_variation(self, started):
         g = started
         r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');player.x=l.x+.5;player.y=l.y0+3;player.z=l.z+.5;updateCamera();

@@ -457,18 +457,25 @@ function haramDomes(lx,y,lz){
  return -1;
 }
 const HARAM_DOMES=[[40,40],[40,-40],[-40,40],[-40,-40],[48,0],[-48,0],[0,48]];
+/* the floor runs out to a square this far from the Kaaba: ten blocks of paving past the courtyard's rim
+   at 56, so the whole floor is one level square, and no part of the building stands on bare ground */
+const HARAM_SQ=66;
 function haram(l,lx,y,lz){
  const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az);
  /* the Saee comes before the gates: the east gates open onto its gallery, not through it */
  const saee=haramSaee(lx,y,lz);if(saee>=0)return saee;
+ /* the square ring's skirt: marble down to the ground it is laid over, so its edge never floats */
+ if(y<0&&y>=-5&&m>56&&m<=HARAM_SQ)return B.MARBLE;
  /* below the floor only the Saee's trench and the hills' bases are cut, nothing else reaches down */
  if(y<0)return -1;
  const gate=haramGate(lx,y,lz);if(gate>=0)return gate;
  const hotel=haramHotel(lx,y,lz);if(hotel>=0)return hotel;
  const ring=haramRing(lx,y,lz);if(ring>=0)return ring;
  const domes=haramDomes(lx,y,lz);if(domes>=0)return domes;
- /* broad marble mataf with the northern expansion and its four minarets */
+ /* broad marble mataf with the northern expansion and its four minarets; past the ARCH rim the paving
+    carries on plain out to the HARAM_SQ square */
  if(y===0){if(m<=56)return m>=54?B.ARCH:(m>21&&(lx%8===0||lz%8===0)?B.PATH:B.MARBLE);
+  if(m<=HARAM_SQ)return B.MARBLE;
   return lx>=-95&&lx<-56&&az<=33?(lx%5===0||lz%5===0?B.PATH:B.MARBLE):-1}
  if(ax>=37&&ax<=43&&lz<=-28){
   const tower=haramMinaret(ax-40,y,Math.abs(lz+41)-10);
@@ -585,7 +592,20 @@ const inAvenue=(x,z)=>x>=928&&x<=1002&&z>=984&&z<=1006;
 const AVE_PALMS=[[944,1010],[950,981],[958,1011],[961,980],[972,1012],[974,979]];
 const lmMemo=new Map();let fixedLms=null;
 function fixedList(){if(!fixedLms)fixedLms=FIXED.map((f,i)=>makeLm(f[0],f[1],f[2],SPAWN.x+f[3],SPAWN.z+f[4],true,i));return fixedLms}
-function protectedLandmarkBlock(x,y,z){for(const l of fixedList())if((l.t==='haram'||l.t==='landmarks')&&Math.abs(x-l.x)<=l.ex&&Math.abs(z-l.z)<=l.ez&&y>=l.y0&&y<=l.y0+l.h)return true;return false}
+/* Masjid al-Haram is protected as a building, not as the ground round it: its whole floor square and
+   everything the haram builder raises (gate lobbies, clock tower, the west apron and its paving) are
+   off limits, while the open ground the old footprint fenced in can still be built on */
+function haramProtected(l,x,y,z){
+ const lx=x-l.x,lz=z-l.z,ly=y-l.y0;
+ if(ly<0||ly>l.h)return false;
+ return Math.max(Math.abs(lx),Math.abs(lz))<=HARAM_SQ||haram(l,lx,ly,lz)>=0;
+}
+function protectedLandmarkBlock(x,y,z){
+ for(const l of fixedList()){
+  if(l.t==='haram'){if(haramProtected(l,x,y,z))return true}
+  else if(l.t==='landmarks'&&Math.abs(x-l.x)<=l.ex&&Math.abs(z-l.z)<=l.ez&&y>=l.y0&&y<=l.y0+l.h)return true;
+ }
+ return false}
 const RG=112,NR=Math.ceil(WX/RG);
 function lmCell(rx,rz){
  if(rx<0||rz<0||rx>=NR||rz>=NR)return null;

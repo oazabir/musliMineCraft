@@ -531,3 +531,10 @@ Keywords: Kaaba, Black Stone, gold seams, panel, frame, haramDraw, kiswah, issue
 Context: The user asked to remove the thin gold lines framing the Black Stone's mount, which read as a picture frame around the stone.
 Change: `haramDraw` no longer draws the four horizontal and two vertical gold seam boxes around the mount. The gold door, the hizam band and the gold-tile base band are unchanged.
 Future: none.
+
+## 2026-12-06: Protect Masjid al-Haram's floor square, not the ground round it
+Keywords: haram, Masjid al-Haram, Kaaba, protection, protected landmark, protectedLandmarkBlock, haramProtected, HARAM_SQ, floor, marble square, build, place, issue 30, test_only_the_haram_itself_and_its_floor_square_are_protected
+Context: Issue 30 asked that players cannot build in Masjid al-Haram, that the protected zone cover only the building rather than the whole 192x150 landmark footprint (which also fenced off the open ground around it), and that the floor be protected too. Placing was never checked at all: `act` only tested protection when breaking, and the fixed landmark box (`l.ex`/`l.ez`) was the protection zone.
+Change: the Haram's paving now runs out to a plain marble square `HARAM_SQ` = 66 blocks from the Kaaba (ten past the courtyard's ARCH rim at 56), with a five-deep marble skirt under the new ring so its edge never floats. `haramProtected` replaces the box test for the haram: a cell is protected when it is inside that floor square from the floor up to the building height, or when the haram builder raises anything there (gate lobbies, minarets, the clock tower, the west apron's paving). `act` now refuses placing as well as breaking there. The `landmarks` ticket hall keeps its old box. Existing saves still load; blocks a player put inside the Haram before this fix stay until removed.
+Future: the space above the building height (y0+47) is not protected, so a tower built outside the square could still reach over the roof; a save migration could strip old edits inside the square.
+Test: `test_only_the_haram_itself_and_its_floor_square_are_protected`.
