@@ -107,7 +107,11 @@ function stepPlayer(dt){
   const d=(ax==='x'?player.vx:player.vz)*dt;if(!d)continue;
   const nx=ax==='x'?player.x+d:player.x,nz=ax==='z'?player.z+d:player.z;
   if(!collides(nx,player.y,nz)){player.x=nx;player.z=nz}
-  else if(player.ground&&!player.water&&!collides(nx,player.y+1.001,nz)&&!collides(player.x,player.y+1.001,player.z)){player.x=nx;player.z=nz;player.y+=1.001;player.stepOff+=1}
+  else if(player.ground&&!player.water&&!collides(nx,player.y+1.001,nz)&&!collides(player.x,player.y+1.001,player.z)){
+   player.x=nx;player.z=nz;player.y+=1.001;
+   /* Sprinting can climb faster than the camera catches up. Keep it above the tread. */
+   player.stepOff=Math.min(1,player.stepOff+1);
+  }
   else if(player.water){
    /* climb out: step onto a bank up to ~1 above the water, or ~2 above while Jump is held */
    const mh=jmp?3.6:2.55;

@@ -327,3 +327,9 @@ Context: `main` had moved on with the two-storey Haram galleries, the Dubai Aqua
 Change: the test file was merged with a line-ending-normalised `git merge-file` (no conflicts, LF kept). `mapTravel` now takes all three arrivals: the Saee's `travel`, a gate's beside-point and the palace's `arrival` array. `loadStep` keeps both early exits, the fast test boot first and the editor second. The frame keeps `talbiyyahTick` and gains `aquariumLabels`; the figure pass keeps `saeeDraw` and gains `aquariumFishDraw`. The galleries arrived two storeys tall (deck at y 17), so the small domes that crowned the old single-storey roof moved up with it: `haramDomes` now runs y 17..20. The four plain expansion minarets at the north corners were dropped in favour of the taller `haramMinaret` towers the expansion builds at the gates and beside the hall. The Saee still takes the mataf's whole east side, so the upper-arcade test reads the west arcade instead, and the map-pin count follows the two new places (15).
 
 Future: the small domes sit on the galleries' upper deck rather than inside its roof, so a roof terrace or skylight there has to leave their seven spots clear; the gallery's upper arches at the east end now look onto the Masaa's roof, where its west arcade used to be.
+
+## 2026-12-06: Keep the camera above stairs while sprinting
+Keywords: stairs, sprint, camera, collision, 4-play, stepplayer, stepoff, test_sprinting_up_stairs_keeps_camera_above_treads
+Context: Consecutive steps at sprint speed could accumulate camera lag and put the view underneath a tread.
+Change: Cap the camera offset at one block when stepping up. Added a regression case that sprints up a long staircase and checks the camera height.
+Future: Check the reported location separately if a particular staircase still clips.

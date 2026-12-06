@@ -604,6 +604,20 @@ def _flat_spot(g, x=1048.5, z=1027.5):
 
 
 class TestControls:
+    def test_sprinting_up_stairs_keeps_camera_above_treads(self, started):
+        result = started.ev("""(()=>{
+          const x=1040,z=1040,y=35;forceLoad(x>>4,z>>4,2);
+          for(let i=0;i<=14;i++)setBlock(x+i,y+i-1,z,B.MARBLE,'player');
+          Object.assign(player,{x:x+.5,y,z:z+.5,yaw:-Math.PI/2,vy:0,ground:true,hold:false,stepOff:0});
+          input.keys.add('w');input.keys.add('shift');let minEye=Infinity;
+          try{for(let i=0;i<104;i++){
+            stepPlayer(1/60);updateCamera();
+            minEye=Math.min(minEye,cam.e[1]-player.y);
+          }}finally{input.keys.clear()}
+          return {rise:player.y-y,minEye};
+        })()""")
+        assert result["rise"] >= 10 and result["minEye"] >= .6, result
+
     def test_joystick_drag_moves_the_player_forward(self, started):
         """Dragging the on-screen joystick up walks the player in the direction they face, and releasing stops them."""
         g = started
