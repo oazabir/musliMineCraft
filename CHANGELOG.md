@@ -466,3 +466,13 @@ Context: the embedded recording was a dry, close-miked 10-second phrase, so next
 Change: the embedded clip is now a 23.5-second seamless loop of the same muadhins, low-passed and high-passed into a distant hall, softened with three layers of echo tail and gentle compression, and lightly widened; the seam is crossfaded so the loop does not tick. It is normalised to half scale and its level is unchanged in code, so the chant now sits under the game as background. `TALBIYYAH_B64` grows from 54 KB to 126 KB and the build from ~829 KB to ~901 KB; the hook, fade, mute-on-hidden and `TestTalbiyyah` are untouched.
 
 Future: the source recording and its licence caveat are unchanged; a proper commercially licensed recitation is still the right swap for release.
+
+## 2026-12-06: Loop the whole Talbiyyah and carry it quieter
+
+Keywords: haram, Kaaba, Talbiyyah, Labayk, Labbayk, Allahumma, cut off, chopped, phrase, loop point, seamless, background, quieter, level, peak, TALBIYYAH_B64, talbiyyahTick, atmosphere, issue 25
+
+Context: the previous embedded loop snipped 4 s to 27 s out of the recording and crossfaded the seam, so the recitation stopped in the middle of a phrase on every repeat. It also sat too high in the mix to read as background.
+
+Change: the clip is now the whole 32.9 s recording with its 0.4 s of opening room tone and its own dying-away ending, run through the same distant-hall chain, so the loop point falls in silence and no phrase is cut; the tail the echo filters add past the end is kept and the ends get only a 20 ms de-click. The mix is normalised to a 0.32 peak (RMS 0.099, down from 0.211) so it stays under the game. `talbiyyahTick`, the distance gain, the mute-on-hidden and `TestTalbiyyah` are unchanged. `TALBIYYAH_B64` grows from 126 KB to 192 KB and the build from ~901 KB to ~967 KB.
+
+Future: the single embedded clip is now 138 KB of the page; a shorter phrase-level excerpt could win back ~60 KB if size ever matters. Licence caveat unchanged.
