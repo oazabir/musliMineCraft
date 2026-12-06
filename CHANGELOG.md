@@ -446,3 +446,13 @@ Context: the Talbiyyah chant only sounded within 40 blocks of the Kaaba, so it s
 Change: `talbiyyahTick` now triggers across the Haram (radius 90 instead of 40), with the level fading over that wider span, so the chant begins on entry and loops continuously while inside; the on-screen "Labbayk Allahumma Labbayk" note and the `__talbiyyah` hook stay as they were. `TestTalbiyyah`'s far point moved from +80 to +130 blocks so it still checks the fade.
 
 Future: the chant is still a synthesised drone rather than the spoken words; a fuller vocalisation would need recorded or speech-synthesised audio, which the game does not ship.
+
+## 2026-12-06: Play a real Talbiyyah recording instead of the synth hum
+
+Keywords: haram, Kaaba, Talbiyyah, Labayk, Labbayk, Allahumma, real audio, recording, mp3, base64, decodeAudioData, AudioBufferSourceNode, loop, talbiyyahTick, talbiyyahClip, TALBIYYAH_B64, __talbiyyah, TestTalbiyyah, issue 25
+
+Context: after the chant was widened to the whole Haram, the sound was still a synthesised drone, so it read as a hum rather than the Talbiyyah. The game must stay one offline file with no network requests, so the clip had to be embedded.
+
+Change: the hum's oscillators are gone. `src/5f-portals.js` now carries a 10-second mono MP3 of the Talbiyyah (muadhins of the Haramain, Internet Archive `TalbiyahByMuadhinsOfHaramain`) as base64 `TALBIYYAH_B64`; `talbiyyahClip` decodes it once with `decodeAudioData` and `talbiyyahTick` loops it through a gain that follows the Haram distance, muted when the tab hides or sound is off. The recording fades in and out so the loop does not click. `__talbiyyah()` now also reports `audio` once the clip has decoded, and `TestTalbiyyah` waits for it. The build grows from ~775 KB to ~829 KB.
+
+Future: the clip is one 10-second phrase; a longer or multiple-voice recitation would grow the file. The recording has no explicit licence beyond archive.org's `opensource_audio` collection, so check it before a commercial release.
