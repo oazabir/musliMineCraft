@@ -372,8 +372,13 @@ function haramDraw(){
   const band=l.y0+5.4,gold=[.83,.64,.22],dark=[.5,.33,.1],foot=[.73,.71,.65],low=base-k.y+.09;
   part(k,0,low,3.52,3.63,.09,.18,foot);part(k,3.52,low,0,.18,.09,3.52,foot);part(k,-3.52,low,0,.18,.09,3.52,foot);
   part(k,0,band-k.y,-3.56,3.55,.12,.025,gold);part(k,0,band-k.y,3.56,3.55,.12,.025,gold);part(k,3.56,band-k.y,0,.025,.12,3.55,gold);part(k,-3.56,band-k.y,0,.025,.12,3.55,gold);
-  /* the Black Stone first, then the silver setting it is set into, then the gold door */
-  const stone={x:k.x+3.58,y:base+.48,z:k.z+3.53,yaw:0};part(stone,0,0,-.045,.17,.18,.035,[.008,.008,.008]);part(stone,0,0,0,.23,.24,.065,[.76,.76,.72]);
+  /* the Black Stone: a black stone proud of a silver case on the east face, like the modern one */
+  const stone={x:k.x+3.57,y:base+1.35,z:k.z+2.2,yaw:0},silver=[.82,.82,.78],silverD=[.62,.62,.58],gold2=[.83,.64,.22];
+  part(stone,.08,0,0,.05,.38,.32,[.012,.012,.012]);
+  part(stone,0,0,0,.05,.48,.42,silver);
+  part(stone,.11,.44,0,.06,.06,.46,silverD);part(stone,.11,-.44,0,.06,.06,.46,silverD);
+  part(stone,.11,0,.44,.06,.38,.06,silverD);part(stone,.11,0,-.44,.06,.38,.06,silverD);
+  part(stone,.13,.40,0,.055,.025,.36,gold2);part(stone,.13,-.40,0,.055,.025,.36,gold2);
   const door={x:k.x+3.57,y:base+1.5,z:k.z,yaw:0};part(door,0,1.35,0,.035,.87,.58,dark);part(door,0,1.35,-.015,.04,.76,.47,gold);
   for(let i=-3;i<=3;i++){part(k,i,.0+band-k.y+.42,-3.585,.09,.045,.025,gold);part(k,i,.0+band-k.y+.42,3.585,.09,.045,.025,gold);part(k,3.585,.0+band-k.y+.42,i,.025,.045,.09,gold);part(k,-3.585,.0+band-k.y+.42,i,.025,.045,.09,gold)}
  }

@@ -4918,8 +4918,8 @@ class TestSaee:
         assert r["crown"] == loaded.ev("B.GREEN") and r["crownEnd"] == loaded.ev("B.GREEN") and r["above"] == 0, \
             f"Expected the green crown along the roof, observed {r}"
         assert r["wideAir"] == 0 and r["wideFloor"] != 0, f"Expected a hall wide open across its floor, observed {r}"
-        assert r["kaaba"] == loaded.ev("B.STONE") and r["outside"] == 0, \
-            f"The Masaa should stand beside the Kaaba in the courtyard, observed {r}"
+        assert r["kaaba"] == loaded.ev("B.KISWAH") and r["outside"] == 0, \
+            f"The Masaa should stand beside the black Kaaba in the courtyard, observed {r}"
 
     def test_the_round_courts_hold_the_hills_of_safa_and_marwa(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
@@ -5088,3 +5088,13 @@ class TestHaramRecreation:
         assert r["parapet"] != 0, f"Expected a parapet over the arcade, observed {r}"
         assert r["dome"] == loaded.ev("B.LIMEP") and r["tip"] == loaded.ev("B.GOLD") and r["clear"] == -1, f"Expected small domes on the roofs, observed {r}"
         assert r["kaaba"] == loaded.ev("B.GOLD") and r["door"] == loaded.ev("B.GOLD"), f"Expected the gold band and the gold door on the Kaaba, observed {r}"
+
+    def test_the_kaaba_is_black_with_a_black_stone_in_a_silver_case(self, loaded):
+        r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const col=GHOST_COL[B.KISWAH];
+          return {side:haram(l,-3,2,0),top:haram(l,0,8,0),band:haram(l,0,6,0),door:haram(l,3,2,0),
+                  black:Math.max(col[0],col[1],col[2])}})()""")
+        assert r["side"] == loaded.ev("B.KISWAH") and r["top"] == loaded.ev("B.KISWAH"), \
+            f"Expected the Kaaba's walls and roof to be the black kiswah, observed {r}"
+        assert r["band"] == loaded.ev("B.GOLD") and r["door"] == loaded.ev("B.GOLD"), \
+            f"Expected the gold band and gold door to stay on the black Kaaba, observed {r}"
+        assert r["black"] < .12, f"Expected a near-black kiswah, observed {r}"
