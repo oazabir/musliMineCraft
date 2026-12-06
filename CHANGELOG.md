@@ -504,3 +504,9 @@ Keywords: Kaaba, kiswah, Black Stone, Hajar al-Aswad, silver case, gold band, go
 Context: The user asked for the Kaaba to be black, not white, and for the Black Stone to stand out like the modern one with a case around it. The Kaaba's blocks were `B.STONE` (grey), so it read white whenever the custom mesh was culled or seen from afar, and the mesh drew the black stone behind its silver plate, so the plate hid it.
 Change: added `B.KISWAH`/`T.KISWAH`, a near-black cloth tile with soft vertical folds (not in the hotbar, so it never appears in the inventory), and the Kaaba now uses it for its walls and roof while keeping the gold band and gold door. In `haramDraw` the Black Stone is now a black stone proud of a larger silver case with gold inner lines, mounted on the east face about 1.35 blocks above the floor. Test: `test_the_kaaba_is_black_with_a_black_stone_in_a_silver_case`, and the Masaa/Kaaba test now expects `B.KISWAH`.
 Future: the case is a stack of boxes; a translucent glass pane could be added later. The kiswah block stays out of the build inventory.
+
+## 2026-12-06: Set the Black Stone into the Kaaba's eastern corner
+Keywords: Kaaba, Black Stone, Hajar al-Aswad, corner, silver case, gold lines, haramDraw, issue 33, realism
+Context: The user asked for the Black Stone to sit in the corner and look closer to the real one: a dark stone set into a silver frame on the eastern corner, not a plate in the middle of the face.
+Change: `haramDraw` now mounts the Black Stone at the Kaaba's +x/+z corner, rotated 45 degrees to face out, about 1.5 blocks above the floor. The stone is a warm near-black block proud of a larger silver case with beveled corner pieces and gold inner lines. The Kaaba blocks and the gold band/door are unchanged.
+Future: The case is still built from boxes; a real oval frame would need a small mesh primitive rather than `part` boxes.
