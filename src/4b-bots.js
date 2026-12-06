@@ -434,10 +434,6 @@ function haramDraw(){
   /* the Black Stone: a pointed-oval silver mount across the eastern corner, like the real one */
   const stone={x:k.x+3.52,y:base+1.5,z:k.z+3.52,yaw:-Math.PI/4};
   blackStoneDraw(stone);
-  /* the gold seams of the kiswah's stone panel, on the two faces beside the mount */
-  part(k,3.56,base-k.y+2.05,2.25,.02,.03,1.25,gold);part(k,1.7,base-k.y+2.05,3.56,1.8,.03,.02,gold);
-  part(k,3.56,base-k.y+1.02,2.25,.02,.03,1.25,gold);part(k,1.7,base-k.y+1.02,3.56,1.8,.03,.02,gold);
-  part(k,3.56,base-k.y+1.535,2.2,.02,.515,.02,gold);part(k,2.2,base-k.y+1.535,3.56,.02,.515,.02,gold);
   const door={x:k.x+3.57,y:base+1.5,z:k.z,yaw:0};part(door,0,1.35,0,.035,.87,.58,dark);part(door,0,1.35,-.015,.04,.76,.47,gold);
   for(let i=-3;i<=3;i++){part(k,i,.0+band-k.y+.42,-3.585,.09,.045,.025,gold);part(k,i,.0+band-k.y+.42,3.585,.09,.045,.025,gold);part(k,3.585,.0+band-k.y+.42,i,.025,.045,.09,gold);part(k,-3.585,.0+band-k.y+.42,i,.025,.045,.09,gold)}
  }

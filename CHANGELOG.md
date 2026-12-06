@@ -524,3 +524,10 @@ Keywords: Kaaba, base, kiswah, gold pattern, checker tiles, shadharwan, B.KISWAH
 Context: The close-up showed the Black Stone mount as a thick grey disc standing off the corner, and the Kaaba's base was still plain black while the reference photo has a gold tile band all round the bottom.
 Change: the mount's pointed-oval bezel is now 0.60 x 0.92 blocks and only 0.06 blocks proud, with a brighter silver and a per-facet side-wall gradient; the stone dome is smaller and its centre is warm dark brown instead of a black hole. The gold seams moved in beside the smaller mount. A new `B.KISWAHB` block with `T.KISWAHB` (4 x 4 gold tiles with dark mortar and a darker centre) is returned for the Kaaba's `y===1` course on every side, so the yellow band wraps the whole base; the gold door still cuts through it. The test now checks the base on two faces and its gold colour.
 Future: the base is one course tall; the reference band is closer to 1.5 m, so a second course may be wanted. The gold seams are straight boxes, not embroidery.
+
+## 2026-12-06: Remove the gold seams around the Black Stone
+
+Keywords: Kaaba, Black Stone, gold seams, panel, frame, haramDraw, kiswah, issue 33
+Context: The user asked to remove the thin gold lines framing the Black Stone's mount, which read as a picture frame around the stone.
+Change: `haramDraw` no longer draws the four horizontal and two vertical gold seam boxes around the mount. The gold door, the hizam band and the gold-tile base band are unchanged.
+Future: none.
