@@ -433,7 +433,7 @@ function haramSaee(lx,y,lz){
 /* the double arcade round the mataf, as the TurboSquid model shows it: piers, two tiers of arches, a walkway between them and a parapet */
 function haramRing(lx,y,lz){
  const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az),d=ax+az;
- if(!((m>=30&&m<=33)||(d>=56&&d<=62))||y<1)return -1;
+ if(!((m>=30&&m<=33)||(d>=56&&d<=62))||y<1||y>11)return -1;
  if(y===10)return B.LIMEP;
  if(y===11)return (ax+az)&1?B.LIMEP:B.ARCH;
  const along=ax>=az?lz:lx;

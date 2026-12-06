@@ -492,3 +492,9 @@ Keywords: haram, Masjid al-Haram, HARAM_TOWERS, tall pillars, roof terrace, cloc
 Context: Issue #33 asked to remove the tall pillars on top of Masjid al-Haram. The six thin tall tower-buildings (6-8 wide, 23-33 blocks tall) of `HARAM_TOWERS` sat on the mosque's roof terrace beside the Abraj Al-Bait clock tower and read as tall pillars on top of the mosque.
 Change: `HARAM_TOWERS` in `src/3a-world.js` now keeps only the Abraj Al-Bait clock tower (`[-68,-4,7,8,47]`); the six smaller towers are removed, so `haramHotel` no longer draws them and their cells become the underlying roof terrace. The clock tower and its test assertions are unchanged.
 Future: If the roof terrace looks too bare, a lower parapet or dome line could be added in their place; the clock tower remains the dominant vertical on the west side.
+
+## 2026-12-06: Cap the Haram arcade so its piers stop at the roof
+Keywords: haram, haramRing, double arcade, tall pillars, piers, issue 33, roof, mataf, 3D model
+Context: The user's screenshot showed thin white pillars rising straight into the sky all round the mataf. `haramRing` had no upper bound, so at every fourth pier (`(along&3)===0`) it returned marble for any `y`, and the landmark loop took it to `l.h` (47), turning the low double arcade into a ring of 47-block pillars.
+Change: `haramRing` in `src/3a-world.js` now returns `-1` above `y===11`, so the piers, arches, walkway and parapet stay a two-tier arcade 11 blocks tall as the TurboSquid model shows. The Haram now reads as a low flat-roofed complex with the octagonal arcade, gallery arches, small domes and perimeter minarets. Added a scan proving no isolated solid column reaches above the roof.
+Future: The gallery upper deck still rises to 17; if the model's flatter profile is wanted next, lower the outer galleries rather than the ring.
