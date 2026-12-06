@@ -149,9 +149,9 @@ const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 const B={AIR:0,SAND:1,SANDSTONE:2,STONE:3,DIRT:4,GRASS:5,WOOD:6,LEAVES:7,WATER:8,MUD:9,MARBLE:10,BLUE:11,GREEN:12,STAR:13,GOLD:14,LANTERN:15,GLASS:16,CARPET:17,LATTICE:18,SHELF:19,CHEST:20,
-PATH:21,ARCH:22,TURQ:23,RROCK:24,TRELLIS:25,ORANGE:26,POM:27,OLIVE:28,GRAPE:29,VINE:30,DATES:31,AWR:32,AWB:33,AWG:34,AWY:35,FL0:36,TUFT:42,REED:43,LIME:44,LIMEP:45,SIGN:46,PANEL_X:47,PANEL_Z:48,PANEL_Y:49,GLOW:50,KISWAH:51};
+PATH:21,ARCH:22,TURQ:23,RROCK:24,TRELLIS:25,ORANGE:26,POM:27,OLIVE:28,GRAPE:29,VINE:30,DATES:31,AWR:32,AWB:33,AWG:34,AWY:35,FL0:36,TUFT:42,REED:43,LIME:44,LIMEP:45,SIGN:46,PANEL_X:47,PANEL_Z:48,PANEL_Y:49,GLOW:50,KISWAH:51,KISWAHB:52};
 const T={SAND:0,SSIDE:1,STOP:2,STONE:3,DIRT:4,GTOP:5,GSIDE:6,WSIDE:7,WTOP:8,LEAF:9,WATER:10,MUD:11,MARBLE:12,BLUE:13,GREEN:14,STAR:15,GOLD:16,LANT:17,GLASS:18,CARPET:19,LATTICE:20,SHELF:21,PLANK:22,CHEST:23,
-PATH:24,ARCH:25,TURQ:26,RROCK:27,TRELLIS:28,ORANGE:29,POM:30,OLIVE:31,GRAPE:32,VINE:33,DATES:34,AWR:35,AWB:36,AWG:37,AWY:38,FL0:39,TUFT:45,REED:46,LIME:47, LIMEP:48,SIGN:49,PANEL:50,GLOWG:51,KISWAH:52};
+PATH:24,ARCH:25,TURQ:26,RROCK:27,TRELLIS:28,ORANGE:29,POM:30,OLIVE:31,GRAPE:32,VINE:33,DATES:34,AWR:35,AWB:36,AWG:37,AWY:38,FL0:39,TUFT:45,REED:46,LIME:47, LIMEP:48,SIGN:49,PANEL:50,GLOWG:51,KISWAH:52,KISWAHB:53};
 const DEFS=[];
 const OPQ=new Uint8Array(256);
 DEFS[0]={name:'Air',t:[0,0,0],kind:'a',trans:false,emis:false,solid:false,h:16};
@@ -182,6 +182,7 @@ def(id,'Glass panel',T.PANEL,T.PANEL,T.PANEL,'t');DEFS[id].panel=i*2;
 });
 def(B.TUFT,'Grass tuft',T.TUFT,T.TUFT,T.TUFT,'x',9);def(B.REED,'Reeds',T.REED,T.REED,T.REED,'x',16);
 def(B.KISWAH,'Kaaba kiswah',T.KISWAH,T.KISWAH,T.KISWAH,'o');
+def(B.KISWAHB,'Kaaba base',T.KISWAHB,T.KISWAHB,T.KISWAHB,'o');
 const DECOR_IDS=[21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,8];
 const HOTBAR_IDS=[1,2,3,4,5,6,7,9,10,11,12,13,14,15,16,17,18,19].concat(DECOR_IDS,[44,45]);
 const STARTER=[1,2,3,4,5,6,7,9].concat(DECOR_IDS);
@@ -316,6 +317,14 @@ glaze(T.GREEN,[20,120,88],[240,232,176],[110,196,150],231);
 glaze(T.GLOWG,[20,120,88],[240,232,176],[110,196,150],231);
 glaze(T.TURQ,[22,146,156],[248,250,240],[130,214,212],241);
 paintHi(T.KISWAH,(x,y)=>{const f=.5+.5*Math.sin(x*.52+Math.sin(y*.15+1.1)*1.5);const v=7+f*9;return gr([v,v,v+2],x,y,262,2)});
+paintHi(T.KISWAHB,(x,y)=>{
+const u=x&7,v=y&7,id=((x>>3)+(y>>3))&1,e=Math.min(u,v,7-u,7-v);
+if(u===7||v===7)return gr([78,52,14],x,y,270,6);
+let c=id?[236,184,52]:[250,204,74];
+if(e===0)c=[255,226,124];else if(e>=5)c=[190,136,28];
+if(u===3&&v===3)c=[126,84,18];
+return gr(c,x,y,271,6);
+});
 g.putImageData(img,0,0);
 for(let b=1;b<DEFS.length;b++){if(!DEFS[b])continue;const t=DEFS[b].t[2];let r=0,gg=0,bb=0,c=0;
 for(let y=0;y<ATS;y++)for(let x=0;x<ATS;x++){const o=(((t>>3)*ATS+y)*W+(t&7)*ATS+x)*4;if(d[o+3]>100){r+=d[o];gg+=d[o+1];bb+=d[o+2];c++}}
@@ -1722,7 +1731,7 @@ if(depth===42&&bay===4&&y===8)return B.LANTERN;
 return B.AIR;
 }
 }
-if(ax<=3&&az<=3&&y>=1&&y<=8)return y===6||y===7?B.GOLD:lx===3&&az<=1&&y<=3?B.GOLD:B.KISWAH;
+if(ax<=3&&az<=3&&y>=1&&y<=8)return y===6||y===7?B.GOLD:lx===3&&az<=1&&y<=3?B.GOLD:y===1?B.KISWAHB:B.KISWAH;
 return -1;
 }
 const LMT={
@@ -3299,8 +3308,8 @@ botGeo[o+3]=col[0]*s*am[0];botGeo[o+4]=col[1]*s*am[1];botGeo[o+5]=col[2]*s*am[2]
 /* The Black Stone's silver mount: a pointed-oval bezel with a dark dome inside, as on the real Kaaba.
 Built once in the stone's local frame (x out of the wall, y up, z across) and transformed each frame. */
 const BSTONE=(()=>{
-const NSEG=32,RG=[[.44,.66,.02],[.43,.64,.12],[.38,.57,.17],[.21,.29,.155],[.185,.255,.08]],
-SIL=[.88,.88,.83],SILD=[.58,.58,.54],WALL=[.46,.46,.43],frame=[],stone=[];
+const NSEG=32,RG=[[.30,.46,.015],[.295,.452,.045],[.26,.40,.06],[.145,.215,.05],[.13,.195,.02]],
+SIL=[.96,.96,.92],SILD=[.66,.66,.61],WALL=[.80,.80,.76],frame=[],stone=[];
 function pt(w,h,t){
 const q=(w*w+h*h)/(2*w),c=(h*h-w*w)/(2*w),v=Math.cos(t),s=Math.sin(t),
 u=Math.sqrt(Math.max(0,q*q-(v*h)*(v*h)))-c;
@@ -3311,7 +3320,7 @@ function sh(a,b,c){
 const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
 let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
 const l=Math.hypot(nx,ny,nz)||1,d=Math.abs((nx*.45+ny*.55+nz*.7)/l);
-return .42+.78*d+.35*d*d*d*d*d*d;
+return .34+.72*d+.95*d*d*d*d*d*d*d*d;
 }
 function tri(list,a,b,c,col,s){list.push({a,b,c,col,s})}
 for(let r=0;r<4;r++)for(let i=0;i<NSEG;i++){
@@ -3319,21 +3328,21 @@ const j=(i+1)%NSEG,A=P[r][i],B=P[r][j],C=P[r+1][j],D=P[r+1][i],col=r===1||r===2?
 tri(frame,A,B,C,col,s);tri(frame,A,C,D,col,s);
 }
 for(let i=0;i<NSEG;i++){
-const j=(i+1)%NSEG,A=P[0][i],B=P[0][j],C=[-.05,B[1],B[2]],D=[-.05,A[1],A[2]];
-tri(frame,A,B,C,WALL,.55);tri(frame,A,C,D,WALL,.55);
+const j=(i+1)%NSEG,A=P[0][i],B=P[0][j],C=[-.03,B[1],B[2]],D=[-.03,A[1],A[2]],s=.38+.5*(.5+.5*Math.cos(i/NSEG*Math.PI*2+1.2));
+tri(frame,A,B,C,WALL,s);tri(frame,A,C,D,WALL,s);
 }
 const E=[],M=[];
 for(let i=0;i<NSEG;i++){
-const t=i/NSEG*Math.PI*2,e=pt(.18,.25,t),m=pt(.12,.17,t);
-E.push([.075,e[1],e[0]]);M.push([.112,m[1],m[0]]);
+const t=i/NSEG*Math.PI*2,e=pt(.127,.19,t),m=pt(.085,.13,t);
+E.push([.018,e[1],e[0]]);M.push([.043,m[1],m[0]]);
 }
 for(let i=0;i<NSEG;i++){
-const j=(i+1)%NSEG,f=.5+.5*Math.sin(i/NSEG*Math.PI*2*3.1+1.7),col=[.008+f*.022,.005+f*.014,.004+f*.009];
+const j=(i+1)%NSEG,f=.5+.5*Math.sin(i/NSEG*Math.PI*2*3.1+1.7),col=[.012+f*.016,.008+f*.011,.006+f*.008];
 tri(stone,E[i],E[j],M[j],col,.85);tri(stone,E[i],M[j],M[i],col,.95);
 }
 for(let i=0;i<NSEG;i++){
-const j=(i+1)%NSEG,f=.5+.5*Math.sin(i/NSEG*Math.PI*2*3.1+1.7),col=[.01+f*.02,.006+f*.012,.005+f*.008];
-tri(stone,M[i],M[j],[.125,0,0],col,1.15);
+const j=(i+1)%NSEG,f=.5+.5*Math.sin(i/NSEG*Math.PI*2*3.1+1.7),col=[.045+f*.075,.026+f*.04,.016+f*.024];
+tri(stone,M[i],M[j],[.058,0,0],col,1.15);
 }
 return {frame,stone};
 })();
@@ -3372,15 +3381,15 @@ const tm=performance.now()*.001,lim2=farFog*farFog*1.1,eye=cam.e,fw=cam.fw,base=
 the Masaa as soon as its people were drawn after it: while the Masaa is in sight the ring keeps them room */
 const top=botGeo.length/7-(Math.hypot(player.x-l.x-38.5,player.z-l.z)<farFog*1.5?14000:0);
 const k={x:l.x+.5,y:l.y0+4.5,z:l.z+.5,yaw:0};
-if(botN+36*84<botGeo.length/7){part(k,0,0,0,3.54,3.54,3.54,[.055,.055,.055]);
+if(botN+36*84<botGeo.length/7){part(k,0,.52,0,3.54,3.02,3.54,[.055,.055,.055]);
 const band=l.y0+5.4,gold=[.83,.64,.22],dark=[.5,.33,.1],foot=[.73,.71,.65],low=base-k.y+.09;
 part(k,0,low,3.52,3.63,.09,.18,foot);part(k,3.52,low,0,.18,.09,3.52,foot);part(k,-3.52,low,0,.18,.09,3.52,foot);
 part(k,0,band-k.y,-3.56,3.55,.12,.025,gold);part(k,0,band-k.y,3.56,3.55,.12,.025,gold);part(k,3.56,band-k.y,0,.025,.12,3.55,gold);part(k,-3.56,band-k.y,0,.025,.12,3.55,gold);
 const stone={x:k.x+3.52,y:base+1.5,z:k.z+3.52,yaw:-Math.PI/4};
 blackStoneDraw(stone);
-part(k,3.56,base-k.y+2.35,2.25,.02,.03,1.25,gold);part(k,1.7,base-k.y+2.35,3.56,1.8,.03,.02,gold);
-part(k,3.56,base-k.y+.5,2.25,.02,.03,1.25,gold);part(k,1.7,base-k.y+.5,3.56,1.8,.03,.02,gold);
-part(k,3.56,base-k.y+1.42,2.2,.02,.95,.02,gold);part(k,2.2,base-k.y+1.42,3.56,.02,.95,.02,gold);
+part(k,3.56,base-k.y+2.05,2.25,.02,.03,1.25,gold);part(k,1.7,base-k.y+2.05,3.56,1.8,.03,.02,gold);
+part(k,3.56,base-k.y+1.02,2.25,.02,.03,1.25,gold);part(k,1.7,base-k.y+1.02,3.56,1.8,.03,.02,gold);
+part(k,3.56,base-k.y+1.535,2.2,.02,.515,.02,gold);part(k,2.2,base-k.y+1.535,3.56,.02,.515,.02,gold);
 const door={x:k.x+3.57,y:base+1.5,z:k.z,yaw:0};part(door,0,1.35,0,.035,.87,.58,dark);part(door,0,1.35,-.015,.04,.76,.47,gold);
 for(let i=-3;i<=3;i++){part(k,i,.0+band-k.y+.42,-3.585,.09,.045,.025,gold);part(k,i,.0+band-k.y+.42,3.585,.09,.045,.025,gold);part(k,3.585,.0+band-k.y+.42,i,.025,.045,.09,gold);part(k,-3.585,.0+band-k.y+.42,i,.025,.045,.09,gold)}
 }

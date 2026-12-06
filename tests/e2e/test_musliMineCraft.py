@@ -5090,11 +5090,16 @@ class TestHaramRecreation:
         assert r["kaaba"] == loaded.ev("B.GOLD") and r["door"] == loaded.ev("B.GOLD"), f"Expected the gold band and the gold door on the Kaaba, observed {r}"
 
     def test_the_kaaba_is_black_with_a_black_stone_in_a_silver_case(self, loaded):
-        r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const col=GHOST_COL[B.KISWAH];
+        r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const col=GHOST_COL[B.KISWAH],bc=GHOST_COL[B.KISWAHB];
           return {side:haram(l,-3,2,0),top:haram(l,0,8,0),band:haram(l,0,6,0),door:haram(l,3,2,0),
+                  base:haram(l,-3,1,0),baseFront:haram(l,0,1,3),baseCol:bc,
                   black:Math.max(col[0],col[1],col[2])}})()""")
         assert r["side"] == loaded.ev("B.KISWAH") and r["top"] == loaded.ev("B.KISWAH"), \
             f"Expected the Kaaba's walls and roof to be the black kiswah, observed {r}"
         assert r["band"] == loaded.ev("B.GOLD") and r["door"] == loaded.ev("B.GOLD"), \
             f"Expected the gold band and gold door to stay on the black Kaaba, observed {r}"
+        assert r["base"] == loaded.ev("B.KISWAHB") and r["baseFront"] == loaded.ev("B.KISWAHB"), \
+            f"Expected the gold base band to wrap the whole Kaaba, observed {r}"
+        assert r["baseCol"][0] > .55 and r["baseCol"][0] > r["baseCol"][2] * 1.4, \
+            f"Expected the base band to be gold, observed {r}"
         assert r["black"] < .12, f"Expected a near-black kiswah, observed {r}"

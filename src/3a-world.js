@@ -522,7 +522,7 @@ function haram(l,lx,y,lz){
   }
  }
  /* the Kaaba: the gold band round the top of the kiswah and the gold door on its east face */
- if(ax<=3&&az<=3&&y>=1&&y<=8)return y===6||y===7?B.GOLD:lx===3&&az<=1&&y<=3?B.GOLD:B.KISWAH;
+ if(ax<=3&&az<=3&&y>=1&&y<=8)return y===6||y===7?B.GOLD:lx===3&&az<=1&&y<=3?B.GOLD:y===1?B.KISWAHB:B.KISWAH;
  return -1;
 }
 const LMT={
