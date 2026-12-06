@@ -695,6 +695,32 @@ class TestControls:
         g.tap_until(lambda: [mx, my], "getB(a[0],a[1],a[2])===0", f"the water at {cell} to be removed by a tap in Break mode",
                     arg=cell, observe="getB(a[0],a[1],a[2])")
 
+    def test_fish_spawn_in_the_lake_and_require_ten_by_ten_water(self, loaded):
+        r = loaded.ev("""(()=>{
+          const x=LAKE.x-12,z=LAKE.z-12;
+          forceLoad(LAKE.x>>4,LAKE.z>>4,2);
+          const wet=(a,b)=>a>=3&&a<13&&b>=5&&b<15;
+          return {lake:!!fishPool(x,z,fishSurface),
+            pool:!!fishPool(0,0,(a,b)=>wet(a,b)?30:-1),
+            narrow:!!fishPool(0,0,(a,b)=>wet(a,b)&&a<12?30:-1)};
+        })()""")
+        assert r == {"lake": True, "pool": True, "narrow": False}
+
+    def test_water_flows_into_broken_blocks_and_downward(self, loaded):
+        r = loaded.ev("""(()=>{
+          const x=1040,y=42,z=1040;
+          forceLoad(x>>4,z>>4,1);
+          const put=(dx,dy,b)=>setBlock(x+dx,y+dy,z,b,0);
+          const at=(dx,dy)=>getB(x+dx,y+dy,z);
+          put(0,-2,B.STONE);put(0,0,B.STONE);put(-1,0,B.WATER);
+          put(0,0,B.AIR);
+          const flowed=at(0,0)===B.WATER&&at(0,-1)===B.WATER&&at(0,-2)===B.STONE;
+          put(0,1,B.STONE);put(0,1,B.AIR);
+          put(0,0,B.AIR);
+          return {flowed,upward:at(0,1),removed:at(0,0),recorded:hasEdit(x,y-1,z)};
+        })()""")
+        assert r == {"flowed": True, "upward": 0, "removed": 0, "recorded": True}
+
     def test_wasd_keys_move_the_player_and_space_jumps_on_desktop(self, desktop):
         """On a desktop, W moves forward, S back, A/D sidestep, and Space makes the player jump."""
         g = desktop

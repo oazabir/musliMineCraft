@@ -174,8 +174,19 @@ Context: The mosque's single-level galleries and thin minarets missed key featur
 Change: Layered the mosque galleries, opened the upper arches, added tiered minarets and three western domes based on Saudipedia's description of the King Fahd expansion. The Dubai Aquarium landmark includes an underwater tunnel, thin glass panels, water stairs and a swim-up lift. The /editor page edits and saves the active world.
 Future: The mosque remains a scaled voxel interpretation.
 
+## 2026-12-05: Let water flow into broken blocks
+Keywords: water, flowing water, break, flowintoopening, setblock, chunks, persistence
+Context: Water next to a broken block stayed in place.
+Change: Fill the opening from water above or beside it and let the water fall until it meets the floor. Store the filled cells like other world edits. Breaking water directly still removes it.
+
 ## 2026-12-06: Keep the camera above stairs while sprinting
 Keywords: stairs, sprint, camera, collision, 4-play, stepplayer, stepoff, test_sprinting_up_stairs_keeps_camera_above_treads
 Context: Consecutive steps at sprint speed could accumulate camera lag and put the view underneath a tread.
 Change: Cap the camera offset at one block when stepping up. Added a regression case that sprints up a long staircase and checks the camera height.
 Future: Check the reported location separately if a particular staircase still clips.
+
+## 2026-12-06: Add fish to lakes and large pools
+Keywords: fish, lake, water, pond, fishpool, fishsurface, waterfishdraw, 4b-bots
+Context: Fish were visible only in the aquarium.
+Change: Give nearby water with a continuous 10-by-10 surface a small animated school, including player-built pools. Scan loaded chunks periodically and keep fish within the detected water.
+Future: Schools are decorative and do not need save data.

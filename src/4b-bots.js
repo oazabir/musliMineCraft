@@ -449,6 +449,50 @@ function botPortrait(i){
  return portraits[i]=c.toDataURL();
 }
 window.__botParts=i=>{const t=getBot(i),sv=[botN,t.x,t.y,t.z,t.yaw,t.st];botN=0;plog=[];t.x=t.y=t.z=0;t.yaw=0;t.st=BS.BUILD;drawBotFig(t);const r={verts:botN,parts:plog.slice(),name:t.name};plog=null;botN=sv[0];t.x=sv[1];t.y=sv[2];t.z=sv[3];t.yaw=sv[4];t.st=sv[5];return r};
+/* Search a chunk plus nine cells of overlap for a 10-by-10 water surface. */
+function fishPool(x0,z0,surface){
+ const size=25,levels=new Int8Array(size*size),runs=new Uint8Array(size*size);
+ for(let z=0;z<size;z++)for(let x=0;x<size;x++){
+  const i=z*size+x,y=surface(x0+x,z0+z);if(y<0)continue;
+  levels[i]=y+1;
+  runs[i]=x&&z&&levels[i-1]===y+1&&levels[i-size]===y+1&&levels[i-size-1]===y+1
+   ?1+Math.min(runs[i-1],runs[i-size],runs[i-size-1]):1;
+  if(runs[i]>=10)return{x:x0+x-4,z:z0+z-4,y};
+ }
+ return null;
+}
+function fishSurface(x,z){
+ const c=chunkAt(x>>4,z>>4);if(!c)return -1;
+ const i=((z&15)<<4)|(x&15);
+ for(let y=c.my;y>=1;y--)if(c.v[(y<<8)|i]===B.WATER)return y;
+ return -1;
+}
+const waterSchools=[],FISH_COLORS=[[.91,.58,.22],[.34,.71,.79],[.76,.77,.53]];
+let fishScanAt=0;
+function waterFishDraw(){
+ if(!playing)return;
+ const now=performance.now(),cx=Math.floor(player.x/16),cz=Math.floor(player.z/16);
+ if(now>=fishScanAt){
+  waterSchools.length=0;fishScanAt=now+1500;
+  for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
+   const p=fishPool((cx+dx)*16,(cz+dz)*16,fishSurface);
+   if(p&&!waterSchools.some(q=>q.y===p.y&&Math.hypot(q.x-p.x,q.z-p.z)<9))waterSchools.push(p);
+  }
+ }
+ for(const p of waterSchools){
+  if(Math.hypot(player.x-p.x,player.z-p.z)>32||Math.abs(player.y-p.y)>20)continue;
+  for(let i=0;i<5;i++){
+   const a=now*.0007+i*2.39+(p.x+p.z)*.11,r=2+i*.32;
+   const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;
+   if(getB(Math.floor(x),p.y,Math.floor(z))!==B.WATER)continue;
+   const fish={x,y:p.y+.41+Math.sin(a*2)*.08,z,yaw:Math.atan2(Math.sin(a),-Math.cos(a))};
+   const color=FISH_COLORS[i%3];
+   part(fish,0,0,0,.10,.13,.27,color);
+   part(fish,0,0,.31,.04,.16,.064,color);
+   part(fish,0,.12,.02,.035,.07,.10,color);
+  }
+ }
+}
 function fillBotGeo(){
  botN=0;
  if(W.on&&!playing&&!glide){if(WM.ready)menuDraw();return}
@@ -461,7 +505,7 @@ function fillBotGeo(){
  }
  netDraw();
  haramDraw();
- gzDraw();machinePostDraw();liftDraw();heliDraw();aquariumFishDraw();
+ gzDraw();machinePostDraw();liftDraw();heliDraw();aquariumFishDraw();waterFishDraw();
 }
 function botPick(o,d){
  let best=null,bt=1e9;
