@@ -436,3 +436,13 @@ Keywords: fish, lake, water, pond, fishpool, fishsurface, waterfishdraw, 4b-bots
 Context: Fish were visible only in the aquarium.
 Change: Give nearby water with a continuous 10-by-10 surface a small animated school, including player-built pools. Scan loaded chunks periodically and keep fish within the detected water.
 Future: Schools are decorative and do not need save data.
+
+## 2026-12-06: Play the Talbiyyah on loop across the Haram
+
+Keywords: haram, Kaaba, Talbiyyah, Labayk, Labbayk, Allahumma, chant, loop, sound, talbiyyahTick, talbiyyahLevel, kaabaSpot, TestTalbiyyah, issue 25
+
+Context: the Talbiyyah chant only sounded within 40 blocks of the Kaaba, so it started too late for someone who had already entered the Haram, and the request was for the "Labayk Allah humma Labayk" sound to run on loop from the moment the Haram is entered.
+
+Change: `talbiyyahTick` now triggers across the Haram (radius 90 instead of 40), with the level fading over that wider span, so the chant begins on entry and loops continuously while inside; the on-screen "Labbayk Allahumma Labbayk" note and the `__talbiyyah` hook stay as they were. `TestTalbiyyah`'s far point moved from +80 to +130 blocks so it still checks the fade.
+
+Future: the chant is still a synthesised drone rather than the spoken words; a fuller vocalisation would need recorded or speech-synthesised audio, which the game does not ship.

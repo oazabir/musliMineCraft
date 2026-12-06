@@ -281,12 +281,12 @@ const psfx={
 /* the Talbiyyah by the Kaaba: a soft wordless chant, synthesised like every other sound, and the words on screen */
 let tVoice=null,talbEl=null,talbD=1e9;
 function kaabaSpot(){const l=fixedList().find(q=>q.t==='haram');return l?{x:l.x,z:l.z}:null}
-function talbiyyahLevel(d){return d<40?+(.05*clamp(1-d/40,0,1)).toFixed(3):0}
+function talbiyyahLevel(d){return d<90?+(.05*clamp(1-d/90,0,1)).toFixed(3):0}
 function talbiyyahTick(dt){
  const k=kaabaSpot();
  talbD=k?Math.hypot(player.x-k.x,player.z-k.z):1e9;
  if(!talbEl)talbEl=$('talbiyyah');
- const near=playing&&!curModal&&talbD<40;
+ const near=playing&&!curModal&&talbD<90;
  if(talbEl)talbEl.classList.toggle('on',near);
  const a=pAudio();
  if(!a||!near){if(tVoice)try{tVoice.g.gain.setTargetAtTime(0,tVoice.a.currentTime,.2)}catch(e){};return}

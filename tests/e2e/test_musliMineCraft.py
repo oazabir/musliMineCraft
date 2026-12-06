@@ -4965,7 +4965,7 @@ class TestTalbiyyah:
         near = g.ev("__talbiyyah()")
         assert near["d"] < 26 and near["level"] > 0, f"Expected the chant at the Kaaba, observed {near}"
         assert "Labbayk Allahumma Labbayk" in g.ev("document.getElementById('talbiyyah').textContent")
-        g.ev(f"__tp({k['x']}+80,{k['z']},0,0,true)")
+        g.ev(f"__tp({k['x']}+130,{k['z']},0,0,true)")
         g.wait("!__talbiyyah().on&&__talbiyyah().level===0", "the chant to fade away from the Kaaba", timeout=10000, observe="__talbiyyah()")
 
 
