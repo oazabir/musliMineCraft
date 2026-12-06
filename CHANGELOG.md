@@ -344,3 +344,9 @@ Keywords: fish, lake, water, pond, fishpool, fishsurface, waterfishdraw, 4b-bots
 Context: Fish were visible only in the aquarium.
 Change: Give nearby water with a continuous 10-by-10 surface a small animated school, including player-built pools. Scan loaded chunks periodically and keep fish within the detected water.
 Future: Schools are decorative and do not need save data.
+
+## 2026-12-06: Match Dubai Aquarium's visitor layout and let fish wander
+Keywords: dubai aquarium, underwater zoo, tunnel, floor plan, aq_tank, swimfish, fish, 3a10-aquarium, 4b-bots
+Context: The aquarium was loosely based on the real venue and fish followed circular tracks.
+Change: Model Emaar's 51 × 20 × 11 tank, a 48-block tunnel, a long viewing concourse and the three Level 2 exhibit zones. Aquarium and lake fish swim toward changing destinations inside their water.
+Future: The public guide lists the exhibit zones; it does not specify the full interior floor plan.

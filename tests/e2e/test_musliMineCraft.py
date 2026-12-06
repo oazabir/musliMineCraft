@@ -1869,6 +1869,19 @@ class TestAquarium:
         })()""")
         assert r == {"tunnel": True, "floors": [True, True], "tanks": [True, True, True], "lift": True, "stairs": True, "gate": True}
 
+    def test_aquarium_matches_published_tank_size_and_fish_change_destinations(self, loaded):
+        r = loaded.ev("""(()=>{
+          const t=AQ_TANK,bounds=[0,8,1,3,0,8],f={bounds},goals=new Set();
+          let contained=true;
+          for(let i=0;i<400;i++){
+            swimFish(f,i*50,1.5);
+            goals.add(f.goal.join());
+            contained=contained&&[f.x,f.y,f.z].every((v,j)=>v>=bounds[j*2]&&v<=bounds[j*2+1]);
+          }
+          return {size:[t.south-t.north+1,t.east-t.west+1,t.top],contained,changed:goals.size>2};
+        })()""")
+        assert r == {"size": [51, 20, 11], "contained": True, "changed": True}
+
     def test_water_elevator_rises_and_stairs_can_be_swum(self, started):
         r = started.ev("""(()=>{
           const l=lmOf('aquarium');
