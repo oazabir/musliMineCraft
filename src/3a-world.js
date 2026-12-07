@@ -518,6 +518,14 @@ const HARAM_DOMES=[[-40,40],[40,48],[-40,48],[48,0],[-48,0],[0,48],[-40,0]];
 const HARAM_SQ=66;
 function haram(l,lx,y,lz){
  const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az);
+ /* the northern expansion's four minarets stand where its front meets the Masaa's north court, so they are
+    placed before the Masaa: otherwise the court's trench and rim rail cut the tower's base away and leave
+    its foot hanging over the pit. Their footprint gets a stone footing at the floor under it. */
+ if(ax>=37&&ax<=43&&lz<=-28){
+  const dz=Math.abs(lz+41)-10,tower=haramMinaret(ax-40,y,dz);
+  if(tower>=0)return tower;
+  if(y===0&&Math.max(Math.abs(ax-40),Math.abs(dz))<=3)return B.STONE;
+ }
  /* the Saee comes before the gates: the east gates open onto its gallery, not through it */
  const saee=haramSaee(lx,y,lz);if(saee>=0)return saee;
  /* the square ring's skirt: marble down to the ground it is laid over, so its edge never floats */
@@ -534,10 +542,6 @@ function haram(l,lx,y,lz){
   if(m<=HARAM_SQ)return B.MARBLE;
   return lx>=-95&&lx<-56&&az<=33?(lx%5===0||lz%5===0?B.PATH:B.MARBLE):-1}
  const stair=haramStair(lx,y,lz);if(stair>=0)return stair;
- if(ax>=37&&ax<=43&&lz<=-28){
-  const tower=haramMinaret(ax-40,y,Math.abs(lz+41)-10);
-  if(tower>=0)return tower;
- }
  /* King Abdullah expansion: wide prayer halls, roof terraces and colonnades */
  if(lz>=-53&&lz<=-29&&ax<=42){
   if(y===1||y===2){if(ax<=40&&lz>=-51&&lz<=-31)return y===1?B.MARBLE:B.LIMEP}

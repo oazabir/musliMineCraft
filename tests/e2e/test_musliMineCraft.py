@@ -817,6 +817,17 @@ class TestControls:
         assert after == before, f"The floor block at y=0 was changed from {before} to {after}; it must be unbreakable"
 
 
+    def test_the_corner_readout_names_the_block_you_stand_in(self, started):
+        """Desktop mode shows x/y/z in the top-right corner, so a problem can be reported by coordinates."""
+        g = started
+        g.wait("document.getElementById('xyz').classList.contains('on')",
+               "the x/y/z readout to appear in desktop mode")
+        r = g.ev("""(()=>{const e=document.getElementById('xyz');
+          return {txt:e.textContent,x:Math.floor(player.x),y:Math.floor(player.y),z:Math.floor(player.z)}})()""")
+        assert f"x: {r['x']}" in r["txt"] and f"y: {r['y']}" in r["txt"] and f"z: {r['z']}" in r["txt"], \
+            f"Expected the readout to name the block the player stands in, observed {r}"
+
+
 # =========================================================================== MISSIONS
 def _fill_mission(g, leave_last=False):
     """Build every blueprint cell of the current mission with the game's own player edit path."""
@@ -5254,6 +5265,19 @@ class TestHaramRecreation:
             f"Expected the roof stair set back from the deck's edge under a two-course parapet, observed {r}"
         assert not r["floats"], f"A gallery slab hangs with no pier or wall under it: {r['floats'][:8]}"
         assert not r["overMataf"], f"A wall or slab stands over the open mataf: {r['overMataf'][:8]}"
+
+    def test_the_expansion_minarets_stand_on_the_floor_of_the_masaa_court(self, loaded):
+        """The four northern minarets rise out of the Masaa's north court: no course of them hangs over its
+        trench, and the tower still reaches its gold finial."""
+        r = loaded.ev("""(()=>{const l=lmOf('haram'),at=(x,y,z)=>l.fn(l,x,y,z);
+          const solid=(x,y,z)=>{const b=at(x,y,z);return b>0&&DEFS[b].solid};
+          const bad=[];
+          for(const [cx,cz] of [[40,-31],[-40,-31],[40,-51],[-40,-51]])
+            for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)
+              if(solid(cx+dx,1,cz+dz)&&!solid(cx+dx,0,cz+dz))bad.push([cx+dx,cz+dz]);
+          return {bad,shaft:at(40,5,-31)!==0&&at(-40,10,-31)!==0,finial:at(40,33,-31)===B.GOLD}})()""")
+        assert not r["bad"], f"A minaret's base hangs over the Masaa's trench: {r['bad'][:8]}"
+        assert r["shaft"] and r["finial"], f"Expected the expansion minarets to stand on the court floor, observed {r}"
 
     def test_every_gate_is_a_level_walkthrough_and_the_neighbours_stand_back(self, loaded):
         """Issue 37: each of the five gates is one wide, tall, level walk-through to the mataf, the floor

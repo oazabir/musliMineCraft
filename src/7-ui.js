@@ -33,6 +33,15 @@ function confetti(){
   $('app').appendChild(d);setTimeout(()=>d.remove(),3200)}
 }
 function updateHud(){$('starN').textContent=S.stars;$('rank').textContent=rankOf(S.stars)}
+/* the corner readout: the block the player stands in, so a problem can be reported by its coordinates */
+const xyzEl=$('xyz');let xyzTxt='';
+function xyzTick(){
+ if(!xyzEl)return;
+ if(!playing||touchMode){if(xyzEl.classList.contains('on'))xyzEl.classList.remove('on');return}
+ const t='x: '+Math.floor(player.x)+'  y: '+Math.floor(player.y)+'  z: '+Math.floor(player.z);
+ if(t!==xyzTxt){xyzTxt=t;xyzEl.textContent=t}
+ if(!xyzEl.classList.contains('on'))xyzEl.classList.add('on');
+}
 const mapDialog=$('worldMap'),mapCtx=$('mapCanvas').getContext('2d'),worldCtx=$('worldCanvas').getContext('2d');
 let mapTerrain=null,mapT=-1000;
 const mapPins=[];
@@ -685,6 +694,7 @@ function frame(now){
   if(r){const h=cast(r.o,r.d,REACH,0,S.mode==='break'?2:true);if(h)hitView=h}
  }
  $('cross').classList.toggle('on',playing&&locked());
+ xyzTick();
  render(now);adapt(dt);
 }
 function fatal(msg){
