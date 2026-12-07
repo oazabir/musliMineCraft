@@ -530,6 +530,10 @@ function haram(l,lx,y,lz){
    if(y===0&&Math.max(Math.abs(ax-40),Math.abs(dz))<=3)return B.STONE;
   }
  }
+ /* the expansion's parapet rides over the Masaa's roof where the two buildings meet, so it keeps a course
+    of its own at 15 all along its line: the parapet stands on the roof instead of hanging a block above it
+    with a slit of air underneath */
+ if(y===15&&ax<=42&&lz>=-53&&lz<=-29&&(ax>=39||lz===-52||lz===-30))return B.LIMEP;
  /* the Saee comes before the gates: the east gates open onto its gallery, not through it */
  const saee=haramSaee(lx,y,lz);if(saee>=0)return saee;
  /* the square ring's skirt: marble down to the ground it is laid over, so its edge never floats */

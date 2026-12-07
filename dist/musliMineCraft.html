@@ -1743,6 +1743,10 @@ if(tower>=0)return tower;
 if(y===0&&Math.max(Math.abs(ax-40),Math.abs(dz))<=3)return B.STONE;
 }
 }
+/* the expansion's parapet rides over the Masaa's roof where the two buildings meet, so it keeps a course
+of its own at 15 all along its line: the parapet stands on the roof instead of hanging a block above it
+with a slit of air underneath */
+if(y===15&&ax<=42&&lz>=-53&&lz<=-29&&(ax>=39||lz===-52||lz===-30))return B.LIMEP;
 const saee=haramSaee(lx,y,lz);if(saee>=0)return saee;
 if(y<0&&y>=-5&&m>56&&m<=HARAM_SQ)return B.MARBLE;
 if(y<0)return -1;

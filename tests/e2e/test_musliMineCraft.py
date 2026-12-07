@@ -5279,6 +5279,21 @@ class TestHaramRecreation:
         assert not r["bad"], f"A minaret's base hangs over the Masaa's trench: {r['bad'][:8]}"
         assert r["shaft"] and r["finial"], f"Expected the expansion minarets to stand on the expansion's front paving, observed {r}"
 
+    def test_the_expansion_parapet_stands_on_the_masaa_roof_instead_of_hanging_over_it(self, loaded):
+        """Where the northern expansion's parapet rides over the Masaa's roof, it keeps a course of its own at
+        15, so no course of it hangs a block above the roof with a slit of air underneath."""
+        r = loaded.ev("""(()=>{const l=lmOf('haram'),at=(x,y,z)=>l.fn(l,x,y,z);
+          const solid=(x,y,z)=>{const b=at(x,y,z);return b>0&&DEFS[b].solid};
+          const bad=[];
+          for(let lx=-42;lx<=42;lx++)for(let lz=-44;lz<=-30;lz++){
+            if(!(Math.abs(lx)>=39||(lz===-30&&Math.abs(lx)>=34)))continue;
+            for(const y of [16,17,18,19])if(solid(lx,y,lz)&&!solid(lx,y-1,lz))bad.push([lx,y,lz])}
+          return {bad,sill:at(40,15,-30)===B.LIMEP&&at(-40,15,-36)===B.LIMEP,roof:at(40,14,-20)===B.LIMEP,
+                  parapet:at(40,18,-30)===B.ARCH&&at(41,19,-52)===B.ARCH}})()""")
+        assert not r["bad"], f"A course of the expansion's parapet hangs over the Masaa's roof: {r['bad'][:8]}"
+        assert r["sill"] and r["roof"] and r["parapet"], \
+            f"Expected the expansion parapet to stand on a course at 15 over the Masaa's roof at 14, with its arch top intact, observed {r}"
+
     def test_every_gate_is_a_level_walkthrough_and_the_neighbours_stand_back(self, loaded):
         """Issue 37: each of the five gates is one wide, tall, level walk-through to the mataf, the floor
         square sits flush with the ground, and the clock tower and the Grand Mosque keep their distance."""
