@@ -442,8 +442,9 @@ function haramSaee(lx,y,lz){
 const HARAM_DECK=9,HARAM_ROOF=17,HARAM_TOP=18;
 /* the court stair: nine one-block steps in the south-west of the mataf up to the gallery floor */
 const HARAM_STAIR={x0:-28,x1:-22,z0:21,z1:29};
-/* the roof stair: one block a step up the west aisle, through a well cut in the roof, onto the deck */
-const HARAM_UP={x0:-50,x1:-45,z0:-28,z1:-19};
+/* the roof stair: one block a step up the west aisle, set back from the roof's edge so nobody steps off
+   it into the drop, through a well cut in the roof, onto the deck */
+const HARAM_UP={x0:-47,x1:-43,z0:-28,z1:-19};
 /* the Masaa's hall takes the whole east side of the mataf, inside the outer wall's aisle */
 const inSaee=(lx,lz)=>lx>=SAEE_X0&&lx<=SAEE_X1&&Math.abs(lz)<=SAEE_EZ;
 /* the roof's footprint: the parapet follows its edge, so the deck is ringed once and only once */
@@ -462,11 +463,15 @@ function haramParapet(lx,lz){
 function haramStair(lx,y,lz){
  if(lx>=HARAM_STAIR.x0&&lx<=HARAM_STAIR.x1&&lz>=HARAM_STAIR.z0&&lz<=HARAM_STAIR.z1)
   return y>=1&&y<=1+lz-HARAM_STAIR.z0?B.MARBLE:-1;
+ /* the well's rail: two courses up both sides and across its mouth, so the drop cannot be walked into;
+    these sit just outside the flight, so they are tested before the flight's own footprint */
+ if(y>=HARAM_TOP&&y<=HARAM_TOP+1){
+  if(lz>=HARAM_UP.z0&&lz<=HARAM_UP.z1&&(lx===HARAM_UP.x0-1||lx===HARAM_UP.x1+1))return B.LATTICE;
+  if(lz===HARAM_UP.z0&&lx>HARAM_UP.x0&&lx<HARAM_UP.x1)return B.LATTICE;
+ }
  if(lx>=HARAM_UP.x0&&lx<=HARAM_UP.x1&&lz>=HARAM_UP.z0&&lz<=HARAM_UP.z1){
   if(y>=HARAM_DECK+1&&y<=Math.min(HARAM_ROOF,HARAM_DECK+1+lz-HARAM_UP.z0))return B.MARBLE;
   if(y===HARAM_ROOF&&lz<=HARAM_UP.z0+6)return B.AIR;
-  if(y===HARAM_TOP&&lz>=HARAM_UP.z0&&lz<=HARAM_UP.z0+7&&(lx===HARAM_UP.x0-1||lx===HARAM_UP.x1+1))return B.LATTICE;
-  if(y===HARAM_TOP&&lz===HARAM_UP.z0&&lx>HARAM_UP.x0&&lx<HARAM_UP.x1)return B.LATTICE;
  }
  return -1;
 }
@@ -475,11 +480,12 @@ function haramStair(lx,y,lz){
    Abdullah hall's front, a plain wall to the roof for the gates to cut; the east side is the Masaa's hall. */
 function haramRing(lx,y,lz){
  const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az);
- if(m<30||m>33||y<1||y>HARAM_TOP)return -1;
+ if(m<30||m>33||y<1||y>HARAM_TOP+1)return -1;
  if(inSaee(lx,lz))return -1;
  if(y===HARAM_DECK)return B.LIMEP;
  if(y===HARAM_ROOF)return az>ax&&lz<0?B.MARBLE:B.LIMEP;
  if(y===HARAM_TOP)return haramParapet(lx,lz)?B.LATTICE:-1;
+ if(y===HARAM_TOP+1&&haramParapet(lx,lz))return B.LATTICE;
  const onX=ax>=az,a=onX?lz:lx,bay=Math.abs(a%8),arch=Math.min(bay,8-bay);
  if(!onX&&lz<0)return B.MARBLE;
  /* the court-facing row: piers on the gallery's post lines; the court stair enters through a gap in the rail */
@@ -567,6 +573,7 @@ function haram(l,lx,y,lz){
   if(y===0)return B.MARBLE;
   if(y===HARAM_DECK||y===HARAM_ROOF)return B.LIMEP;
   if(y===HARAM_TOP)return haramParapet(lx,lz)?B.LATTICE:-1;
+ if(y===HARAM_TOP+1&&haramParapet(lx,lz))return B.LATTICE;
   if(y>=10&&y<=16){
    if(face){
     if(post||y>=15&&arch<3||y===16&&arch===3)return y===16?B.ARCH:B.MARBLE;

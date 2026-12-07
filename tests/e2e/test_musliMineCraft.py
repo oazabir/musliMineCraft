@@ -5245,10 +5245,13 @@ class TestHaramRecreation:
           }
           return {gallery:todo.filter(p=>p[1]===10).length,roof:todo.filter(p=>p[1]===18).length,
                   deck:todo.some(p=>p[1]===18&&Math.max(Math.abs(p[0]),Math.abs(p[2]))>=40),
-                  stair:seen.has([-26,10,30].join()),floats,overMataf};
+                  stair:seen.has([-26,10,30].join()),floats,overMataf,
+                  stairGap:52-Math.abs(HARAM_UP.x0),rail:at(-52,18,0)===B.LATTICE&&at(-52,19,0)===B.LATTICE};
         })()""")
         assert r["gallery"] > 200 and r["stair"], f"Expected the walk to climb the court stair to the gallery floor, observed {r}"
         assert r["roof"] > 200 and r["deck"], f"Expected the walk to carry on up the roof stair to the deck, observed {r}"
+        assert r["stairGap"] >= 4 and r["rail"], \
+            f"Expected the roof stair set back from the deck's edge under a two-course parapet, observed {r}"
         assert not r["floats"], f"A gallery slab hangs with no pier or wall under it: {r['floats'][:8]}"
         assert not r["overMataf"], f"A wall or slab stands over the open mataf: {r['overMataf'][:8]}"
 

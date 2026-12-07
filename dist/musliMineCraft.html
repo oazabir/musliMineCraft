@@ -1657,7 +1657,9 @@ top) and one roof at 17 the whole way round, with a parapet at 18 along every ed
 Mataf's own court stays open, so nothing of the building stands over it but the court stair. */
 const HARAM_DECK=9,HARAM_ROOF=17,HARAM_TOP=18;
 const HARAM_STAIR={x0:-28,x1:-22,z0:21,z1:29};
-const HARAM_UP={x0:-50,x1:-45,z0:-28,z1:-19};
+/* the roof stair: one block a step up the west aisle, set back from the roof's edge so nobody steps off
+it into the drop, through a well cut in the roof, onto the deck */
+const HARAM_UP={x0:-47,x1:-43,z0:-28,z1:-19};
 const inSaee=(lx,lz)=>lx>=SAEE_X0&&lx<=SAEE_X1&&Math.abs(lz)<=SAEE_EZ;
 function haramDeck(lx,lz){
 if(inSaee(lx,lz))return false;
@@ -1674,11 +1676,15 @@ lands on the gallery floor, the roof stair rises through the roof well and lands
 function haramStair(lx,y,lz){
 if(lx>=HARAM_STAIR.x0&&lx<=HARAM_STAIR.x1&&lz>=HARAM_STAIR.z0&&lz<=HARAM_STAIR.z1)
 return y>=1&&y<=1+lz-HARAM_STAIR.z0?B.MARBLE:-1;
+/* the well's rail: two courses up both sides and across its mouth, so the drop cannot be walked into;
+these sit just outside the flight, so they are tested before the flight's own footprint */
+if(y>=HARAM_TOP&&y<=HARAM_TOP+1){
+if(lz>=HARAM_UP.z0&&lz<=HARAM_UP.z1&&(lx===HARAM_UP.x0-1||lx===HARAM_UP.x1+1))return B.LATTICE;
+if(lz===HARAM_UP.z0&&lx>HARAM_UP.x0&&lx<HARAM_UP.x1)return B.LATTICE;
+}
 if(lx>=HARAM_UP.x0&&lx<=HARAM_UP.x1&&lz>=HARAM_UP.z0&&lz<=HARAM_UP.z1){
 if(y>=HARAM_DECK+1&&y<=Math.min(HARAM_ROOF,HARAM_DECK+1+lz-HARAM_UP.z0))return B.MARBLE;
 if(y===HARAM_ROOF&&lz<=HARAM_UP.z0+6)return B.AIR;
-if(y===HARAM_TOP&&lz>=HARAM_UP.z0&&lz<=HARAM_UP.z0+7&&(lx===HARAM_UP.x0-1||lx===HARAM_UP.x1+1))return B.LATTICE;
-if(y===HARAM_TOP&&lz===HARAM_UP.z0&&lx>HARAM_UP.x0&&lx<HARAM_UP.x1)return B.LATTICE;
 }
 return -1;
 }
@@ -1687,11 +1693,12 @@ rail along the floor's edge and the upper arcade open to the roof behind it. The
 Abdullah hall's front, a plain wall to the roof for the gates to cut; the east side is the Masaa's hall. */
 function haramRing(lx,y,lz){
 const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az);
-if(m<30||m>33||y<1||y>HARAM_TOP)return -1;
+if(m<30||m>33||y<1||y>HARAM_TOP+1)return -1;
 if(inSaee(lx,lz))return -1;
 if(y===HARAM_DECK)return B.LIMEP;
 if(y===HARAM_ROOF)return az>ax&&lz<0?B.MARBLE:B.LIMEP;
 if(y===HARAM_TOP)return haramParapet(lx,lz)?B.LATTICE:-1;
+if(y===HARAM_TOP+1&&haramParapet(lx,lz))return B.LATTICE;
 const onX=ax>=az,a=onX?lz:lx,bay=Math.abs(a%8),arch=Math.min(bay,8-bay);
 if(!onX&&lz<0)return B.MARBLE;
 if(!(onX?ax===30:az===30))return y>HARAM_DECK?B.AIR:-1;
@@ -1773,6 +1780,7 @@ const entrance=depth===52&&Math.abs(along)<=3;
 if(y===0)return B.MARBLE;
 if(y===HARAM_DECK||y===HARAM_ROOF)return B.LIMEP;
 if(y===HARAM_TOP)return haramParapet(lx,lz)?B.LATTICE:-1;
+if(y===HARAM_TOP+1&&haramParapet(lx,lz))return B.LATTICE;
 if(y>=10&&y<=16){
 if(face){
 if(post||y>=15&&arch<3||y===16&&arch===3)return y===16?B.ARCH:B.MARBLE;
