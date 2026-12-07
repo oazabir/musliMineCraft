@@ -5200,14 +5200,57 @@ class TestTalbiyyah:
 
 class TestHaramRecreation:
     def test_the_mataf_is_ringed_by_a_double_arcade_under_domes(self, loaded):
+        """Issue 38: the ring is two storeys at one gallery level (9) under one roof (17), not stepped bands."""
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(x,y,z)=>haram(l,x,y,z);
-          return {walk:h(-31,5,0),pier:h(-32,3,8),arch:h(-32,4,8),opening:h(-32,2,2),cornice:h(-31,10,0),
-                  parapet:h(-31,11,0),dome:h(-48,18,3),tip:h(-48,20,0),clear:h(-48,21,0),kaaba:h(0,6,0),door:h(3,2,0)}})()""")
-        assert r["walk"] == loaded.ev("B.MARBLE") and r["cornice"] == loaded.ev("B.LIMEP"), f"Expected a raised walkway and a cornice, observed {r}"
+          return {floor:h(-31,9,0),roof:h(-31,17,0),pier:h(-30,3,8),arch:h(-30,4,8),opening:h(-30,2,2),
+                  rail:h(-30,10,2),upper:h(-30,13,2),parapet:h(-30,18,2),
+                  dome:h(-48,18,3),tip:h(-48,20,0),clear:h(-48,21,0),kaaba:h(0,6,0),door:h(3,2,0)}})()""")
+        assert r["floor"] == loaded.ev("B.LIMEP") and r["roof"] == loaded.ev("B.LIMEP"), \
+            f"Expected one gallery floor at 9 under one roof at 17, observed {r}"
         assert r["opening"] == 0 and r["pier"] != 0 and r["arch"] != 0, f"Expected piers with open arches, observed {r}"
-        assert r["parapet"] != 0, f"Expected a parapet over the arcade, observed {r}"
+        assert r["rail"] == loaded.ev("B.LATTICE") and r["parapet"] == loaded.ev("B.LATTICE") and r["upper"] == 0, \
+            f"Expected a rail along the floor's edge, open arches above it and a parapet on the roof, observed {r}"
         assert r["dome"] == loaded.ev("B.LIMEP") and r["tip"] == loaded.ev("B.GOLD") and r["clear"] == -1, f"Expected small domes on the roofs, observed {r}"
         assert r["kaaba"] == loaded.ev("B.GOLD") and r["door"] == loaded.ev("B.GOLD"), f"Expected the gold band and the gold door on the Kaaba, observed {r}"
+
+    def test_the_upper_gallery_is_one_floor_carried_on_piers_and_two_ways_up(self, loaded):
+        """Issue 38: walk from the mataf up the court stair to the gallery floor and on up the roof stair
+        to the deck, and check no slab of that floor hangs over open air with no pier or wall under it."""
+        r = loaded.ev("""(()=>{
+          const l=lmOf('haram'),at=(x,y,z)=>l.fn(l,x,y,z);
+          const solid=(x,y,z)=>{const b=at(x,y,z);return b>0&&DEFS[b].solid};
+          const clear=(x,y,z)=>!solid(x,y,z)&&!solid(x,y+1,z);
+          const start=[10,1,0],todo=[start],seen=new Set([start.join()]);
+          for(let i=0;i<todo.length;i++){
+            const [x,y,z]=todo[i];
+            for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])for(const dy of [0,1,-1]){
+              const a=x+dx,b=y+dy,c=z+dz,key=[a,b,c].join();
+              if(Math.abs(a)>56||Math.abs(c)>56||b<1||b>26||seen.has(key)||!solid(a,b-1,c)||!clear(a,b,c))continue;
+              if(dy>0&&!clear(x,b,z)||dy<0&&!clear(a,y,c))continue;
+              seen.add(key);todo.push([a,b,c]);
+            }
+          }
+          const floats=[];
+          for(let x=-52;x<=52;x++)for(let z=-52;z<=52;z++){
+            if(!solid(x,9,z))continue;
+            let sup=false;
+            for(let k=-5;k<=5&&!sup;k++)sup=solid(x+k,8,z)||solid(x,8,z+k);
+            if(!sup)floats.push([x,z]);
+          }
+          const overMataf=[];
+          for(let x=-29;x<=29;x++)for(let z=-29;z<=29;z++){
+            if(Math.abs(x)<=3&&Math.abs(z)<=3)continue;
+            if(x>=-28&&x<=-22&&z>=21&&z<=29)continue;
+            for(let y=2;y<=20;y++)if(solid(x,y,z)){overMataf.push([x,y,z]);break}
+          }
+          return {gallery:todo.filter(p=>p[1]===10).length,roof:todo.filter(p=>p[1]===18).length,
+                  deck:todo.some(p=>p[1]===18&&Math.max(Math.abs(p[0]),Math.abs(p[2]))>=40),
+                  stair:seen.has([-26,10,30].join()),floats,overMataf};
+        })()""")
+        assert r["gallery"] > 200 and r["stair"], f"Expected the walk to climb the court stair to the gallery floor, observed {r}"
+        assert r["roof"] > 200 and r["deck"], f"Expected the walk to carry on up the roof stair to the deck, observed {r}"
+        assert not r["floats"], f"A gallery slab hangs with no pier or wall under it: {r['floats'][:8]}"
+        assert not r["overMataf"], f"A wall or slab stands over the open mataf: {r['overMataf'][:8]}"
 
     def test_every_gate_is_a_level_walkthrough_and_the_neighbours_stand_back(self, loaded):
         """Issue 37: each of the five gates is one wide, tall, level walk-through to the mataf, the floor

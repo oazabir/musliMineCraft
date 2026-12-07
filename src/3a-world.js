@@ -329,6 +329,9 @@ function haramGate(lx,y,lz){
      crosses, so the gate is a gateway rather than a low tunnel */
   if(w<=6&&d<depth-1){
    if(y===0)return B.PATH;
+   /* the lintel: one course of arch at 8 carries the gallery floor across the passage, kept off the
+      passage's open mouth so nothing of the building stands over the mataf itself */
+   if(y===8&&d>29)return B.ARCH;
    if(y<=8)return B.AIR;
   }
   if(d>depth+2&&w<=7&&y===0)return B.PATH;
@@ -433,22 +436,66 @@ function haramSaee(lx,y,lz){
  /* the hall's own volume: nothing of the galleries behind it may cut across it */
  return B.AIR;
 }
-/* the double arcade round the mataf, as the TurboSquid model shows it: piers, two tiers of arches, a walkway between them and a parapet */
+/* The upper floor round the mataf is one level: the arcade carries the gallery floor at 9 (its walkway's
+   top) and one roof at 17 the whole way round, with a parapet at 18 along every edge of that roof. The
+   Mataf's own court stays open, so nothing of the building stands over it but the court stair. */
+const HARAM_DECK=9,HARAM_ROOF=17,HARAM_TOP=18;
+/* the court stair: nine one-block steps in the south-west of the mataf up to the gallery floor */
+const HARAM_STAIR={x0:-28,x1:-22,z0:21,z1:29};
+/* the roof stair: one block a step up the west aisle, through a well cut in the roof, onto the deck */
+const HARAM_UP={x0:-50,x1:-45,z0:-28,z1:-19};
+/* the Masaa's hall takes the whole east side of the mataf, inside the outer wall's aisle */
+const inSaee=(lx,lz)=>lx>=SAEE_X0&&lx<=SAEE_X1&&Math.abs(lz)<=SAEE_EZ;
+/* the roof's footprint: the parapet follows its edge, so the deck is ringed once and only once */
+function haramDeck(lx,lz){
+ if(inSaee(lx,lz))return false;
+ const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az);
+ if(m>=30&&m<=33)return true;
+ return (ax>=30&&ax<=52&&lz>=-31&&lz<=52)||(lz>=30&&lz<=52&&ax<=52);
+}
+function haramParapet(lx,lz){
+ if(!haramDeck(lx,lz))return false;
+ return !haramDeck(lx+1,lz)||!haramDeck(lx-1,lz)||!haramDeck(lx,lz+1)||!haramDeck(lx,lz-1);
+}
+/* both flights are solid to the paving they stand on, one block a step, so nothing floats: the court stair
+   lands on the gallery floor, the roof stair rises through the roof well and lands level with the deck */
+function haramStair(lx,y,lz){
+ if(lx>=HARAM_STAIR.x0&&lx<=HARAM_STAIR.x1&&lz>=HARAM_STAIR.z0&&lz<=HARAM_STAIR.z1)
+  return y>=1&&y<=1+lz-HARAM_STAIR.z0?B.MARBLE:-1;
+ if(lx>=HARAM_UP.x0&&lx<=HARAM_UP.x1&&lz>=HARAM_UP.z0&&lz<=HARAM_UP.z1){
+  if(y>=HARAM_DECK+1&&y<=Math.min(HARAM_ROOF,HARAM_DECK+1+lz-HARAM_UP.z0))return B.MARBLE;
+  if(y===HARAM_ROOF&&lz<=HARAM_UP.z0+6)return B.AIR;
+  if(y===HARAM_TOP&&lz>=HARAM_UP.z0&&lz<=HARAM_UP.z0+7&&(lx===HARAM_UP.x0-1||lx===HARAM_UP.x1+1))return B.LATTICE;
+  if(y===HARAM_TOP&&lz===HARAM_UP.z0&&lx>HARAM_UP.x0&&lx<HARAM_UP.x1)return B.LATTICE;
+ }
+ return -1;
+}
+/* the mataf's arcade: the row of piers and arches that carries the gallery floor over the court, with the
+   rail along the floor's edge and the upper arcade open to the roof behind it. The north side is the King
+   Abdullah hall's front, a plain wall to the roof for the gates to cut; the east side is the Masaa's hall. */
 function haramRing(lx,y,lz){
  const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az);
- if(m<30||m>33||y<1||y>11)return -1;
- if(y===10)return B.LIMEP;
- if(y===11)return (ax+az)&1?B.LIMEP:B.ARCH;
- const along=ax>=az?lz:lx;
- if(y===5)return B.MARBLE;
- if((along&3)===0)return y===4||y===9?B.ARCH:B.MARBLE;
- if(y===4||y===9)return B.ARCH;
- return B.AIR;
+ if(m<30||m>33||y<1||y>HARAM_TOP)return -1;
+ if(inSaee(lx,lz))return -1;
+ if(y===HARAM_DECK)return B.LIMEP;
+ if(y===HARAM_ROOF)return az>ax&&lz<0?B.MARBLE:B.LIMEP;
+ if(y===HARAM_TOP)return haramParapet(lx,lz)?B.LATTICE:-1;
+ const onX=ax>=az,a=onX?lz:lx,bay=Math.abs(a%8),arch=Math.min(bay,8-bay);
+ if(!onX&&lz<0)return B.MARBLE;
+ /* the court-facing row: piers on the gallery's post lines; the court stair enters through a gap in the rail */
+ if(!(onX?ax===30:az===30))return y>HARAM_DECK?B.AIR:-1;
+ if(bay===0)return B.MARBLE;
+ if(y>HARAM_DECK){
+  if(y===10)return !onX&&lz>0&&lx>=HARAM_STAIR.x0&&lx<=HARAM_STAIR.x1?B.AIR:B.LATTICE;
+  return y===14&&arch<=1||y===15&&arch<=2||y===16?B.ARCH:B.AIR;
+ }
+ if(y===8)return B.ARCH;
+ return y===7&&arch<=2||y===6&&arch<=1?B.ARCH:B.AIR;
 }
-/* small domes along the gallery roofs, one of the model's clearest sights from above; the galleries have an
-   upper deck now, so the domes sit on that roof (y 17) and rise three courses above it */
+/* small domes along the gallery roofs, one of the model's clearest sights from above: they stand on the
+   roof at 17, trimmed where the Masaa's wall takes the deck, and rise three courses above it */
 function haramDomes(lx,y,lz){
- if(y<17||y>20)return -1;
+ if(y<HARAM_ROOF||y>20||inSaee(lx,lz))return -1;
  for(const [cx,cz] of HARAM_DOMES){
   const r=Math.hypot(lx-cx,lz-cz);
   if(r>4)continue;
@@ -459,7 +506,7 @@ function haramDomes(lx,y,lz){
  }
  return -1;
 }
-const HARAM_DOMES=[[40,40],[40,-40],[-40,40],[-40,-40],[48,0],[-48,0],[0,48]];
+const HARAM_DOMES=[[-40,40],[40,48],[-40,48],[48,0],[-48,0],[0,48],[-40,0]];
 /* the floor runs out to a square this far from the Kaaba: ten blocks of paving past the courtyard's rim
    at 56, so the whole floor is one level square, and no part of the building stands on bare ground */
 const HARAM_SQ=66;
@@ -480,6 +527,7 @@ function haram(l,lx,y,lz){
  if(y===0){if(m<=56)return m>=54?B.ARCH:(m>21&&(lx%8===0||lz%8===0)?B.PATH:B.MARBLE);
   if(m<=HARAM_SQ)return B.MARBLE;
   return lx>=-95&&lx<-56&&az<=33?(lx%5===0||lz%5===0?B.PATH:B.MARBLE):-1}
+ const stair=haramStair(lx,y,lz);if(stair>=0)return stair;
  if(ax>=37&&ax<=43&&lz<=-28){
   const tower=haramMinaret(ax-40,y,Math.abs(lz+41)-10);
   if(tower>=0)return tower;
@@ -487,7 +535,7 @@ function haram(l,lx,y,lz){
  /* King Abdullah expansion: wide prayer halls, roof terraces and colonnades */
  if(lz>=-53&&lz<=-29&&ax<=42){
   if(y===1||y===2){if(ax<=40&&lz>=-51&&lz<=-31)return y===1?B.MARBLE:B.LIMEP}
-  if(y>=3&&y<=14){const col=lx%8===0&&ax<=40||lz%8===0&&lz>=-52&&lz<=-30;
+  if(y>=3&&y<=14){const col=lz<=-30&&((lx%8===0&&ax<=40)||lz%8===0);
    if(ax>=40||lz===-52||lz===-30||col)return y%6===0?B.ARCH:B.MARBLE}
   if(y===15&&ax<=40&&lz>=-52&&lz<=-30)return B.LIMEP;
   if(y>=16&&y<=18&&(ax>=39||lz===-52||lz===-30))return y===18?B.ARCH:B.MARBLE;
@@ -503,31 +551,46 @@ function haram(l,lx,y,lz){
   const dom=dome(lx+46,y-17,dz-center,4,B.MARBLE,B.LIMEP);
   if(dom>=0)return dom;
  }
- /* The east, west and south prayer galleries wrap the open mataf. */
+ /* The east, west and south prayer galleries wrap the open mataf with the same two levels as the arcade:
+    one floor at 9 carried on a plane grid of piers and arches, one upper arcade open to the roof, and one
+    roof at 17 whose every edge is ringed by the parapet. The east arm is the narrow aisle between the
+    Masaa's outer wall and the building's east face, so its court-facing row stands at 47. */
  if((ax>=34&&ax<=52&&lz>=-31&&lz<=52)||(lz>=34&&lz<=52&&ax<=52)){
-  const south=lz>=ax,depth=south?lz:ax,along=south?lx:lz;
-  const bay=Math.abs(along%8),post=bay===0||depth===52&&bay===1;
+  if(inSaee(lx,lz))return -1;
+  const south=lz>=ax,depth=south?lz:ax,along=south?lx:lz,inner=!south&&lx>0?47:34;
+  const bay=Math.abs(along%8),arch=Math.min(bay,8-bay),post=bay===0||depth===52&&bay===1;
+  /* the piers carry the floor on a plane grid on both axes, so no cell of the gallery is more than four
+     blocks from a supported line whichever arm of the building it stands in */
+  const line=ax===34||ax===42||ax===52||(lx>0&&ax===47)||az===34||az===42||az===52;
+  const face=depth===inner||depth===42||depth===52;
   const entrance=depth===52&&Math.abs(along)<=3;
   if(y===0)return B.MARBLE;
-  if(y===9)return B.LIMEP;
-  if(y===17)return B.LIMEP;
-  if(y===18)return depth===34||depth===52?B.ARCH:-1;
-  if(y===10&&depth===34)return B.LATTICE;
+  if(y===HARAM_DECK||y===HARAM_ROOF)return B.LIMEP;
+  if(y===HARAM_TOP)return haramParapet(lx,lz)?B.LATTICE:-1;
   if(y>=10&&y<=16){
-   const arch=Math.min(bay,8-bay);
-   if(depth===34||depth===52){
+   if(face){
     if(post||y>=15&&arch<3||y===16&&arch===3)return y===16?B.ARCH:B.MARBLE;
-    if(depth===52&&y===10)return B.LATTICE;
+    if(y===10)return B.LATTICE;
+    return B.AIR;
    }
    if(depth===42&&bay===4&&y===16)return B.LANTERN;
+   if(line)return y===16||bay===0?B.ARCH:B.AIR;
    return B.AIR;
   }
   if(y>0&&y<9){
    if(entrance&&y<=5)return B.AIR;
-   if(post&&(depth===34||depth===42||depth===52))return y===1||y===7?B.ARCH:B.MARBLE;
-   if(depth===34&&y>=7||depth===52&&y>=6)return B.ARCH;
-   if(depth===52&&y>=3)return B.LATTICE;
-   if(depth===42&&bay===4&&y===8)return B.LANTERN;
+   if(face){
+    if(depth===42&&bay===4&&y===8)return B.LANTERN;
+    if(y===8)return B.ARCH;
+    if(post)return y===1||y===7?B.ARCH:B.MARBLE;
+    if(depth===52&&y>=3)return B.LATTICE;
+    if(y===7&&arch<=2||y===6&&arch<=1)return B.ARCH;
+    return B.AIR;
+   }
+   if(line){
+    if(y===8)return B.ARCH;
+    if(bay===0)return y===1||y===7?B.ARCH:B.MARBLE;
+   }
    return B.AIR;
   }
  }
