@@ -487,7 +487,9 @@ function haramRing(lx,y,lz){
  if(y===HARAM_TOP)return haramParapet(lx,lz)?B.LATTICE:-1;
  if(y===HARAM_TOP+1&&haramParapet(lx,lz))return B.LATTICE;
  const onX=ax>=az,a=onX?lz:lx,bay=Math.abs(a%8),arch=Math.min(bay,8-bay);
- if(!onX&&lz<0)return B.MARBLE;
+ /* the north band is the expansion's front: one plain wall the whole way up to its roof, corner bays
+    included, so it leaves no pit in the expansion's terrace and no course at 19 over a slit of air */
+ if(lz<0)return y<=HARAM_ROOF?B.MARBLE:-1;
  /* the court-facing row: piers on the gallery's post lines; the court stair enters through a gap in the rail */
  if(!(onX?ax===30:az===30))return y>HARAM_DECK?B.AIR:-1;
  if(bay===0)return B.MARBLE;
@@ -552,7 +554,9 @@ function haram(l,lx,y,lz){
  const stair=haramStair(lx,y,lz);if(stair>=0)return stair;
  /* King Abdullah expansion: wide prayer halls, roof terraces and colonnades */
  if(lz>=-53&&lz<=-29&&ax<=42){
-  if(y===1||y===2){if(ax<=40&&lz>=-51&&lz<=-31)return y===1?B.MARBLE:B.LIMEP}
+  /* the plinth carries the walls as well as the floor, so no course of the hall's walls or its front
+     starts two blocks above the paving with open air under it */
+  if(y===1||y===2){if((ax<=40&&lz>=-51&&lz<=-31)||ax>=40||lz===-52||lz===-30)return y===1?B.MARBLE:B.LIMEP}
   if(y>=3&&y<=14){const col=lz<=-30&&((lx%8===0&&ax<=40)||lz%8===0);
    if(ax>=40||lz===-52||lz===-30||col)return y%6===0?B.ARCH:B.MARBLE}
   if(y===15&&ax<=40&&lz>=-52&&lz<=-30)return B.LIMEP;
@@ -575,6 +579,9 @@ function haram(l,lx,y,lz){
     Masaa's outer wall and the building's east face, so its court-facing row stands at 47. */
  if((ax>=34&&ax<=52&&lz>=-31&&lz<=52)||(lz>=34&&lz<=52&&ax<=52)){
   if(inSaee(lx,lz))return -1;
+  /* the arm ends at the expansion's front wall: the row beyond it belongs to the expansion's hall and
+     roof terrace, so no course of this arm reaches over the expansion with open air under it */
+  if(lz===-31&&ax<=42)return -1;
   const south=lz>=ax,depth=south?lz:ax,along=south?lx:lz,inner=!south&&lx>0?47:34;
   const bay=Math.abs(along%8),arch=Math.min(bay,8-bay),post=bay===0||depth===52&&bay===1;
   /* the piers carry the floor on a plane grid on both axes, so no cell of the gallery is more than four
@@ -602,7 +609,9 @@ function haram(l,lx,y,lz){
     if(depth===42&&bay===4&&y===8)return B.LANTERN;
     if(y===8)return B.ARCH;
     if(post)return y===1||y===7?B.ARCH:B.MARBLE;
-    if(depth===52&&y>=3)return B.LATTICE;
+    /* the screen runs down to the paving between its posts, so no bay of the outer wall starts two
+       courses up with open air under it */
+    if(depth===52)return B.LATTICE;
     if(y===7&&arch<=2||y===6&&arch<=1)return B.ARCH;
     return B.AIR;
    }

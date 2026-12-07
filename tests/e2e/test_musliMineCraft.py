@@ -5294,6 +5294,37 @@ class TestHaramRecreation:
         assert r["sill"] and r["roof"] and r["parapet"], \
             f"Expected the expansion parapet to stand on a course at 15 over the Masaa's roof at 14, with its arch top intact, observed {r}"
 
+    def test_the_haram_has_no_course_hanging_over_open_air_where_its_parts_meet(self, loaded):
+        """The west gallery's roof stops at the expansion's front wall instead of reaching a row into it, the
+        expansion's walls reach their paving, and the expansion's front band is one wall up to its roof: no
+        course of the Haram hangs over open air where the two buildings meet."""
+        r = loaded.ev("""(()=>{const l=lmOf('haram'),at=(x,y,z)=>l.fn(l,x,y,z);
+          const solid=(x,y,z)=>{const b=at(x,y,z);return b>0&&DEFS[b].solid};
+          const hang=[],baseGap=[],bandGap=[],screenGap=[];
+          for(let lx=-42;lx<=-29;lx++)for(let lz=-44;lz<=-31;lz++)
+            for(let y=16;y<=19;y++)if(solid(lx,y,lz)&&!solid(lx,y-1,lz))hang.push([lx,y,lz]);
+          for(let lx=-42;lx<=42;lx++)for(let lz=-53;lz<=-29;lz++){
+            if(!(Math.abs(lx)>=40||lz===-52||lz===-30))continue;
+            for(const y of [2,3])if(solid(lx,y,lz)&&!solid(lx,y-1,lz))baseGap.push([lx,y,lz])}
+          for(let lx=-33;lx<=33;lx++)for(let lz=-33;lz<=-30;lz++){
+            const m=Math.max(Math.abs(lx),Math.abs(lz));
+            if(m<30||m>33)continue;
+            if(solid(lx,17,lz)&&!solid(lx,16,lz))bandGap.push([lx,lz])}
+          for(let lx=-52;lx<=52;lx++)for(let lz=-52;lz<=52;lz++){
+            if(Math.max(Math.abs(lx),Math.abs(lz))!==52)continue;
+            if(solid(lx,3,lz)&&!solid(lx,2,lz))screenGap.push([lx,lz])}
+          return {hang,baseGap,bandGap,screenGap,
+                  arm:!solid(-36,17,-31)&&!solid(-38,9,-31)&&at(-48,17,-31)===B.LIMEP&&at(-36,17,-29)===B.LIMEP,
+                  band:at(-31,16,-32)===B.MARBLE&&!solid(-31,19,-32),
+                  wall:at(-36,3,-30)===B.MARBLE&&at(-36,2,-30)===B.LIMEP&&at(-20,1,-52)===B.MARBLE,
+                  screen:at(52,2,-20)===B.LATTICE&&!solid(52,1,0)}})()""")
+        assert not r["hang"], f"A course hangs over open air where the gallery meets the expansion: {r['hang'][:8]}"
+        assert not r["baseGap"], f"A course of the expansion's walls hangs above its paving: {r['baseGap'][:8]}"
+        assert not r["bandGap"], f"A course of the expansion's front band stands over open air: {r['bandGap'][:8]}"
+        assert not r["screenGap"], f"A bay of the Haram's outer wall hangs above the paving: {r['screenGap'][:8]}"
+        assert all(r[k] for k in ("arm", "band", "wall", "screen")), \
+            f"Expected the gallery's roof to stop at the expansion, the band to be one wall and the outer screen to reach the paving, observed {r}"
+
     def test_every_gate_is_a_level_walkthrough_and_the_neighbours_stand_back(self, loaded):
         """Issue 37: each of the five gates is one wide, tall, level walk-through to the mataf, the floor
         square sits flush with the ground, and the clock tower and the Grand Mosque keep their distance."""
