@@ -295,8 +295,9 @@ const HARAM_GATES=[
  ['King Abdulaziz Gate',0,1,52,0],['King Fahd Gate',-1,0,52,19],
  ['King Abdullah Gate',0,-1,52,0],['Umrah Gate',-1,0,52,-19],['Al-Fath Gate',1,0,52,0]
 ];
+/* the Abraj Al-Bait clock tower stands clear of the Haram's paving square, on the west apron */
 const HARAM_TOWERS=[
- [-68,-4,7,8,47]];
+ [-88,-4,7,8,47]];
 /* White shafts, projecting balconies, a narrow lantern and a gilded finial. */
 function haramMinaret(dx,y,dz){
  const a=Math.abs(dx),b=Math.abs(dz),r=Math.max(a,b);
@@ -316,18 +317,19 @@ function haramGate(lx,y,lz){
    const tower=haramMinaret(d-depth,y,w-8);if(tower>=0)return tower;
   }
   if(d<29||d>depth+6||w>10)continue;
-  const arch=Math.min(Math.abs(a),Math.abs(a-5),Math.abs(a+5));
+  /* one wide pointed doorway through the gallery's outer wall */
   if(d>=depth-1&&d<=depth+2&&w<=7){
-   if(y===0)return w===2||w===3?B.LIMEP:B.PATH;
-   if(y<=5&&(arch<=1||y===1&&arch===2))return B.AIR;
-   if(y===6&&arch===0)return B.AIR;
+   if(y===0)return w<=3?B.LIMEP:B.PATH;
+   if(y<=6&&w<=3||y===7&&w<=1)return B.AIR;
    if(y<=8)return (a+y)%2===0?B.MARBLE:B.LIMEP;
    if(y===9)return B.ARCH;
    if(y===10&&w<=6)return w%2===0?B.TURQ:B.LIMEP;
   }
+  /* the passage behind it runs through the galleries and the mataf's arcade as tall as the gallery it
+     crosses, so the gate is a gateway rather than a low tunnel */
   if(w<=6&&d<depth-1){
    if(y===0)return B.PATH;
-   if(y<=4)return B.AIR;
+   if(y<=8)return B.AIR;
   }
   if(d>depth+2&&w<=7&&y===0)return B.PATH;
  }
@@ -409,17 +411,18 @@ function haramSaee(lx,y,lz){
  if(y>SAEE_TOP+2||y<1)return -1;
  /* the end walls behind the round courts */
  if(az>=SAEE_EZ-1)return y===13?B.LIMEP:B.MARBLE;
- /* the west arcade: wide piers between open bays, with two tiers of arches over the mataf */
+ /* the west arcade: wide piers between open bays, with two tiers of arches over the mataf; the bay on
+    the Al-Fath gate's axis is a doorway, so that gate opens through the arcade onto the mataf */
  if(lx<=SAEE_X0+1){
-  if(az%8<=1)return B.MARBLE;
+  if(az%8<=1)return az<=1&&y<=6?B.AIR:B.MARBLE;
   if(y<=6)return B.AIR;
   if(y<=8)return B.ARCH;
   if(y===9)return B.MARBLE;
   if(y<=11)return B.GLASS;
   return B.ARCH;
  }
- /* the east wall: plain marble under a limestone cornice */
- if(lx>=SAEE_X1-1)return y===13?B.LIMEP:B.MARBLE;
+ /* the east wall: plain marble under a limestone cornice, opened where the Al-Fath gate enters */
+ if(lx>=SAEE_X1-1)return az<=1&&y>=1&&y<=6?B.AIR:y===13?B.LIMEP:B.MARBLE;
  /* Safa and Marwa: a round court at each end with a stepped rock hill railed off against climbing,
     and a lantern hanging into the open court from the roof */
  if(az>30&&az<SAEE_EZ-1){
@@ -432,8 +435,8 @@ function haramSaee(lx,y,lz){
 }
 /* the double arcade round the mataf, as the TurboSquid model shows it: piers, two tiers of arches, a walkway between them and a parapet */
 function haramRing(lx,y,lz){
- const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az),d=ax+az;
- if(!((m>=30&&m<=33)||(d>=56&&d<=62))||y<1||y>11)return -1;
+ const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az);
+ if(m<30||m>33||y<1||y>11)return -1;
  if(y===10)return B.LIMEP;
  if(y===11)return (ax+az)&1?B.LIMEP:B.ARCH;
  const along=ax>=az?lz:lx;
@@ -581,7 +584,7 @@ const FIXED=[['mosque',0,3,-108,-29],['mosque',1,2,-30,108],['mosque',2,0,-46,-1
  /* Qatar, north-west across the Gulf: a compact Doha skyline and grand mosque. */
  ['museum',0,0,-355,-365],['mosque',1,1,-390,-330],['village',0,0,-330,-410],
  /* Saudi Arabia to the west and south-west: oasis town, caravan stop and mosques. */
- ['haram',0,0,-520,245],['mosque',0,0,-520,165],['village',0,0,-620,310],['caravan',0,0,-485,390],['charbagh',0,0,-660,235],['landmarks',0,0,-35,-9],
+ ['haram',0,0,-520,245],['mosque',0,0,-520,100],['village',0,0,-620,310],['caravan',0,0,-485,390],['charbagh',0,0,-660,235],['landmarks',0,0,-35,-9],
  ...FEATURED_LMS.map(l=>[l.t,0,l.o||0,l.dx,l.dz]),['palace',0,0,-30,186]];
 const GATE_HUB={x:981.5,z:1018.5,step:4.76,nx:1,nz:0,y:16,count:4+FEATURED_LMS.length,tx:0,tz:1};
 const hubDist=(x,z)=>{const dx=x-GATE_HUB.x,dz=z-GATE_HUB.z,s=dx*GATE_HUB.tx+dz*GATE_HUB.tz,d=dx*GATE_HUB.nx+dz*GATE_HUB.nz;
@@ -625,7 +628,8 @@ function lmCell(rx,rz){
 const chunkLms=[];
 function gatherLms(x0,z0,x1,z1){
  chunkLms.length=0;
- for(const l of fixedList())if(l.x+l.ex+17>=x0&&l.x-l.ex-9<=x1&&l.z+l.ez+17>=z0&&l.z-l.ez-9<=z1)chunkLms.push(l);
+ /* 44 blocks of margin: the Haram's esplanade grades out that far, so its columns must see it there */
+ for(const l of fixedList())if(l.x+l.ex+44>=x0&&l.x-l.ex-44<=x1&&l.z+l.ez+44>=z0&&l.z-l.ez-44<=z1)chunkLms.push(l);
  for(let rz=Math.floor((z0-60)/RG);rz<=Math.floor((z1+60)/RG);rz++)for(let rx=Math.floor((x0-60)/RG);rx<=Math.floor((x1+60)/RG);rx++){
   const l=lmCell(rx,rz);if(l&&l.x+l.ex+17>=x0&&l.x-l.ex-9<=x1&&l.z+l.ez+17>=z0&&l.z-l.ez-9<=z1)chunkLms.push(l)}
 }
@@ -637,7 +641,9 @@ function colInfo(x,z){
   else{dx=Math.abs(x-l.x)-l.ex;dz=Math.abs(z-l.z)-l.ez}
   /* the Burj Al Arab keeps raw()'s lagoon round its island; it is not levelled */
   if(l.t==='sail'){if(dx<=0&&dz<=0)fl=1;continue}
-  const d=Math.hypot(Math.max(dx,0),Math.max(dz,0));const apron=l.id<100&&l.t!=='landmarks'?3:0,grade=apron?16:8;
+  /* the Haram's floor square carries on into a broad graded esplanade, so its floor meets the ground
+     instead of standing on a mound */
+  const d=Math.hypot(Math.max(dx,0),Math.max(dz,0));const apron=l.id<100&&l.t!=='landmarks'?3:0,grade=l.t==='haram'?40:apron?16:8;
   if(d<grade){h=lerp(l.y0,h,smooth(clamp((d-apron)/(grade-apron),0,1)));if(dx<=0&&dz<=0)fl=1}}
  const dp=Math.hypot(Math.max(PLOT.x0-x,0,x-PLOT.x1),Math.max(PLOT.z0-z,0,z-PLOT.z1));
  h=lerp(PLOT_Y,h,smooth(clamp(dp/8,0,1)));

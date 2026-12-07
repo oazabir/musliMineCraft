@@ -4014,7 +4014,7 @@ class TestPortals:
         g = loaded
         r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');return{
           courtyard:haram(l,48,0,0),edge:haram(l,55,0,13),extension:haram(l,0,15,-40),hall:haram(l,8,8,-40),
-          clock:haram(l,-61,23,-4),clockTop:haram(l,-68,31,-4),extent:[l.ex,l.ez],
+          clock:haram(l,-81,23,-4),clockTop:haram(l,-86,31,-4),extent:[l.ex,l.ez],
           southRoof:haram(l,0,9,44),eastRoof:haram(l,50,9,0),gate:haram(l,0,2,52),openMataf:haram(l,21,4,0),
           paths:HARAM_GATES.every(([,nx,nz,d,a])=>[d-12,d-2,d,d+2].every(k=>
             [1,2,3].every(y=>haram(l,nx*k+(nx?0:a),y,nz*k+(nz?0:a))===B.AIR))),
@@ -5146,6 +5146,35 @@ class TestHaramRecreation:
         assert r["parapet"] != 0, f"Expected a parapet over the arcade, observed {r}"
         assert r["dome"] == loaded.ev("B.LIMEP") and r["tip"] == loaded.ev("B.GOLD") and r["clear"] == -1, f"Expected small domes on the roofs, observed {r}"
         assert r["kaaba"] == loaded.ev("B.GOLD") and r["door"] == loaded.ev("B.GOLD"), f"Expected the gold band and the gold door on the Kaaba, observed {r}"
+
+    def test_every_gate_is_a_level_walkthrough_and_the_neighbours_stand_back(self, loaded):
+        """Issue 37: each of the five gates is one wide, tall, level walk-through to the mataf, the floor
+        square sits flush with the ground, and the clock tower and the Grand Mosque keep their distance."""
+        r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram'),sq=HARAM_SQ,
+          solid=(x,y,z)=>{const b=haram(l,x-l.x,y-l.y0,z-l.z);return b>=0?b:(y<=groundTop(x,z)?1:-1)},
+          gates=HARAM_GATES.map(([name,nx,nz,depth,center])=>{
+            let blocked=0,noFloor=0;
+            for(let k=depth+5;k>=4;k--)for(const a of [-1,0,1]){
+              const x=Math.floor(l.x+nx*k+(nx?0:center+a)+.5),z=Math.floor(l.z+nz*k+(nz?0:center+a)+.5);
+              for(let y=1;y<=3;y++)if(solid(x,l.y0+y,z)>0)blocked++;
+              if(solid(x,l.y0,z)<0)noFloor++}
+            const px=Math.floor(l.x+nx*(depth+5)+(nx?0:center)+.5),pz=Math.floor(l.z+nz*(depth+5)+(nz?0:center)+.5);
+            return{name,blocked,noFloor,approach:groundTop(px,pz)}}),
+          flush=[];
+          for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])for(let k=sq+2;k<=sq+9;k++){
+            const h=groundTop(Math.floor(l.x+dx*k),Math.floor(l.z+dz*k));
+            if(h!==l.y0)flush.push([dx*k,dz*k,h])}
+          const gaps=fixedList().filter(q=>q.t==='mosque'&&q.id<100).map(q=>Math.hypot(
+            Math.max(Math.abs(q.x-l.x)-q.ex-l.ex,0),Math.max(Math.abs(q.z-l.z)-q.ez-l.ez,0)));
+          return{gates,flush,y0:l.y0,mosqueGap:Math.min.apply(null,gaps),
+            towers:HARAM_TOWERS.map(([x,z,w])=>({clear:Math.abs(x)-w,sq}))}})()""")
+        assert all(g["blocked"] == 0 for g in r["gates"]), f"A gate lane is blocked: {r['gates']}"
+        assert all(g["noFloor"] == 0 for g in r["gates"]), f"A gate lane has no floor: {r['gates']}"
+        assert all(g["approach"] == r["y0"] for g in r["gates"]), \
+            f"Every gate's approach must be at the Haram's floor level {r['y0']}: {r['gates']}"
+        assert not r["flush"], f"The ground beside the floor square must stay at the floor: {r['flush']}"
+        assert r["mosqueGap"] >= 40, f"The Grand Mosque should stand well clear of the Haram, observed {r['mosqueGap']}"
+        assert all(t["clear"] >= t["sq"] + 12 for t in r["towers"]), f"The clock tower should stand off the paving: {r['towers']}"
 
     def test_the_kaaba_is_black_with_a_black_stone_in_a_silver_case(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const col=GHOST_COL[B.KISWAH],bc=GHOST_COL[B.KISWAHB];
