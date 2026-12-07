@@ -1969,8 +1969,11 @@ class TestAquarium:
             vx:0,vy:0,vz:0,water:false,ground:true,hold:false});
           input.keys.clear();input.jx=input.jy=0;input.jump=false;
           put(13.5,-8.5);
+          /* a swimmer sinks and rises only while Jump is held (issue 32), so the lift is climbed holding it */
+          input.jump=true;
           for(let i=0;i<520;i++)stepPlayer(1/60);
           const lift=player.y-l.y0;
+          input.jump=false;
           put(17.5,19.5);
           input.keys.add('w');
           for(let i=0;i<330;i++)stepPlayer(1/60);
@@ -2957,7 +2960,9 @@ class TestSaveRoundTrip:
         g.ev("""(()=>{S.stars=11;S.mission=2;S.pass='1'.repeat(5)+'0'.repeat(21);S.skills.building=3;
           for(const [x,z] of [[1040,1040],[1100,1100],[1200,1010]]){forceLoad(x>>4,z>>4,0);setBlock(x,30,z,B.GOLD,'player')}
           forceLoad(1300>>4,1300>>4,0);setBlock(1300,30,1300,B.SANDSTONE,1);
-          bots[0].done=[{x0:1300,z0:1300,y:30,tid:0}];dayT=.37;saveNow(true)})()""")
+          /* builders are only spawned by stepBots, which this test freezes, so no bot need have appeared
+             yet: getBot makes the one whose finished structure the round trip is about */
+          getBot(0).done=[{x0:1300,z0:1300,y:30,tid:0}];dayT=.37;saveNow(true)})()""")
         g.wait("(async()=>(await __e2e.idbChunks())>=3)()", "3 chunk records", timeout=20000, observe="1")
         before = g.ev("({s:S.stars,m:S.mission,p:S.pass,b:S.skills.building,bd:botSaveState(),u:S.unlocked.length})")
         j = g.ev("musliMineCraft.exportSave()")
@@ -3453,10 +3458,10 @@ class TestOpenAirPrison:
           for(let z=GZ.z-GZ.hz+2;z<=GZ.z+GZ.hz-2;z+=3){sea.push(groundTop(GZ.x+GZ.hx+12,z));strip.push(groundTop(GZ.x,z))}
           for(let x=W.w;x<=W.e;x++)for(const z of[W.n,W.s])if(gzWall(x,z)!==1)gaps.push([x,z,gzWall(x,z)]);
           for(let z=W.n;z<=W.s;z++)if(gzWall(W.w,z)!==1)gaps.push([W.w,z,gzWall(W.w,z)]);
-          gatherLms(GZ.x-60,GZ.z-60,GZ.x+90,GZ.z+90);
+          gatherLms(GZ.x-GZ.hx-2,GZ.z-GZ.hz-2,GZ.x+GZ.hx+60,GZ.z+GZ.hz+2);
           return{sea,strip,gaps,ends:[groundTop(W.e,W.n),groundTop(W.e,W.s)],land:[groundTop(W.w-4,GZ.z),groundTop(GZ.x,W.n-4),groundTop(GZ.x,W.s+4)],
            gate:groundTop(RAFAH.x,RAFAH.z),inside:groundTop(RAFAH.x,RAFAH.z-2),outside:groundTop(RAFAH.x,RAFAH.z+2),rafah:[RAFAH.x,RAFAH.z],
-           lms:chunkLms.filter(l=>gzD(l.x,l.z)<l.ex+l.ez+GZ.clr||gzSea(l.x,l.z)<l.ex+l.ez).length,WL}})()""")
+           lms:chunkLms.filter(l=>(l.x+l.ex>=GZ.x-GZ.hx&&l.x-l.ex<=GZ.x+GZ.hx&&l.z+l.ez>=GZ.z-GZ.hz&&l.z-l.ez<=GZ.z+GZ.hz)||(l.x+l.ex>=GZ.x+GZ.hx&&l.x-l.ex<=GZ.x+GZ.hx+80&&l.z+l.ez>=GZ.z-GZ.hz&&l.z-l.ez<=GZ.z+GZ.hz)).length,WL}})()""")
         wl = r["WL"]
         assert all(t > wl for t in r["strip"]), f"Expected dry land along the strip, observed tops {r['strip']} (water level {wl})"
         assert all(t < wl for t in r["sea"]), f"Expected open sea east of the strip, observed tops {r['sea']} (water level {wl})"

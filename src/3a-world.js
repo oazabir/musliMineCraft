@@ -628,8 +628,11 @@ function lmCell(rx,rz){
 const chunkLms=[];
 function gatherLms(x0,z0,x1,z1){
  chunkLms.length=0;
- /* 44 blocks of margin: the Haram's esplanade grades out that far, so its columns must see it there */
- for(const l of fixedList())if(l.x+l.ex+44>=x0&&l.x-l.ex-44<=x1&&l.z+l.ez+44>=z0&&l.z-l.ez-44<=z1)chunkLms.push(l);
+ /* the Haram's esplanade grades out 40 blocks, so its columns must see it from 44 away; every other fixed
+    landmark grades out 16 (apron 3) and is gathered no further than that, so a caller looking at its own
+    area is not handed a neighbour's landmark */
+ for(const l of fixedList()){const fwd=l.t==='haram'?44:17,back=l.t==='haram'?44:9;
+  if(l.x+l.ex+fwd>=x0&&l.x-l.ex-back<=x1&&l.z+l.ez+fwd>=z0&&l.z-l.ez-back<=z1)chunkLms.push(l)}
  for(let rz=Math.floor((z0-60)/RG);rz<=Math.floor((z1+60)/RG);rz++)for(let rx=Math.floor((x0-60)/RG);rx<=Math.floor((x1+60)/RG);rx++){
   const l=lmCell(rx,rz);if(l&&l.x+l.ex+17>=x0&&l.x-l.ex-9<=x1&&l.z+l.ez+17>=z0&&l.z-l.ez-9<=z1)chunkLms.push(l)}
 }
