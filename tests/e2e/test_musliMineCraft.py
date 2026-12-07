@@ -979,6 +979,52 @@ class TestQuiz:
         assert g.ev("S.unlocked.length") == unl0 + 1, "A new block should be unlocked by the first chest"
         assert g.ev("document.getElementById('starN').textContent") == str(s0 + 3), "The star counter in the HUD should update"
 
+    def test_no_block_can_be_placed_in_the_beacon_light_above_a_chest(self, started):
+        """The gold beacon light above a knowledge chest stays clear: a block aimed into the column above
+        the chest, or into the column beside it, is refused, while a block just outside it is still allowed."""
+        g = started
+        g.freeze_bots()
+        r = g.ev("""(()=>{const ch=__e2e.chest();
+          forceLoad(ch[0]>>4,ch[2]>>4,2);
+          const post=[ch[0]+2,ch[1]+1,ch[2]];
+          setBlock(post[0],post[1],post[2],B.STONE,0);
+          const aim=(px,py,pz,tx,ty,tz)=>{Object.assign(player,{x:px,y:py,z:pz,vx:0,vy:0,vz:0,hold:false});
+            const dx=tx-px,dy=ty-(py+1.62),dz=tz-pz;
+            player.yaw=Math.atan2(-dx,-dz);player.pitch=Math.max(-1.45,Math.min(1.45,Math.atan2(dy,Math.hypot(dx,dz))));
+            updateCamera();
+            const rr=playerRay(undefined,undefined),h=cast(rr.o,rr.d,REACH,S.sel,false);
+            if(!h)return {miss:true};
+            const cell=[h.x+h.n[0],h.y+h.n[1],h.z+h.n[2]],beam=chestBeamCell(cell[0],cell[1],cell[2]);
+            act(undefined,undefined,2);
+            return {hit:[h.x,h.y,h.z],cell,beam,placed:getB(cell[0],cell[1],cell[2]),toast:document.getElementById('toast').textContent}};
+          return {chest:ch,post,
+            probe:{onChest:chestBeamCell(ch[0],ch[1]+1,ch[2]),near:chestBeamCell(ch[0]+1,ch[1]+1,ch[2]),
+              low:chestBeamCell(ch[0],ch[1]+BEAM_KEEP,ch[2]),above:chestBeamCell(ch[0],ch[1]+BEAM_KEEP+1,ch[2]),
+              beside:chestBeamCell(ch[0]+BEAM_R+1,ch[1]+1,ch[2])},
+            beam:aim(post[0]-2.5,post[1],post[2]+.5,post[0]+.5,post[1]+.5,post[2]+.5),
+            free:(()=>{const c=[ch[0]+BEAM_R+1,ch[1]+2,ch[2]];
+              const r={cell:c,beam:chestBeamCell(c[0],c[1],c[2]),ok:setBlock(c[0],c[1],c[2],B.STONE,0)};
+              r.now=getB(c[0],c[1],c[2]);return r})(),
+            high:(()=>{const c=[ch[0],ch[1]+BEAM_KEEP+1,ch[2]];
+              const r={cell:c,beam:chestBeamCell(c[0],c[1],c[2]),ok:setBlock(c[0],c[1],c[2],B.STONE,0)};
+              r.now=getB(c[0],c[1],c[2]);return r})()}})()""")
+        ch, post = r["chest"], r["post"]
+        assert r["probe"] == {"onChest": True, "near": True, "low": True, "above": False, "beside": False}, \
+            f"Expected the guard to cover the low column above the chest and its neighbours only, observed {r['probe']}"
+        sel = g.ev("S.sel")
+        beam = r["beam"]
+        assert not beam.get("miss"), f"Test set-up: no block under the aim beside the beam, observed {beam}"
+        assert beam["cell"] == [ch[0] + 1, ch[1] + 1, ch[2]] and beam["beam"], \
+            f"Test set-up: expected the aim to land in the column beside the chest, observed {beam}"
+        assert beam["placed"] != sel, f"A block was placed in the chest's beacon light: {beam}"
+        assert "beacon" in beam["toast"], f"Expected the beacon message, observed {beam['toast']!r}"
+        free, high = r["free"], r["high"]
+        assert not free["beam"], f"Test set-up: expected a cell outside the light: {free}"
+        assert free["ok"] and free["now"] == g.ev("B.STONE"), f"A block just outside the light should still be allowed: {free}"
+        assert not high["beam"] and high["ok"] and high["now"] == g.ev("B.STONE"), \
+            f"A block above the stretch kept clear should still be allowed: {high}"
+        assert g.ev("(c)=>getAny(c[0],c[1],c[2])===B.CHEST", ch), "The chest must still stand under its clear beam"
+
     def test_300_generated_questions_each_have_three_distinct_answers_and_one_correct(self, loaded):
         """For 300 generated questions: 3 distinct answers, a valid correct index, and the marked answer really is right."""
         g = loaded

@@ -382,6 +382,7 @@ function act(px,py,button){
  if(!blockAvailable(S.sel)){toast('That block is locked.');return}
  const x=hit.x+(hit.ghost?0:hit.n[0]),y=hit.y+(hit.ghost?0:hit.n[1]),z=hit.z+(hit.ghost?0:hit.n[2]);
  if(liftProtected(x,y,z)){toast('Keep the elevator clear.');return}
+ if(chestBeamCell(x,y,z)){toast('Keep the beacon light clear.');return}
  if(protectedLandmarkBlock(x,y,z)){toast('This landmark or post is protected.');return}
  const cur=getB(x,y,z);
  if(!inb(x,y,z)||y<1||!chunkAt(x>>4,z>>4)||(cur&&cur!==B.WATER&&DEFS[cur].kind!=='x')||(DEFS[S.sel].solid&&overlapsPlayer(x,y,z)))return;

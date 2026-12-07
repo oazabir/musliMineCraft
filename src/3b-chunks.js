@@ -11,6 +11,17 @@ function getAny(x,y,z){
  m=bedits.get(k);return m&&m.has(li)?m.get(li):0;
 }
 function hasEdit(x,y,z){const k=(x>>4)+(z>>4)*NC,m=edits.get(k);return!!m&&m.has((y<<8)|((z&15)<<4)|(x&15))}
+/* the gold beacon light a knowledge chest shines: a column BEAM_R cells wide standing BEAM_H tall above it.
+   Blocks stay out of that column for BEAM_KEEP blocks above the chest, the stretch a child builds in; higher
+   up a block is allowed and the beam simply stops at it (rebuildBeams) */
+const BEAM_H=22,BEAM_R=1,BEAM_KEEP=8;
+function chestBeamCell(x,y,z){
+ for(let i=0;i<loaded.length;i++){const c=loaded[i];
+  for(let k=0;k<c.chests.length;k++){const q=c.chests[k];
+   if(y<=q[1]||y>q[1]+BEAM_KEEP||Math.abs(x-q[0])>BEAM_R||Math.abs(z-q[2])>BEAM_R)continue;
+   if(getB(q[0],q[1],q[2])===B.CHEST)return true
+  }}
+ return false}
 function nbReady(cx,cz){return(cx<=0||chunks.has(cx-1+cz*NC))&&(cx>=NC-1||chunks.has(cx+1+cz*NC))&&(cz<=0||chunks.has(cx+(cz-1)*NC))&&(cz>=NC-1||chunks.has(cx+(cz+1)*NC))}
 /* hard cap: make room before loading, farthest chunk first, never the player's chunk or its 8 neighbours */
 let evX=-1,evZ=-1;
@@ -74,6 +85,7 @@ function flowIntoOpening(x,y,z){
 /* ---- edits ---- */
 function setBlock(x,y,z,b,who){
  if(!inb(x,y,z)||y>=H-1||liftProtected(x,y,z))return false;
+ if(b&&b!==B.WATER&&chestBeamCell(x,y,z))return false;
  const k=(x>>4)+(z>>4)*NC,li=(y<<8)|((z&15)<<4)|(x&15),bot=who===1;
  const c=chunks.get(k),opening=who===0&&b===B.AIR&&y>0&&c&&DEFS[c.v[li]].solid;
  if(!bot){const bm=bedits.get(k);if(bm&&bm.has(li)){bm.delete(li);PERSIST.botDirty=true}}

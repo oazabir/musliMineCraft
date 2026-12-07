@@ -177,7 +177,10 @@ function rebuildBeams(){
  const a=beamArr,g=[1,.86,.4];a.length=0;
  for(let i=0;i<loaded.length;i++){const ch=loaded[i];for(let k=0;k<ch.chests.length;k++){const c=ch.chests[k];
   if(ch.v[(c[1]<<8)|((c[2]&15)<<4)|(c[0]&15)]!==B.CHEST)continue;
-  const x=c[0]+.5,z=c[2]+.5,y0=c[1]+1,y1=y0+22,w=.4;
+  const x=c[0]+.5,z=c[2]+.5,y0=c[1]+1;let y1=y0+BEAM_H;
+  for(let y=y0;y<y1;y++){const b=getB(c[0],y,c[2]);if(b&&b!==B.WATER){y1=y;break}}
+  if(y1<=y0)continue;
+  const w=.4;
   beamQuad(a,[x-w,y0,z],[x+w,y0,z],[x+w,y1,z],[x-w,y1,z],g);
   beamQuad(a,[x,y0,z-w],[x,y0,z+w],[x,y1,z+w],[x,y1,z-w],g);
  }}

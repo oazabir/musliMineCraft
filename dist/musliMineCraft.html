@@ -2245,6 +2245,17 @@ const k=(x>>4)+(z>>4)*NC,li=(y<<8)|((z&15)<<4)|(x&15);let m=edits.get(k);if(m&&m
 m=bedits.get(k);return m&&m.has(li)?m.get(li):0;
 }
 function hasEdit(x,y,z){const k=(x>>4)+(z>>4)*NC,m=edits.get(k);return!!m&&m.has((y<<8)|((z&15)<<4)|(x&15))}
+/* the gold beacon light a knowledge chest shines: a column BEAM_R cells wide standing BEAM_H tall above it.
+Blocks stay out of that column for BEAM_KEEP blocks above the chest, the stretch a child builds in; higher
+up a block is allowed and the beam simply stops at it (rebuildBeams) */
+const BEAM_H=22,BEAM_R=1,BEAM_KEEP=8;
+function chestBeamCell(x,y,z){
+for(let i=0;i<loaded.length;i++){const c=loaded[i];
+for(let k=0;k<c.chests.length;k++){const q=c.chests[k];
+if(y<=q[1]||y>q[1]+BEAM_KEEP||Math.abs(x-q[0])>BEAM_R||Math.abs(z-q[2])>BEAM_R)continue;
+if(getB(q[0],q[1],q[2])===B.CHEST)return true
+}}
+return false}
 function nbReady(cx,cz){return(cx<=0||chunks.has(cx-1+cz*NC))&&(cx>=NC-1||chunks.has(cx+1+cz*NC))&&(cz<=0||chunks.has(cx+(cz-1)*NC))&&(cz>=NC-1||chunks.has(cx+(cz+1)*NC))}
 let evX=-1,evZ=-1;
 function evictForCap(){
@@ -2302,6 +2313,7 @@ if(portalPad(x,z,0)||protectedLandmarkBlock(x,y,z)||machinePostBlock(x,y,z)||!se
 }
 function setBlock(x,y,z,b,who){
 if(!inb(x,y,z)||y>=H-1||liftProtected(x,y,z))return false;
+if(b&&b!==B.WATER&&chestBeamCell(x,y,z))return false;
 const k=(x>>4)+(z>>4)*NC,li=(y<<8)|((z&15)<<4)|(x&15),bot=who===1;
 const c=chunks.get(k),opening=who===0&&b===B.AIR&&y>0&&c&&DEFS[c.v[li]].solid;
 if(!bot){const bm=bedits.get(k);if(bm&&bm.has(li)){bm.delete(li);PERSIST.botDirty=true}}
@@ -2623,7 +2635,10 @@ beamSig=sig;
 const a=beamArr,g=[1,.86,.4];a.length=0;
 for(let i=0;i<loaded.length;i++){const ch=loaded[i];for(let k=0;k<ch.chests.length;k++){const c=ch.chests[k];
 if(ch.v[(c[1]<<8)|((c[2]&15)<<4)|(c[0]&15)]!==B.CHEST)continue;
-const x=c[0]+.5,z=c[2]+.5,y0=c[1]+1,y1=y0+22,w=.4;
+const x=c[0]+.5,z=c[2]+.5,y0=c[1]+1;let y1=y0+BEAM_H;
+for(let y=y0;y<y1;y++){const b=getB(c[0],y,c[2]);if(b&&b!==B.WATER){y1=y;break}}
+if(y1<=y0)continue;
+const w=.4;
 beamQuad(a,[x-w,y0,z],[x+w,y0,z],[x+w,y1,z],[x-w,y1,z],g);
 beamQuad(a,[x,y0,z-w],[x,y0,z+w],[x,y1,z+w],[x,y1,z-w],g);
 }}
@@ -5707,7 +5722,7 @@ if(!editorOn||!match){conLog('Turn on /editor, then use /editor set X Y Z BLOCK.
 const x=Number(match[1]),y=Number(match[2]),z=Number(match[3]),name=match[4].toLowerCase();
 const b=[B.AIR,...HOTBAR_IDS].find(id=>String(id)===name||DEFS[id].name.toLowerCase()===name);
 if(!inb(x,y,z)||y===0||y>=H-1||b===undefined){conLog('Use valid world coordinates and a block name from the inventory.','er');return}
-if(protectedLandmarkBlock(x,y,z)||portalPad(x,z,0)||machinePostBlock(x,y,z)||liftProtected(x,y,z)||
+if(protectedLandmarkBlock(x,y,z)||portalPad(x,z,0)||machinePostBlock(x,y,z)||liftProtected(x,y,z)||chestBeamCell(x,y,z)||
 DEFS[b].solid&&overlapsPlayer(x,y,z)){conLog('That cell is protected or occupied.','er');return}
 if(setBlock(x,y,z,b,0))conLog(DEFS[b].name+' at '+[x,y,z].join(', ')+' updated.');
 }
@@ -6987,6 +7002,7 @@ setBlock(hit.x,hit.y,hit.z,0,0);sfx.brk();return;
 if(!blockAvailable(S.sel)){toast('That block is locked.');return}
 const x=hit.x+(hit.ghost?0:hit.n[0]),y=hit.y+(hit.ghost?0:hit.n[1]),z=hit.z+(hit.ghost?0:hit.n[2]);
 if(liftProtected(x,y,z)){toast('Keep the elevator clear.');return}
+if(chestBeamCell(x,y,z)){toast('Keep the beacon light clear.');return}
 if(protectedLandmarkBlock(x,y,z)){toast('This landmark or post is protected.');return}
 const cur=getB(x,y,z);
 if(!inb(x,y,z)||y<1||!chunkAt(x>>4,z>>4)||(cur&&cur!==B.WATER&&DEFS[cur].kind!=='x')||(DEFS[S.sel].solid&&overlapsPlayer(x,y,z)))return;
