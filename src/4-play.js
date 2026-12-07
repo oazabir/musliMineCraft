@@ -91,10 +91,10 @@ function stepPlayer(dt){
  const stair=aquariumStairSurface(wx,player.y,wz);
  player.water=getB(wx,wy,wz)===B.WATER||stair!==null&&player.y<stair+.5;
  if(player.water){
-  /* float: buoyancy lifts the head to the surface; Jump swims up; no sinking trap */
+  /* a swimmer sinks on their own; Jump swims up to the surface, letting go sinks again */
   let yt=wy;while(yt<H-2&&getB(wx,yt+1,wz)===B.WATER)yt++;
   const yeq=stair??(yt+.875-1.3);
-  const want=jmp&&player.y<yeq+.4?3.2:stair!==null?clamp((yeq-player.y)*8,-4,5):clamp((yeq-player.y)*3,-1.6,2.2);
+  const want=stair!==null?clamp((yeq-player.y)*8,-4,5):jmp&&player.y<yeq+.4?3.2:-1.6;
   player.vy+=(want-player.vy)*Math.min(1,dt*8);
   if(!wasW)sfx.splash();
   player.waterT+=dt;

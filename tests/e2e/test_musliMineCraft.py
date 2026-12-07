@@ -2192,15 +2192,26 @@ class TestWelcome:
 
 
 class TestWater:
-    def test_player_floats_and_can_swim_out_of_the_lake(self, started):
+    def test_player_sinks_by_default_and_rises_only_while_jump_is_held(self, started):
+        """In water the player sinks on their own; holding Jump swims up, and letting go sinks again."""
         g = started
-        g.ev("closeModal();Object.assign(player,{x:1011.5,z:1021.5,y:11.2,vy:0})")
+        g.ev("closeModal();input.jump=false;input.keys.clear();Object.assign(player,{x:1011.5,z:1021.5,y:11.2,vy:0,vx:0,vz:0})")
         g.wait("player.water", "the player to be in water", observe="[player.water,player.y]")
-        g.ev("__e2e&&0")
-        # swim east towards the shore with real key input
-        g.ev("input.keys.add('w');player.yaw=-1.5708")
+        y0 = g.ev("player.y")
+        g.wait(f"player.water&&player.y<{y0 - 0.5}", "the player to sink while Jump is not held", timeout=8000,
+               observe="[player.y,player.vy,player.water]")
+        sunk = g.ev("player.y")
+        g.ev("input.jump=true")
+        g.wait(f"player.y>{sunk + 0.5}", "the player to rise while Jump is held", timeout=8000,
+               observe="[player.y,player.vy,player.water]")
+        risen = g.ev("player.y")
+        g.ev("input.jump=false")
+        g.wait(f"player.water&&player.y<{risen - 0.5}", "the player to sink again after Jump is released", timeout=8000,
+               observe="[player.y,player.vy,player.water]")
+        # hold Jump and swim east towards the shore with real key input
+        g.ev("input.jump=true;input.keys.add('w');player.yaw=-1.5708")
         g.wait("!player.water", "the player to reach the shore on their own", timeout=20000, observe="[player.x,player.y,player.z,player.water]")
-        g.ev("input.keys.delete('w')")
+        g.ev("input.keys.delete('w');input.jump=false")
 
     def test_help_button_appears_if_stuck_in_water(self, started):
         g = started
