@@ -5266,18 +5266,18 @@ class TestHaramRecreation:
         assert not r["floats"], f"A gallery slab hangs with no pier or wall under it: {r['floats'][:8]}"
         assert not r["overMataf"], f"A wall or slab stands over the open mataf: {r['overMataf'][:8]}"
 
-    def test_the_expansion_minarets_stand_on_the_floor_of_the_masaa_court(self, loaded):
-        """The four northern minarets rise out of the Masaa's north court: no course of them hangs over its
-        trench, and the tower still reaches its gold finial."""
+    def test_the_expansion_minarets_stand_on_the_floor_clear_of_the_masaa_trench(self, loaded):
+        """The four northern minarets stand on the expansion's front, north of the Masaa's court: no course of
+        them hangs over the trench that rings the court's rock, and each tower still reaches its gold finial."""
         r = loaded.ev("""(()=>{const l=lmOf('haram'),at=(x,y,z)=>l.fn(l,x,y,z);
           const solid=(x,y,z)=>{const b=at(x,y,z);return b>0&&DEFS[b].solid};
           const bad=[];
-          for(const [cx,cz] of [[40,-31],[-40,-31],[40,-51],[-40,-51]])
+          for(const [cx,cz] of [[40,-48],[-40,-48],[40,-55],[-40,-55]])
             for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)
               if(solid(cx+dx,1,cz+dz)&&!solid(cx+dx,0,cz+dz))bad.push([cx+dx,cz+dz]);
-          return {bad,shaft:at(40,5,-31)!==0&&at(-40,10,-31)!==0,finial:at(40,33,-31)===B.GOLD}})()""")
+          return {bad,shaft:at(40,5,-48)!==0&&at(-40,10,-55)!==0,finial:at(40,33,-48)===B.GOLD}})()""")
         assert not r["bad"], f"A minaret's base hangs over the Masaa's trench: {r['bad'][:8]}"
-        assert r["shaft"] and r["finial"], f"Expected the expansion minarets to stand on the court floor, observed {r}"
+        assert r["shaft"] and r["finial"], f"Expected the expansion minarets to stand on the expansion's front paving, observed {r}"
 
     def test_every_gate_is_a_level_walkthrough_and_the_neighbours_stand_back(self, loaded):
         """Issue 37: each of the five gates is one wide, tall, level walk-through to the mataf, the floor

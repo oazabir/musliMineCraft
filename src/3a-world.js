@@ -513,18 +513,22 @@ function haramDomes(lx,y,lz){
  return -1;
 }
 const HARAM_DOMES=[[-40,40],[40,48],[-40,48],[48,0],[-48,0],[0,48],[-40,0]];
+/* the northern expansion's four minarets: two rows on its front, north of the Masaa's court so their feet
+   stand on the paving rather than in the trench that rings the court's rock */
+const HARAM_MIN_Z=[-48,-55];
 /* the floor runs out to a square this far from the Kaaba: ten blocks of paving past the courtyard's rim
    at 56, so the whole floor is one level square, and no part of the building stands on bare ground */
 const HARAM_SQ=66;
 function haram(l,lx,y,lz){
  const ax=Math.abs(lx),az=Math.abs(lz),m=Math.max(ax,az);
- /* the northern expansion's four minarets stand where its front meets the Masaa's north court, so they are
-    placed before the Masaa: otherwise the court's trench and rim rail cut the tower's base away and leave
-    its foot hanging over the pit. Their footprint gets a stone footing at the floor under it. */
- if(ax>=37&&ax<=43&&lz<=-28){
-  const dz=Math.abs(lz+41)-10,tower=haramMinaret(ax-40,y,dz);
-  if(tower>=0)return tower;
-  if(y===0&&Math.max(Math.abs(ax-40),Math.abs(dz))<=3)return B.STONE;
+ /* the northern expansion's four minarets are placed before the Masaa, so nothing else can cut their base
+    away, and each gets a stone footing at the floor under its footprint */
+ if(ax>=37&&ax<=43&&lz<=HARAM_MIN_Z[0]+3){
+  for(const cz of HARAM_MIN_Z){
+   const dz=lz-cz,tower=haramMinaret(ax-40,y,dz);
+   if(tower>=0)return tower;
+   if(y===0&&Math.max(Math.abs(ax-40),Math.abs(dz))<=3)return B.STONE;
+  }
  }
  /* the Saee comes before the gates: the east gates open onto its gallery, not through it */
  const saee=haramSaee(lx,y,lz);if(saee>=0)return saee;
