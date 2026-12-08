@@ -1515,12 +1515,16 @@ if(m===9)return -1;
 if(y===1){const k=m&1?-1:B.FL0+((m+(lx>0?1:0)+(lz>0?2:0))%6);return k>=0?k:(hash2(lx,lz,4)>.5?B.TUFT:-1)}
 return -1;
 }
+/* Five simplified entrances around the mataf. Each gate carries the pair of minarets it has in reality; the
+sixth field marks a gate that needs none of its own, because the third expansion's four stand on its front */
 const HARAM_GATES=[
 ['King Abdulaziz Gate',0,1,52,0],['King Fahd Gate',-1,0,52,19],
-['King Abdullah Gate',0,-1,52,0],['Umrah Gate',-1,0,52,-19],['Al-Fath Gate',1,0,52,0]
+['King Abdullah Gate',0,-1,52,0,1],['Umrah Gate',-1,0,52,-19],['Al-Fath Gate',1,0,52,0]
 ];
+/* the Abraj Al-Bait clock tower stands across the piazza from King Abdulaziz Gate, south of the Haram as it
+stands in Makkah, with its entrance turned to the gate it faces */
 const HARAM_TOWERS=[
-[-88,-4,7,8,47]];
+[0,86,7,8,47]];
 function haramMinaret(dx,y,dz){
 const a=Math.abs(dx),b=Math.abs(dz),r=Math.max(a,b);
 if(r>3||y<1||y>35)return -1;
@@ -1533,10 +1537,10 @@ if(y<=32)return r<=1?B.MARBLE:-1;
 return r===0?B.GOLD:-1;
 }
 function haramGate(lx,y,lz){
-for(const [name,nx,nz,depth,center] of HARAM_GATES){
+for(const [name,nx,nz,depth,center,shared] of HARAM_GATES){
 const d=lx*nx+lz*nz,a=(nx?lz:lx)-center,w=Math.abs(a);
-if(d>=depth-3&&d<=depth+3&&w>=5&&w<=11){
-const tower=haramMinaret(d-depth,y,w-8);if(tower>=0)return tower;
+if(!shared&&d>=depth-3&&d<=depth+3&&w>=5&&w<=11){
+const tower=haramMinaret(d-depth,y,a>0?a-8:a+8);if(tower>=0)return tower;
 }
 if(d<29||d>depth+6||w>10)continue;
 if(d>=depth-1&&d<=depth+2&&w<=7){
@@ -1564,9 +1568,9 @@ for(const [x,z,w,d,h] of HARAM_TOWERS){
 const dx=lx-x,dz=lz-z,ax=Math.abs(dx),az=Math.abs(dz),clock=h===47;
 if(ax>w||az>d||y>h)continue;
 const edge=ax===w||az===d;
-if(y===0)return dx===w&&az<=2?B.PATH:B.MARBLE;
+if(y===0)return dz===-d&&ax<=2?B.PATH:B.MARBLE;
 if(y<12){
-if(dx===w&&az<=2&&y<=4)return B.AIR;
+if(dz===-d&&ax<=2&&y<=4)return B.AIR;
 if(edge)return y===1||y===5||y===6||y===11||ax===w&&az===d?B.LIMEP:y%3===0?B.MARBLE:B.GLASS;
 if(y===1&&dx===-w+1&&az<=1)return B.ARCH;
 if(y===4&&dx===w-1&&az===3||y===10&&az===d-2&&dx%3===0)return B.LANTERN;
@@ -1745,6 +1749,9 @@ if(tower>=0)return tower;
 if(y===0&&Math.max(Math.abs(ax-40),Math.abs(dz))<=3)return B.STONE;
 }
 }
+/* the single tower at the Masaa's south (Safa) end, as at Bab al-Safa: it stands on the plaza beside the
+hall's south-east corner, so the Haram carries the thirteen minarets of the real mosque and no more */
+if(lx>=44&&lx<=50&&lz>=53&&lz<=59){const safa=haramMinaret(lx-47,y,lz-56);if(safa>=0)return safa}
 /* the expansion's parapet rides over the Masaa's roof where the two buildings meet, so it keeps a course
 of its own at 15 all along its line: the parapet stands on the roof instead of hanging a block above it
 with a slit of air underneath */
@@ -1760,6 +1767,7 @@ const domes=haramDomes(lx,y,lz);if(domes>=0)return domes;
 carries on plain out to the HARAM_SQ square */
 if(y===0){if(m<=56)return m>=54?B.ARCH:(m>21&&(lx%8===0||lz%8===0)?B.PATH:B.MARBLE);
 if(m<=HARAM_SQ)return B.MARBLE;
+if(lz>HARAM_SQ&&lz<=94&&ax<=44)return lx%5===0||lz%5===0?B.PATH:B.MARBLE;
 return lx>=-95&&lx<-56&&az<=33?(lx%5===0||lz%5===0?B.PATH:B.MARBLE):-1}
 const stair=haramStair(lx,y,lz);if(stair>=0)return stair;
 if(lz>=-53&&lz<=-29&&ax<=42){
@@ -1842,7 +1850,7 @@ caravan:{fn:caravan,p:()=>({hx:14,hz:14,h:17,ymin:-1})},
 orchard:{fn:orchard,p:()=>({hx:14,hz:11,h:7})},
 vineyard:{fn:vineyard,p:()=>({hx:15,hz:11,h:5})},
 flowers:{fn:flowers,p:()=>({hx:10,hz:10,h:5,ymin:-1})}
-,haram:{fn:haram,p:()=>({hx:96,hz:75,h:47,top:47,ymin:-5})},
+,haram:{fn:haram,p:()=>({hx:96,hz:96,h:47,top:47,ymin:-5})},
 landmarks:{fn:()=>-1,p:()=>({hx:15,hz:26,h:8,y0:16,ymin:0})},
 burj:{fn:burjKhalifa,p:()=>({hx:23,hz:27,h:63,top:63,y0:15,ymin:0})},
 sail:{fn:burjAlArab,p:()=>({hx:18,hz:42,h:63,top:63,y0:15,ymin:-2})},

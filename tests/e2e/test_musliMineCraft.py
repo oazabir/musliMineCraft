@@ -4087,16 +4087,16 @@ class TestPortals:
         g = loaded
         r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');return{
           courtyard:haram(l,48,0,0),edge:haram(l,55,0,13),extension:haram(l,0,15,-40),hall:haram(l,8,8,-40),
-          clock:haram(l,-81,23,-4),clockTop:haram(l,-86,31,-4),extent:[l.ex,l.ez],
+          clock:haram(l,0,23,78),clockTop:haram(l,0,47,86),extent:[l.ex,l.ez],
           southRoof:haram(l,0,9,44),eastRoof:haram(l,50,9,0),gate:haram(l,0,2,52),openMataf:haram(l,21,4,0),
           paths:HARAM_GATES.every(([,nx,nz,d,a])=>[d-12,d-2,d,d+2].every(k=>
             [1,2,3].every(y=>haram(l,nx*k+(nx?0:a),y,nz*k+(nz?0:a))===B.AIR))),
-          towers:HARAM_TOWERS.every(([x,z,w])=>[1,2,3].every(y=>haram(l,x+w,y,z)===B.AIR&&haram(l,x,y,z)===B.AIR))}})()""")
+          towers:HARAM_TOWERS.every(([x,z,w,d])=>[1,2,3].every(y=>haram(l,x,y,z-d)===B.AIR&&haram(l,x,y,z)===B.AIR))}})()""")
         assert r["courtyard"] == g.ev("B.PATH"), f"The mataf should span a broad courtyard, observed {r}"
         assert r["edge"] == g.ev("B.ARCH"), f"Expected a perimeter around the expanded courtyard, observed {r}"
         assert r["extension"] == g.ev("B.LIMEP") and r["hall"] == g.ev("B.MARBLE"), f"Expected the northern prayer hall and roof, observed {r}"
         assert r["clock"] == g.ev("B.GOLD") and r["clockTop"] == g.ev("B.GOLD"), f"Expected the Abraj Al-Bait clock face and crown, observed {r}"
-        assert r["extent"] == [96, 75], f"Expected an expanded Haram footprint, observed {r}"
+        assert r["extent"] == [96, 96], f"Expected an expanded Haram footprint reaching past the clock tower, observed {r}"
         assert r["southRoof"] == r["eastRoof"] == g.ev("B.LIMEP") and r["gate"] == 0 and r["openMataf"] == -1
         assert r["paths"] and r["towers"], f"Expected all five gates and seven tower lobbies to be open, observed {r}"
 
@@ -5279,6 +5279,27 @@ class TestHaramRecreation:
         assert not r["bad"], f"A minaret's base hangs over the Masaa's trench: {r['bad'][:8]}"
         assert r["shaft"] and r["finial"], f"Expected the expansion minarets to stand on the expansion's front paving, observed {r}"
 
+    def test_the_haram_carries_the_thirteen_minarets_of_the_real_mosque(self, loaded):
+        """The real Haram has thirteen minarets: a pair at each of the four gates that carry one, the third
+        expansion's four on its front, and the single tower at Bab al-Safa. The model must read the same,
+        every tower's foot on the paving, and the gate whose pair is the expansion's four takes none of its own."""
+        r = loaded.ev("""(()=>{const l=lmOf('haram'),at=(x,y,z)=>l.fn(l,x,y,z);
+          const solid=(x,y,z)=>{const b=at(x,y,z);return b>0&&DEFS[b].solid};
+          const fin=[];for(let x=-96;x<=96;x++)for(let z=-96;z<=96;z++)if(at(x,35,z)===B.GOLD)fin.push([x,z]);
+          const hang=[];
+          for(const [cx,cz] of fin)for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)
+            if(solid(cx+dx,1,cz+dz)&&!solid(cx+dx,0,cz+dz))hang.push([cx+dx,cz+dz]);
+          return {n:fin.length,fin,hang,
+            south:at(8,35,52)===B.GOLD&&at(-8,35,52)===B.GOLD,
+            west:at(-52,35,-11)===B.GOLD&&at(-52,35,-27)===B.GOLD&&at(-52,35,11)===B.GOLD&&at(-52,35,27)===B.GOLD,
+            east:at(52,35,8)===B.GOLD&&at(52,35,-8)===B.GOLD,
+            safa:at(47,35,56)===B.GOLD&&at(-47,35,56)!==B.GOLD,
+            shared:at(8,35,-52)!==B.GOLD&&at(-8,35,-52)!==B.GOLD}})()""")
+        assert r["n"] == 13, f"Expected the real mosque's thirteen minarets, observed {r['n']}: {r['fin']}"
+        assert all(r[k] for k in ("south", "west", "east", "safa", "shared")), \
+            f"Expected a pair at every gate that has one, the four expansion towers and the Safa single, observed {r}"
+        assert not r["hang"], f"A minaret's foot hangs over open air: {r['hang'][:8]}"
+
     def test_the_expansion_parapet_stands_on_the_masaa_roof_instead_of_hanging_over_it(self, loaded):
         """Where the northern expansion's parapet rides over the Masaa's roof, it keeps a course of its own at
         15, so no course of it hangs a block above the roof with a slit of air underneath."""
@@ -5345,14 +5366,17 @@ class TestHaramRecreation:
           const gaps=fixedList().filter(q=>q.t==='mosque'&&q.id<100).map(q=>Math.hypot(
             Math.max(Math.abs(q.x-l.x)-q.ex-l.ex,0),Math.max(Math.abs(q.z-l.z)-q.ez-l.ez,0)));
           return{gates,flush,y0:l.y0,mosqueGap:Math.min.apply(null,gaps),
-            towers:HARAM_TOWERS.map(([x,z,w])=>({clear:Math.abs(x)-w,sq}))}})()""")
+            towers:HARAM_TOWERS.map(([x,z,w,d])=>({front:Math.abs(z)-d,side:Math.abs(x)+w,sq}))}})()""")
         assert all(g["blocked"] == 0 for g in r["gates"]), f"A gate lane is blocked: {r['gates']}"
         assert all(g["noFloor"] == 0 for g in r["gates"]), f"A gate lane has no floor: {r['gates']}"
         assert all(g["approach"] == r["y0"] for g in r["gates"]), \
             f"Every gate's approach must be at the Haram's floor level {r['y0']}: {r['gates']}"
         assert not r["flush"], f"The ground beside the floor square must stay at the floor: {r['flush']}"
-        assert r["mosqueGap"] >= 40, f"The Grand Mosque should stand well clear of the Haram, observed {r['mosqueGap']}"
-        assert all(t["clear"] >= t["sq"] + 12 for t in r["towers"]), f"The clock tower should stand off the paving: {r['towers']}"
+        # the Haram's box now reaches south to the clock tower (ez 96), so the Grand Mosque keeps 31 blocks of
+        # clear ground rather than the 50 it had while the box stopped at 75
+        assert r["mosqueGap"] >= 24, f"The Grand Mosque should keep clear ground from the Haram, observed {r['mosqueGap']}"
+        assert all(t["front"] >= t["sq"] + 12 and t["side"] <= t["sq"] for t in r["towers"]), \
+            f"The clock tower should stand off the paving, across the piazza from the gate: {r['towers']}"
 
     def test_the_kaaba_is_black_with_a_black_stone_in_a_silver_case(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const col=GHOST_COL[B.KISWAH],bc=GHOST_COL[B.KISWAHB];
