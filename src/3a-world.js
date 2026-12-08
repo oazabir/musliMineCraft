@@ -749,7 +749,7 @@ function haramProtected(l,x,y,z){
 function protectedLandmarkBlock(x,y,z){
  for(const l of fixedList()){
   if(l.t==='haram'){if(haramProtected(l,x,y,z))return true}
-  else if(l.t==='landmarks'&&Math.abs(x-l.x)<=l.ex&&Math.abs(z-l.z)<=l.ez&&y>=l.y0&&y<=l.y0+l.h)return true;
+  else if((l.t==='landmarks'||l.t==='palace')&&Math.abs(x-l.x)<=l.ex&&Math.abs(z-l.z)<=l.ez&&y>=l.y0&&y<=l.y0+l.h)return true;
  }
  return false}
 const RG=112,NR=Math.ceil(WX/RG);
@@ -798,7 +798,7 @@ function colInfo(x,z){
  if(dp<4)CI.fl=Math.max(CI.fl,1);
  return CI.top;
 }
-const inLm=(x,z,m)=>{for(let i=0;i<chunkLms.length;i++){const l=chunkLms[i];if(Math.abs(x-l.x)<=l.ex+m&&Math.abs(z-l.z)<=l.ez+m)return true}return false};
+const inLm=(x,z,m)=>{for(const l of fixedList())if(Math.abs(x-l.x)<=l.ex+m&&Math.abs(z-l.z)<=l.ez+m)return true;const rx=Math.floor(x/RG),rz=Math.floor(z/RG);for(let a=rx-1;a<=rx+1;a++)for(let b=rz-1;b<=rz+1;b++){const l=lmCell(a,b);if(l&&Math.abs(x-l.x)<=l.ex+m&&Math.abs(z-l.z)<=l.ez+m)return true}for(let i=0;i<chunkLms.length;i++){const l=chunkLms[i];if(Math.abs(x-l.x)<=l.ex+m&&Math.abs(z-l.z)<=l.ez+m)return true}return false};
 const nearPlot=(x,z,m)=>x>=PLOT.x0-m&&x<=PLOT.x1+m&&z>=PLOT.z0-m&&z<=PLOT.z1+m;
 /* chest per 48x48 cell */
 function chestPos(gx,gz,out){

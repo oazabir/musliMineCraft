@@ -56,6 +56,7 @@ const TRADE=[0,1,2,3,4,5].map(i=>TPLS.filter(t=>t.t===i));
 let botSpawnT=0,lastTpl=[-1,-1,-1,-1,-1,-1],BSPD=1;
 const BS={WANDER:0,BUILD:1,CELE:2,TIDY:3};
 function walkY(x,z,y0){
+ if(inLm(x,z,0))return -1;
  const ix=Math.floor(x),iz=Math.floor(z),c=chunkAt(ix>>4,iz>>4);if(!c||c.st!==2||ix<4||iz<4||ix>WX-4||iz>WZ-4)return -1;
  const lo=Math.max(1,Math.floor(y0)-3);
  for(let y=Math.min(H-4,Math.floor(y0)+2);y>=lo;y--){

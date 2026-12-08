@@ -1942,7 +1942,7 @@ return Math.max(Math.abs(lx),Math.abs(lz))<=HARAM_SQ||haram(l,lx,ly,lz)>=0;
 function protectedLandmarkBlock(x,y,z){
 for(const l of fixedList()){
 if(l.t==='haram'){if(haramProtected(l,x,y,z))return true}
-else if(l.t==='landmarks'&&Math.abs(x-l.x)<=l.ex&&Math.abs(z-l.z)<=l.ez&&y>=l.y0&&y<=l.y0+l.h)return true;
+else if((l.t==='landmarks'||l.t==='palace')&&Math.abs(x-l.x)<=l.ex&&Math.abs(z-l.z)<=l.ez&&y>=l.y0&&y<=l.y0+l.h)return true;
 }
 return false}
 const RG=112,NR=Math.ceil(WX/RG);
@@ -1990,7 +1990,7 @@ CI.top=clamp(Math.round(h),2,H-12);CI.fl=fl;CI.plot=dp===0?1:0;
 if(dp<4)CI.fl=Math.max(CI.fl,1);
 return CI.top;
 }
-const inLm=(x,z,m)=>{for(let i=0;i<chunkLms.length;i++){const l=chunkLms[i];if(Math.abs(x-l.x)<=l.ex+m&&Math.abs(z-l.z)<=l.ez+m)return true}return false};
+const inLm=(x,z,m)=>{for(const l of fixedList())if(Math.abs(x-l.x)<=l.ex+m&&Math.abs(z-l.z)<=l.ez+m)return true;const rx=Math.floor(x/RG),rz=Math.floor(z/RG);for(let a=rx-1;a<=rx+1;a++)for(let b=rz-1;b<=rz+1;b++){const l=lmCell(a,b);if(l&&Math.abs(x-l.x)<=l.ex+m&&Math.abs(z-l.z)<=l.ez+m)return true}for(let i=0;i<chunkLms.length;i++){const l=chunkLms[i];if(Math.abs(x-l.x)<=l.ex+m&&Math.abs(z-l.z)<=l.ez+m)return true}return false};
 const nearPlot=(x,z,m)=>x>=PLOT.x0-m&&x<=PLOT.x1+m&&z>=PLOT.z0-m&&z<=PLOT.z1+m;
 function chestPos(gx,gz,out){
 if(gx===21&&gz===21){out[0]=1015;out[1]=1040;return true}
@@ -3198,6 +3198,7 @@ const TRADE=[0,1,2,3,4,5].map(i=>TPLS.filter(t=>t.t===i));
 let botSpawnT=0,lastTpl=[-1,-1,-1,-1,-1,-1],BSPD=1;
 const BS={WANDER:0,BUILD:1,CELE:2,TIDY:3};
 function walkY(x,z,y0){
+if(inLm(x,z,0))return -1;
 const ix=Math.floor(x),iz=Math.floor(z),c=chunkAt(ix>>4,iz>>4);if(!c||c.st!==2||ix<4||iz<4||ix>WX-4||iz>WZ-4)return -1;
 const lo=Math.max(1,Math.floor(y0)-3);
 for(let y=Math.min(H-4,Math.floor(y0)+2);y>=lo;y--){
