@@ -1720,7 +1720,9 @@ return y===7&&arch<=2||y===6&&arch<=1?B.ARCH:B.AIR;
 /* small domes along the gallery roofs, one of the model's clearest sights from above: they stand on the
 roof at 17, trimmed where the Masaa's wall takes the deck, and rise three courses above it */
 function haramDomes(lx,y,lz){
-if(y<HARAM_ROOF||y>20||inSaee(lx,lz))return -1;
+/* a dome four blocks in from the roof's edge would land its skirt on the parapet line, so the rail keeps
+its cells and runs past the dome instead of being notched by it */
+if(y<HARAM_ROOF||y>20||inSaee(lx,lz)||haramParapet(lx,lz))return -1;
 for(const [cx,cz] of HARAM_DOMES){
 const r=Math.hypot(lx-cx,lz-cz);
 if(r>4)continue;
