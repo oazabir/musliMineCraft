@@ -455,7 +455,7 @@ function drawLandmarkPhotos(){
   }
   gl.bindTexture(gl.TEXTURE_2D,tex);gl.bindBuffer(gl.ARRAY_BUFFER,p.buf);
   gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(1,2,gl.FLOAT,false,20,12);
-  gl.drawArrays(gl.TRIANGLES,0,6);
+  drawCalls++;gl.drawArrays(gl.TRIANGLES,0,6);
  }
  gl.useProgram(progC.p);
 }

@@ -1777,6 +1777,70 @@ class TestWellbeingAndSettings:
         g.close_modal("ok")
         g.wait("__stats().bots===6", "Low graphics to keep 6 bots after reload", timeout=20000, observe="[__stats().bots, S.settings.gfx]")
 
+    def test_horizon_starts_from_the_device_probe_and_steps_with_load(self, started):
+        """The horizon starts from the load-time device tier (low/medium/high); two heavy windows step it down,
+        cheap draw calls are not blamed, and it climbs back after headroom, hysteresis and the cooldown."""
+        g = started
+        g.freeze_bots()
+        hz = g.ev("__hz()")
+        assert hz["probed"] and hz["tier"] in ("low", "medium", "high"), f"The device was not probed: {hz}"
+        assert hz["start"] == {"low": 3, "medium": 4, "high": 6}[hz["tier"]], f"Start horizon does not match the tier: {hz}"
+        assert isinstance(hz["mem"], (int, float)) and hz["setting"] == "auto", f"Probe facts are incomplete: {hz}"
+        g.ev("HZ.tier='high';__hzAt(6)")
+        first = g.ev("__hzSim(50,400,6)")
+        assert first["rad"] == 6, f"One heavy window should not move the horizon yet (hysteresis): {first}"
+        second = g.ev("__hzSim(50,400,6)")
+        assert second["rad"] == 5, f"A second heavy window should step the horizon down: {second}"
+        g.ev("__hzAt(6)")
+        g.ev("__hzSim(40,60,6)")
+        cheap = g.ev("__hzSim(40,60,6)")
+        assert cheap["rad"] == 6, f"Slow frames with few draw calls should not blame the horizon: {cheap}"
+        for _ in range(4):
+            up = g.ev("__hzSim(12,60,6)")
+        assert up["rad"] == 7, f"The horizon should climb back after headroom and the cooldown: {up}"
+
+    def test_horizon_cap_in_settings_locks_the_distance_and_survives_a_reload(self, started):
+        """Settings offers a manual horizon cap; it holds the chunk radius down even when there is headroom,
+        and it is remembered after a reload."""
+        g = started
+        _hud_open(g, "#btnSet", "#drSet")
+        g.click("[data-a=hz]")
+        g.wait("S.settings.horizon==='low'", "the horizon cap to switch to Low", observe="S.settings.horizon")
+        g.wait("__stats().radius<=3 && __hz().cap===3", "the horizon to drop to the Low cap", observe="[__stats().radius, __hz()]")
+        g.ev("HZ.tier='high';__hzAt(6)")
+        assert g.ev("__hz().rad") == 3, f"The manual cap must clamp the horizon: {g.ev('__hz()')}"
+        for _ in range(4):
+            g.ev("__hzSim(12,60,6)")
+        assert g.ev("__stats().radius") <= 3, f"The horizon grew past the Low cap: {g.ev('__hz()')}"
+        g.close_modal("ok")
+        g.wait("(()=>{const d=JSON.parse(localStorage.getItem(PROG_KEY)||'{}');return !!d.settings&&d.settings.horizon==='low'})()",
+               "the horizon cap to be saved", timeout=10000, observe="localStorage.getItem(PROG_KEY)&&localStorage.getItem(PROG_KEY).slice(0,300)")
+        g.page.reload(wait_until="commit")
+        g.ready()
+        g.play()
+        after = g.ev("[S.settings.horizon,__stats().radius]")
+        assert after[0] == "low" and after[1] <= 3, f"The horizon cap was lost after reload: {after}"
+        _hud_open(g, "#btnSet", "#drSet")
+        g.wait("curModal && document.getElementById('panel').textContent.includes('Settings')", "the settings card",
+               observe="document.getElementById('panel').textContent")
+        txt = g.modal_text()
+        assert "Horizon: Low" in txt, f"Settings card should show 'Horizon: Low', saw {txt[:120]!r}"
+        g.close_modal("ok")
+
+    def test_a_longer_horizon_fades_in_instead_of_popping(self, started):
+        """Growing the horizon moves the fog out at a limited speed, so the new ring of chunks appears through
+        the fog rather than in one visible frame."""
+        g = started
+        g.freeze_bots()
+        g.ev("__hzAt(3);__hzHold(true)")
+        g.wait("__hz().fog<46", "the fog to settle at the near horizon", timeout=10000, observe="__hz()")
+        near = g.ev("__hz()")
+        g.ev("__hzAt(6)")
+        first = g.ev("__hz()")
+        assert first["target"] - first["fog"] > 8, f"The horizon target did not grow: {first}"
+        assert first["fog"] - near["fog"] < 6, f"The fog jumped instead of easing: {near['fog']} -> {first['fog']}"
+        g.wait("__hz().fog>=__hz().target-1.5", "the fog to reach the new horizon", timeout=12000, observe="__hz()")
+
     def test_hidden_page_pauses_world_streaming(self, started):
         """While the tab is hidden the game does no streaming work (queue and chunk count freeze); when shown again it catches up."""
         g = started

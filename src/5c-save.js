@@ -126,6 +126,7 @@ function applyProg(d){
  for(const k of Object.keys(S.skills))S.skills[k]=validNum(sk[k],0,0,1000000);
  const st=d.settings&&typeof d.settings==='object'?d.settings:{};
  S.settings.sound=st.sound!==false;S.settings.sens=validNum(st.sens,3,1,6);S.settings.gfx=st.gfx==='low'||st.gfx==='high'?st.gfx:'auto';
+ S.settings.horizon=st.horizon==='low'||st.horizon==='medium'||st.horizon==='high'?st.horizon:'auto';
  if(HOTBAR_IDS.includes(d.sel)&&S.unlocked.includes(d.sel))S.sel=d.sel;
  S.mode=d.mode==='break'?'break':'place';
  if(typeof d.day==='number'&&isFinite(d.day))dayT=clamp(d.day,0,.999);
