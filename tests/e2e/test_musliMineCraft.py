@@ -4100,6 +4100,40 @@ class TestPortals:
         assert r["southRoof"] == r["eastRoof"] == g.ev("B.LIMEP") and r["gate"] == 0 and r["openMataf"] == -1
         assert r["paths"] and r["towers"], f"Expected all five gates and seven tower lobbies to be open, observed {r}"
 
+    def test_the_clock_tower_is_entered_from_its_piazza_and_climbed_to_the_gallery(self, loaded):
+        """The clock tower's door opens from the piazza into a lobby with no stair across it, and a spiral
+        stair in the shell climbs from the lobby to the glazed gallery under the spire, so the tower is walked
+        from the ground to its top. The plinth, portal lanterns, stone piers between glass and gilded dial read."""
+        r = loaded.ev("""(()=>{const l=lmOf('haram'),at=(x,y,z)=>l.fn(l,x,y,z);
+          const solid=(x,y,z)=>{const b=at(x,y,z);return b>0&&DEFS[b].solid};
+          const clear=(x,y,z)=>!solid(x,y,z)&&!solid(x,y+1,z);
+          const start=[0,1,70],todo=[start],seen=new Set([start.join()]);let top=1;
+          for(let i=0;i<todo.length;i++){
+            const [x,y,z]=todo[i];if(y>top)top=y;
+            for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])for(const dy of [0,1,-1]){
+              const a=x+dx,b=y+dy,c=z+dz,key=[a,b,c].join();
+              if(Math.abs(a)>96||Math.abs(c)>96||b<1||b>40||seen.has(key)||!solid(a,b-1,c)||!clear(a,b,c))continue;
+              if(dy>0&&!clear(x,b,z)||dy<0&&!clear(a,y,c))continue;
+              seen.add(key);todo.push([a,b,c]);
+            }
+          }
+          const blocked=[];
+          for(const z of [78,79,80,81])for(const x of [-1,0,1])for(const y of [1,2,3])if(solid(x,y,z))blocked.push([x,y,z]);
+          return {top,lobby:seen.has([0,1,79].join())&&seen.has([0,1,81].join()),gallery:todo.filter(p=>p[1]===29).length,blocked,
+            steps:at(6,1,79)===B.LIMEP,floor:at(0,28,86)===B.MARBLE,
+            plinth:at(8,1,86)===B.MARBLE,lanterns:at(4,2,77)===B.LANTERN&&at(-4,2,77)===B.LANTERN,
+            portal:at(3,5,78)===B.LIMEP&&at(0,7,78)===B.LIMEP,
+            glass:at(7,30,87)===B.GLASS,pier:at(7,30,92)===B.MARBLE,
+            dial:at(0,23,78)===B.GOLD,rim:at(5,23,78)===B.GOLD,crown:at(0,47,86)===B.GOLD}})()""")
+        assert r["top"] == 29 and r["gallery"] > 40, \
+            f"Expected the spiral stair to climb from the piazza to the gallery at 29, observed {r}"
+        assert r["lobby"] and not r["blocked"], f"Expected an open lobby behind the tower's door, observed {r}"
+        assert r["steps"] and r["floor"], f"Expected a stepped flight and the gallery floor at 28, observed {r}"
+        assert r["plinth"] and r["lanterns"] and r["portal"], \
+            f"Expected the plinth, the door's stone surround and its lanterns, observed {r}"
+        assert r["glass"] and r["pier"] and r["dial"] and r["rim"] and r["crown"], \
+            f"Expected stone piers between glass, the gilded dial with its rim and the crown, observed {r}"
+
     def test_landmarks_back_panel_is_compact_with_floor_aligned_gates(self, loaded):
         g = loaded
         r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='landmarks');return{

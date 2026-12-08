@@ -341,36 +341,78 @@ function haramGate(lx,y,lz){
  }
  return -1;
 }
+/* The Abraj Al-Bait clock tower: a plinth and a lit portal on the piazza, a shaft of stone piers and mullions
+   between bands of glass, the clock's stone housing with its gilded dial turned to all four faces, a glazed
+   gallery under the spire and the crescent over it. Inside, a spiral stair climbs the shell from the lobby to
+   the gallery at 28, one course up every two cells, so the tower is walked from the piazza to its top. */
+/* the ring of cells against this tower's shell (half-widths 7 and 8), numbered clockwise from the north-west
+   corner; the stair starts eleven cells further round, past the lobby's north-east corner, so the door stays
+   clear and the flight passes over the lobby's ceiling rather than through the lobby */
+function towerRing(dx,dz){
+ if(dz===-7)return dx+6;
+ if(dx===6)return 13+(dz+6);
+ if(dz===7)return 27+(5-dx);
+ return 39+(6-dz);
+}
+const towerStep=(dx,dz)=>1+Math.floor(((towerRing(dx,dz)+40)%52)*27/51);
 function haramHotel(lx,y,lz){
  for(const [x,z,w,d,h] of HARAM_TOWERS){
   const dx=lx-x,dz=lz-z,ax=Math.abs(dx),az=Math.abs(dz),clock=h===47;
+  /* the two lanterns on the piazza that light the portal, one at either side of the door */
+  if(dz===-d-1&&ax===4&&y>=1&&y<=2)return y===1?B.LIMEP:B.LANTERN;
+  /* the plinth, one block proud of the shell on three sides for two courses, with the entrance cut through */
+  if(y>=1&&y<=2&&az<=d&&ax<=w+1&&(ax>=w||az>=d))return dz===-d&&ax<=2?B.AIR:y===2?B.LIMEP:B.MARBLE;
   if(ax>w||az>d||y>h)continue;
   const edge=ax===w||az===d;
   if(y===0)return dz===-d&&ax<=2?B.PATH:B.MARBLE;
-  if(y<12){
-   if(dz===-d&&ax<=2&&y<=4)return B.AIR;
-   if(edge)return y===1||y===5||y===6||y===11||ax===w&&az===d?B.LIMEP:y%3===0?B.MARBLE:B.GLASS;
-   if(y===1&&dx===-w+1&&az<=1)return B.ARCH;
-   if(y===4&&dx===w-1&&az===3||y===10&&az===d-2&&dx%3===0)return B.LANTERN;
-   const stair=dz===-d+2&&dx>=-3&&dx<=2,step=dx+4;
-   if(stair&&y<=step)return B.ARCH;
-   if(y===6&&!stair)return B.MARBLE;
-   if(y===6&&stair&&step===6)return B.ARCH;
-   return B.AIR;
+  /* the portal: a stone surround round a five-wide door with a pointed head, opening under the gallery */
+  if(dz===-d&&y<=7){
+   if(y<=4&&ax<=2||y===5&&ax<=1||y===6&&ax===0)return B.AIR;
+   if(y<=6&&ax===3||y===7&&ax<=3)return B.LIMEP;
   }
-  if(clock&&y>=20&&y<=27&&edge){
+  /* the clock: a stone housing on every face, with a round gilded dial and its gold rim turned to each of them */
+  if(edge&&clock&&y>=19&&y<=27){
    const u=ax===w?dz:dx,v=y-23,r=u*u+v*v;
-   if(r<=13)return u===0&&v>=0||v===0&&u>=0?B.GOLD:r>=9?B.LIMEP:B.TURQ;
-   return B.STONE;
+   if(r<=20)return u===0&&v>=0&&v<=3||v===0&&u>=0&&u<=3?B.GOLD:r>=15?B.LIMEP:B.TURQ;
+   return r<=30?B.GOLD:B.STONE;
   }
-  if(clock&&y>=30){
-   const r=y<=35?Math.max(1,6-(y-30)):y<=43?1:0;
+  if(edge&&y===18)return B.LIMEP;
+  /* the spire above the glazed gallery, banded in gold and crowned by the crescent */
+  if(clock&&y>=32){
    if(y>=44)return dz===0&&(y===44&&ax<=2||y===45&&ax===2||y===46&&dx===-1||y===47&&dx===0)?B.GOLD:-1;
-   return ax<=r&&az<=r?(y===31||y%4===0?B.GOLD:B.LIMEP):-1;
+   const r=y<=37?Math.max(1,6-(y-32)):1;
+   return ax<=r&&az<=r?(y===36||y===40?B.GOLD:B.LIMEP):-1;
   }
-  if(!clock&&y>=h-3)return ax<=w-1&&az<=d-1?(y===h?B.GOLD:B.LIMEP):-1;
-  if(edge)return y%4===0?B.LIMEP:(dx+dz)%3===0?B.MARBLE:B.GLASS;
-  return y%4===0?B.MARBLE:B.AIR;
+  /* the glazed gallery under the spire: stone piers between two courses of glass over a stone sill */
+  if(edge&&y>=29&&y<=31){
+   if(ax===w&&az===d)return B.LIMEP;
+   const u=ax===w?dz:dx;
+   return u%3===0?B.MARBLE:y===29?B.LIMEP:B.GLASS;
+  }
+  /* the shaft: stone piers on the corners, a mullion every third cell, stone bands between the glass */
+  if(edge){
+   const u=ax===w?dz:dx;
+   if(ax===w&&az===d)return y%4===0?B.LIMEP:B.MARBLE;
+   return u%3===0?B.MARBLE:y%4===0?B.LIMEP:B.GLASS;
+  }
+  /* inside: the spiral stair first, so its treads and the mouth they climb through come before the floor */
+  if(ax===w-1||az===d-1){
+   const step=towerStep(dx,dz);
+   if(y===step)return B.LIMEP;
+   if(y<step)return dz>=-7&&dz<=-3&&ax<=5&&y<9?B.AIR:B.MARBLE;
+   if(y<=step+2)return B.AIR;
+  }
+  if(y===28){                     /* the gallery floor, opened where the top of the stair climbs through it */
+   if((ax===w-1||az===d-1)&&towerStep(dx,dz)>=25)return B.AIR;
+   return B.MARBLE;
+  }
+  if(y>=29&&y<=31)                /* the drum the spire stands on, with the gallery's aisle round it */
+   return ax<=4&&az<=4?(ax===4||az===4?B.LIMEP:B.MARBLE):B.AIR;
+  /* the lobby under the stair's soffit: two columns carry its ceiling, with a lantern hanging between them */
+  if(y===8&&dz>=-7&&dz<=-3&&ax<=6)return B.LIMEP;
+  if(y>=1&&y<=8&&ax===4&&dz===-5)return B.MARBLE;
+  if(y===7&&dx===0&&dz===-5)return B.LANTERN;
+  return B.AIR;
  }
  return -1;
 }
