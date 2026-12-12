@@ -722,3 +722,15 @@ Keywords: landing, landing page, landing/index.html, from inside the world, scre
 Context: The owner asked for the screenshot gallery to be removed.
 Change: the `#inside` section and the `.masonry` CSS are gone and the section numbers follow. `burj.jpg`, added earlier today only for that gallery, is dropped.
 Future: `museum-atrium.jpg`, `free-build.jpg`, `quiz-chest.jpg`, `haram-kaaba.jpg` and `builder-bots-closeup.jpg` are no longer used by the page and can be pruned with the ones listed in "Redesign the landing page around exploring the Muslim world".
+
+## 2026-12-06: Match Dubai Aquarium's visitor layout and let fish wander
+Keywords: dubai aquarium, underwater zoo, tunnel, floor plan, aq_tank, swimfish, fish, 3a10-aquarium, 4b-bots
+Context: The aquarium was loosely based on the real venue and fish followed circular tracks.
+Change: Model Emaar's 51 × 20 × 11 tank, a 48-block tunnel, a long viewing concourse and the three Level 2 exhibit zones. Aquarium and lake fish swim toward changing destinations inside their water.
+Future: The public guide lists the exhibit zones; it does not specify the full interior floor plan.
+
+## 2026-12-06: Check in local artwork and helicopter model
+Keywords: source assets, fan club, costume3, svg, helicopter, glb
+Context: Three SVGs and one GLB were present locally without version history.
+Change: Track the four files at their existing paths.
+Future: These assets are stored separately from the offline game build.
