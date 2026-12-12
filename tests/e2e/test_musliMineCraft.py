@@ -817,6 +817,17 @@ class TestControls:
         assert after == before, f"The floor block at y=0 was changed from {before} to {after}; it must be unbreakable"
 
 
+    def test_the_corner_readout_names_the_block_you_stand_in(self, started):
+        """Desktop mode shows x/y/z in the top-right corner, so a problem can be reported by coordinates."""
+        g = started
+        g.wait("document.getElementById('xyz').classList.contains('on')",
+               "the x/y/z readout to appear in desktop mode")
+        r = g.ev("""(()=>{const e=document.getElementById('xyz');
+          return {txt:e.textContent,x:Math.floor(player.x),y:Math.floor(player.y),z:Math.floor(player.z)}})()""")
+        assert f"x: {r['x']}" in r["txt"] and f"y: {r['y']}" in r["txt"] and f"z: {r['z']}" in r["txt"], \
+            f"Expected the readout to name the block the player stands in, observed {r}"
+
+
 # =========================================================================== MISSIONS
 def _fill_mission(g, leave_last=False):
     """Build every blueprint cell of the current mission with the game's own player edit path."""
@@ -978,6 +989,52 @@ class TestQuiz:
         assert g.ev("(c)=>getAny(c[0],c[1],c[2])", ch) == 0, "The chest should be gone after a correct answer"
         assert g.ev("S.unlocked.length") == unl0 + 1, "A new block should be unlocked by the first chest"
         assert g.ev("document.getElementById('starN').textContent") == str(s0 + 3), "The star counter in the HUD should update"
+
+    def test_no_block_can_be_placed_in_the_beacon_light_above_a_chest(self, started):
+        """The gold beacon light above a knowledge chest stays clear: a block aimed into the column above
+        the chest, or into the column beside it, is refused, while a block just outside it is still allowed."""
+        g = started
+        g.freeze_bots()
+        r = g.ev("""(()=>{const ch=__e2e.chest();
+          forceLoad(ch[0]>>4,ch[2]>>4,2);
+          const post=[ch[0]+2,ch[1]+1,ch[2]];
+          setBlock(post[0],post[1],post[2],B.STONE,0);
+          const aim=(px,py,pz,tx,ty,tz)=>{Object.assign(player,{x:px,y:py,z:pz,vx:0,vy:0,vz:0,hold:false});
+            const dx=tx-px,dy=ty-(py+1.62),dz=tz-pz;
+            player.yaw=Math.atan2(-dx,-dz);player.pitch=Math.max(-1.45,Math.min(1.45,Math.atan2(dy,Math.hypot(dx,dz))));
+            updateCamera();
+            const rr=playerRay(undefined,undefined),h=cast(rr.o,rr.d,REACH,S.sel,false);
+            if(!h)return {miss:true};
+            const cell=[h.x+h.n[0],h.y+h.n[1],h.z+h.n[2]],beam=chestBeamCell(cell[0],cell[1],cell[2]);
+            act(undefined,undefined,2);
+            return {hit:[h.x,h.y,h.z],cell,beam,placed:getB(cell[0],cell[1],cell[2]),toast:document.getElementById('toast').textContent}};
+          return {chest:ch,post,
+            probe:{onChest:chestBeamCell(ch[0],ch[1]+1,ch[2]),near:chestBeamCell(ch[0]+1,ch[1]+1,ch[2]),
+              low:chestBeamCell(ch[0],ch[1]+BEAM_KEEP,ch[2]),above:chestBeamCell(ch[0],ch[1]+BEAM_KEEP+1,ch[2]),
+              beside:chestBeamCell(ch[0]+BEAM_R+1,ch[1]+1,ch[2])},
+            beam:aim(post[0]-2.5,post[1],post[2]+.5,post[0]+.5,post[1]+.5,post[2]+.5),
+            free:(()=>{const c=[ch[0]+BEAM_R+1,ch[1]+2,ch[2]];
+              const r={cell:c,beam:chestBeamCell(c[0],c[1],c[2]),ok:setBlock(c[0],c[1],c[2],B.STONE,0)};
+              r.now=getB(c[0],c[1],c[2]);return r})(),
+            high:(()=>{const c=[ch[0],ch[1]+BEAM_KEEP+1,ch[2]];
+              const r={cell:c,beam:chestBeamCell(c[0],c[1],c[2]),ok:setBlock(c[0],c[1],c[2],B.STONE,0)};
+              r.now=getB(c[0],c[1],c[2]);return r})()}})()""")
+        ch, post = r["chest"], r["post"]
+        assert r["probe"] == {"onChest": True, "near": True, "low": True, "above": False, "beside": False}, \
+            f"Expected the guard to cover the low column above the chest and its neighbours only, observed {r['probe']}"
+        sel = g.ev("S.sel")
+        beam = r["beam"]
+        assert not beam.get("miss"), f"Test set-up: no block under the aim beside the beam, observed {beam}"
+        assert beam["cell"] == [ch[0] + 1, ch[1] + 1, ch[2]] and beam["beam"], \
+            f"Test set-up: expected the aim to land in the column beside the chest, observed {beam}"
+        assert beam["placed"] != sel, f"A block was placed in the chest's beacon light: {beam}"
+        assert "beacon" in beam["toast"], f"Expected the beacon message, observed {beam['toast']!r}"
+        free, high = r["free"], r["high"]
+        assert not free["beam"], f"Test set-up: expected a cell outside the light: {free}"
+        assert free["ok"] and free["now"] == g.ev("B.STONE"), f"A block just outside the light should still be allowed: {free}"
+        assert not high["beam"] and high["ok"] and high["now"] == g.ev("B.STONE"), \
+            f"A block above the stretch kept clear should still be allowed: {high}"
+        assert g.ev("(c)=>getAny(c[0],c[1],c[2])===B.CHEST", ch), "The chest must still stand under its clear beam"
 
     def test_300_generated_questions_each_have_three_distinct_answers_and_one_correct(self, loaded):
         """For 300 generated questions: 3 distinct answers, a valid correct index, and the marked answer really is right."""
@@ -1720,6 +1777,70 @@ class TestWellbeingAndSettings:
         g.close_modal("ok")
         g.wait("__stats().bots===6", "Low graphics to keep 6 bots after reload", timeout=20000, observe="[__stats().bots, S.settings.gfx]")
 
+    def test_horizon_starts_from_the_device_probe_and_steps_with_load(self, started):
+        """The horizon starts from the load-time device tier (low/medium/high); two heavy windows step it down,
+        cheap draw calls are not blamed, and it climbs back after headroom, hysteresis and the cooldown."""
+        g = started
+        g.freeze_bots()
+        hz = g.ev("__hz()")
+        assert hz["probed"] and hz["tier"] in ("low", "medium", "high"), f"The device was not probed: {hz}"
+        assert hz["start"] == {"low": 3, "medium": 4, "high": 6}[hz["tier"]], f"Start horizon does not match the tier: {hz}"
+        assert isinstance(hz["mem"], (int, float)) and hz["setting"] == "auto", f"Probe facts are incomplete: {hz}"
+        g.ev("HZ.tier='high';__hzAt(6)")
+        first = g.ev("__hzSim(50,400,6)")
+        assert first["rad"] == 6, f"One heavy window should not move the horizon yet (hysteresis): {first}"
+        second = g.ev("__hzSim(50,400,6)")
+        assert second["rad"] == 5, f"A second heavy window should step the horizon down: {second}"
+        g.ev("__hzAt(6)")
+        g.ev("__hzSim(40,60,6)")
+        cheap = g.ev("__hzSim(40,60,6)")
+        assert cheap["rad"] == 6, f"Slow frames with few draw calls should not blame the horizon: {cheap}"
+        for _ in range(4):
+            up = g.ev("__hzSim(12,60,6)")
+        assert up["rad"] == 7, f"The horizon should climb back after headroom and the cooldown: {up}"
+
+    def test_horizon_cap_in_settings_locks_the_distance_and_survives_a_reload(self, started):
+        """Settings offers a manual horizon cap; it holds the chunk radius down even when there is headroom,
+        and it is remembered after a reload."""
+        g = started
+        _hud_open(g, "#btnSet", "#drSet")
+        g.click("[data-a=hz]")
+        g.wait("S.settings.horizon==='low'", "the horizon cap to switch to Low", observe="S.settings.horizon")
+        g.wait("__stats().radius<=3 && __hz().cap===3", "the horizon to drop to the Low cap", observe="[__stats().radius, __hz()]")
+        g.ev("HZ.tier='high';__hzAt(6)")
+        assert g.ev("__hz().rad") == 3, f"The manual cap must clamp the horizon: {g.ev('__hz()')}"
+        for _ in range(4):
+            g.ev("__hzSim(12,60,6)")
+        assert g.ev("__stats().radius") <= 3, f"The horizon grew past the Low cap: {g.ev('__hz()')}"
+        g.close_modal("ok")
+        g.wait("(()=>{const d=JSON.parse(localStorage.getItem(PROG_KEY)||'{}');return !!d.settings&&d.settings.horizon==='low'})()",
+               "the horizon cap to be saved", timeout=10000, observe="localStorage.getItem(PROG_KEY)&&localStorage.getItem(PROG_KEY).slice(0,300)")
+        g.page.reload(wait_until="commit")
+        g.ready()
+        g.play()
+        after = g.ev("[S.settings.horizon,__stats().radius]")
+        assert after[0] == "low" and after[1] <= 3, f"The horizon cap was lost after reload: {after}"
+        _hud_open(g, "#btnSet", "#drSet")
+        g.wait("curModal && document.getElementById('panel').textContent.includes('Settings')", "the settings card",
+               observe="document.getElementById('panel').textContent")
+        txt = g.modal_text()
+        assert "Horizon: Low" in txt, f"Settings card should show 'Horizon: Low', saw {txt[:120]!r}"
+        g.close_modal("ok")
+
+    def test_a_longer_horizon_fades_in_instead_of_popping(self, started):
+        """Growing the horizon moves the fog out at a limited speed, so the new ring of chunks appears through
+        the fog rather than in one visible frame."""
+        g = started
+        g.freeze_bots()
+        g.ev("__hzAt(3);__hzHold(true)")
+        g.wait("__hz().fog<46", "the fog to settle at the near horizon", timeout=10000, observe="__hz()")
+        near = g.ev("__hz()")
+        g.ev("__hzAt(6)")
+        first = g.ev("__hz()")
+        assert first["target"] - first["fog"] > 8, f"The horizon target did not grow: {first}"
+        assert first["fog"] - near["fog"] < 6, f"The fog jumped instead of easing: {near['fog']} -> {first['fog']}"
+        g.wait("__hz().fog>=__hz().target-1.5", "the fog to reach the new horizon", timeout=12000, observe="__hz()")
+
     def test_hidden_page_pauses_world_streaming(self, started):
         """While the tab is hidden the game does no streaming work (queue and chunk count freeze); when shown again it catches up."""
         g = started
@@ -1936,8 +2057,11 @@ class TestAquarium:
             vx:0,vy:0,vz:0,water:false,ground:true,hold:false});
           input.keys.clear();input.jx=input.jy=0;input.jump=false;
           put(13.5,-8.5);
+          /* a swimmer sinks and rises only while Jump is held (issue 32), so the lift is climbed holding it */
+          input.jump=true;
           for(let i=0;i<520;i++)stepPlayer(1/60);
           const lift=player.y-l.y0;
+          input.jump=false;
           put(17.5,19.5);
           input.keys.add('w');
           for(let i=0;i<330;i++)stepPlayer(1/60);
@@ -2205,15 +2329,26 @@ class TestWelcome:
 
 
 class TestWater:
-    def test_player_floats_and_can_swim_out_of_the_lake(self, started):
+    def test_player_sinks_by_default_and_rises_only_while_jump_is_held(self, started):
+        """In water the player sinks on their own; holding Jump swims up, and letting go sinks again."""
         g = started
-        g.ev("closeModal();Object.assign(player,{x:1011.5,z:1021.5,y:11.2,vy:0})")
+        g.ev("closeModal();input.jump=false;input.keys.clear();Object.assign(player,{x:1011.5,z:1021.5,y:11.2,vy:0,vx:0,vz:0})")
         g.wait("player.water", "the player to be in water", observe="[player.water,player.y]")
-        g.ev("__e2e&&0")
-        # swim east towards the shore with real key input
-        g.ev("input.keys.add('w');player.yaw=-1.5708")
+        y0 = g.ev("player.y")
+        g.wait(f"player.water&&player.y<{y0 - 0.5}", "the player to sink while Jump is not held", timeout=8000,
+               observe="[player.y,player.vy,player.water]")
+        sunk = g.ev("player.y")
+        g.ev("input.jump=true")
+        g.wait(f"player.y>{sunk + 0.5}", "the player to rise while Jump is held", timeout=8000,
+               observe="[player.y,player.vy,player.water]")
+        risen = g.ev("player.y")
+        g.ev("input.jump=false")
+        g.wait(f"player.water&&player.y<{risen - 0.5}", "the player to sink again after Jump is released", timeout=8000,
+               observe="[player.y,player.vy,player.water]")
+        # hold Jump and swim east towards the shore with real key input
+        g.ev("input.jump=true;input.keys.add('w');player.yaw=-1.5708")
         g.wait("!player.water", "the player to reach the shore on their own", timeout=20000, observe="[player.x,player.y,player.z,player.water]")
-        g.ev("input.keys.delete('w')")
+        g.ev("input.keys.delete('w');input.jump=false")
 
     def test_help_button_appears_if_stuck_in_water(self, started):
         g = started
@@ -2913,7 +3048,9 @@ class TestSaveRoundTrip:
         g.ev("""(()=>{S.stars=11;S.mission=2;S.pass='1'.repeat(5)+'0'.repeat(21);S.skills.building=3;
           for(const [x,z] of [[1040,1040],[1100,1100],[1200,1010]]){forceLoad(x>>4,z>>4,0);setBlock(x,30,z,B.GOLD,'player')}
           forceLoad(1300>>4,1300>>4,0);setBlock(1300,30,1300,B.SANDSTONE,1);
-          bots[0].done=[{x0:1300,z0:1300,y:30,tid:0}];dayT=.37;saveNow(true)})()""")
+          /* builders are only spawned by stepBots, which this test freezes, so no bot need have appeared
+             yet: getBot makes the one whose finished structure the round trip is about */
+          getBot(0).done=[{x0:1300,z0:1300,y:30,tid:0}];dayT=.37;saveNow(true)})()""")
         g.wait("(async()=>(await __e2e.idbChunks())>=3)()", "3 chunk records", timeout=20000, observe="1")
         before = g.ev("({s:S.stars,m:S.mission,p:S.pass,b:S.skills.building,bd:botSaveState(),u:S.unlocked.length})")
         j = g.ev("musliMineCraft.exportSave()")
@@ -3409,10 +3546,10 @@ class TestOpenAirPrison:
           for(let z=GZ.z-GZ.hz+2;z<=GZ.z+GZ.hz-2;z+=3){sea.push(groundTop(GZ.x+GZ.hx+12,z));strip.push(groundTop(GZ.x,z))}
           for(let x=W.w;x<=W.e;x++)for(const z of[W.n,W.s])if(gzWall(x,z)!==1)gaps.push([x,z,gzWall(x,z)]);
           for(let z=W.n;z<=W.s;z++)if(gzWall(W.w,z)!==1)gaps.push([W.w,z,gzWall(W.w,z)]);
-          gatherLms(GZ.x-60,GZ.z-60,GZ.x+90,GZ.z+90);
+          gatherLms(GZ.x-GZ.hx-2,GZ.z-GZ.hz-2,GZ.x+GZ.hx+60,GZ.z+GZ.hz+2);
           return{sea,strip,gaps,ends:[groundTop(W.e,W.n),groundTop(W.e,W.s)],land:[groundTop(W.w-4,GZ.z),groundTop(GZ.x,W.n-4),groundTop(GZ.x,W.s+4)],
            gate:groundTop(RAFAH.x,RAFAH.z),inside:groundTop(RAFAH.x,RAFAH.z-2),outside:groundTop(RAFAH.x,RAFAH.z+2),rafah:[RAFAH.x,RAFAH.z],
-           lms:chunkLms.filter(l=>gzD(l.x,l.z)<l.ex+l.ez+GZ.clr||gzSea(l.x,l.z)<l.ex+l.ez).length,WL}})()""")
+           lms:chunkLms.filter(l=>(l.x+l.ex>=GZ.x-GZ.hx&&l.x-l.ex<=GZ.x+GZ.hx&&l.z+l.ez>=GZ.z-GZ.hz&&l.z-l.ez<=GZ.z+GZ.hz)||(l.x+l.ex>=GZ.x+GZ.hx&&l.x-l.ex<=GZ.x+GZ.hx+80&&l.z+l.ez>=GZ.z-GZ.hz&&l.z-l.ez<=GZ.z+GZ.hz)).length,WL}})()""")
         wl = r["WL"]
         assert all(t > wl for t in r["strip"]), f"Expected dry land along the strip, observed tops {r['strip']} (water level {wl})"
         assert all(t < wl for t in r["sea"]), f"Expected open sea east of the strip, observed tops {r['sea']} (water level {wl})"
@@ -4027,18 +4164,52 @@ class TestPortals:
         g = loaded
         r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');return{
           courtyard:haram(l,48,0,0),edge:haram(l,55,0,13),extension:haram(l,0,15,-40),hall:haram(l,8,8,-40),
-          clock:haram(l,-61,23,-4),clockTop:haram(l,-68,31,-4),extent:[l.ex,l.ez],
+          clock:haram(l,0,23,78),clockTop:haram(l,0,47,86),extent:[l.ex,l.ez],
           southRoof:haram(l,0,9,44),eastRoof:haram(l,50,9,0),gate:haram(l,0,2,52),openMataf:haram(l,21,4,0),
           paths:HARAM_GATES.every(([,nx,nz,d,a])=>[d-12,d-2,d,d+2].every(k=>
             [1,2,3].every(y=>haram(l,nx*k+(nx?0:a),y,nz*k+(nz?0:a))===B.AIR))),
-          towers:HARAM_TOWERS.every(([x,z,w])=>[1,2,3].every(y=>haram(l,x+w,y,z)===B.AIR&&haram(l,x,y,z)===B.AIR))}})()""")
+          towers:HARAM_TOWERS.every(([x,z,w,d])=>[1,2,3].every(y=>haram(l,x,y,z-d)===B.AIR&&haram(l,x,y,z)===B.AIR))}})()""")
         assert r["courtyard"] == g.ev("B.PATH"), f"The mataf should span a broad courtyard, observed {r}"
         assert r["edge"] == g.ev("B.ARCH"), f"Expected a perimeter around the expanded courtyard, observed {r}"
         assert r["extension"] == g.ev("B.LIMEP") and r["hall"] == g.ev("B.MARBLE"), f"Expected the northern prayer hall and roof, observed {r}"
         assert r["clock"] == g.ev("B.GOLD") and r["clockTop"] == g.ev("B.GOLD"), f"Expected the Abraj Al-Bait clock face and crown, observed {r}"
-        assert r["extent"] == [96, 75], f"Expected an expanded Haram footprint, observed {r}"
+        assert r["extent"] == [96, 96], f"Expected an expanded Haram footprint reaching past the clock tower, observed {r}"
         assert r["southRoof"] == r["eastRoof"] == g.ev("B.LIMEP") and r["gate"] == 0 and r["openMataf"] == -1
         assert r["paths"] and r["towers"], f"Expected all five gates and seven tower lobbies to be open, observed {r}"
+
+    def test_the_clock_tower_is_entered_from_its_piazza_and_climbed_to_the_gallery(self, loaded):
+        """The clock tower's door opens from the piazza into a lobby with no stair across it, and a spiral
+        stair in the shell climbs from the lobby to the glazed gallery under the spire, so the tower is walked
+        from the ground to its top. The plinth, portal lanterns, stone piers between glass and gilded dial read."""
+        r = loaded.ev("""(()=>{const l=lmOf('haram'),at=(x,y,z)=>l.fn(l,x,y,z);
+          const solid=(x,y,z)=>{const b=at(x,y,z);return b>0&&DEFS[b].solid};
+          const clear=(x,y,z)=>!solid(x,y,z)&&!solid(x,y+1,z);
+          const start=[0,1,70],todo=[start],seen=new Set([start.join()]);let top=1;
+          for(let i=0;i<todo.length;i++){
+            const [x,y,z]=todo[i];if(y>top)top=y;
+            for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])for(const dy of [0,1,-1]){
+              const a=x+dx,b=y+dy,c=z+dz,key=[a,b,c].join();
+              if(Math.abs(a)>96||Math.abs(c)>96||b<1||b>40||seen.has(key)||!solid(a,b-1,c)||!clear(a,b,c))continue;
+              if(dy>0&&!clear(x,b,z)||dy<0&&!clear(a,y,c))continue;
+              seen.add(key);todo.push([a,b,c]);
+            }
+          }
+          const blocked=[];
+          for(const z of [78,79,80,81])for(const x of [-1,0,1])for(const y of [1,2,3])if(solid(x,y,z))blocked.push([x,y,z]);
+          return {top,lobby:seen.has([0,1,79].join())&&seen.has([0,1,81].join()),gallery:todo.filter(p=>p[1]===29).length,blocked,
+            steps:at(6,1,79)===B.LIMEP,floor:at(0,28,86)===B.MARBLE,
+            plinth:at(8,1,86)===B.MARBLE,lanterns:at(4,2,77)===B.LANTERN&&at(-4,2,77)===B.LANTERN,
+            portal:at(3,5,78)===B.LIMEP&&at(0,7,78)===B.LIMEP,
+            glass:at(7,30,87)===B.GLASS,pier:at(7,30,92)===B.MARBLE,
+            dial:at(0,23,78)===B.GOLD,rim:at(5,23,78)===B.GOLD,crown:at(0,47,86)===B.GOLD}})()""")
+        assert r["top"] == 29 and r["gallery"] > 40, \
+            f"Expected the spiral stair to climb from the piazza to the gallery at 29, observed {r}"
+        assert r["lobby"] and not r["blocked"], f"Expected an open lobby behind the tower's door, observed {r}"
+        assert r["steps"] and r["floor"], f"Expected a stepped flight and the gallery floor at 28, observed {r}"
+        assert r["plinth"] and r["lanterns"] and r["portal"], \
+            f"Expected the plinth, the door's stone surround and its lanterns, observed {r}"
+        assert r["glass"] and r["pier"] and r["dial"] and r["rim"] and r["crown"], \
+            f"Expected stone piers between glass, the gilded dial with its rim and the crown, observed {r}"
 
     def test_landmarks_back_panel_is_compact_with_floor_aligned_gates(self, loaded):
         g = loaded
@@ -4062,12 +4233,47 @@ class TestPortals:
         })()""")
         assert r == {"domes": [True, True, True], "arcade": True, "minaret": True, "openMataf": True}
 
+    def test_only_the_haram_itself_and_its_floor_square_are_protected(self, started):
+        """The Haram's floor is one marble square 66 blocks round the Kaaba, that square and the building
+        are protected from breaking and building, and the open ground past the paving is still free."""
+        g = started
+        r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram'),sq=HARAM_SQ,
+          at=(dx,dz)=>haram(l,dx,0,dz),p=(dx,dy,dz)=>protectedLandmarkBlock(l.x+dx,l.y0+dy,l.z+dz);
+          return {sq,floor:at(sq,0),corner:at(sq,sq),beyond:at(sq+1,0),skirt:at(sq-2,-1,0),
+            floorP:p(sq,0,sq),edgeP:p(sq,1,0),matafP:p(16,1,16),saeeP:p(38,1,0),
+            apronP:p(-80,0,0),roofP:p(0,l.h,0),aboveP:p(0,l.h+1,0),beyondP:p(sq+1,1,0)}})()""")
+        marble = g.ev("B.MARBLE")
+        assert r["floor"] == marble and r["corner"] == marble and r["skirt"] == marble, \
+            f"Expected the paving to run out into a square {r['sq']} blocks round the Haram, observed {r}"
+        assert r["beyond"] == -1, f"Expected open ground past the floor square, observed {r}"
+        assert r["floorP"] and r["edgeP"] and r["matafP"] and r["saeeP"] and r["apronP"] and r["roofP"], \
+            f"Expected the Haram, its floor square and its paving to be protected, observed {r}"
+        assert not r["beyondP"] and not r["aboveP"], \
+            f"Expected the ground past the paving and the sky above the roof to stay free, observed {r}"
+        # building: the same tap is refused on the mataf and works on the ground past the paving
+        res = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram'),sq=HARAM_SQ;
+          const tryAt=(x,z)=>{forceLoad(Math.floor(x)>>4,Math.floor(z)>>4,2);__tp(x,z,0,-.7,true);updateCamera();
+            const r=playerRay(undefined,undefined),h=cast(r.o,r.d,REACH,S.sel,false);
+            if(!h)return {miss:true};
+            const c=[h.x+h.n[0],h.y+h.n[1],h.z+h.n[2]],empty=getB(c[0],c[1],c[2])===0;
+            act(undefined,undefined,2);
+            return {inside:Math.max(Math.abs(h.x-l.x),Math.abs(h.z-l.z))<=sq,empty,cell:c,placed:getB(c[0],c[1],c[2]),
+              toast:document.getElementById('toast').textContent}};
+          return {courtyard:tryAt(l.x+16.5,l.z+16.5),outside:tryAt(l.x+sq+3.5,l.z+.5)}})()""")
+        sel = g.ev("S.sel")
+        assert not res["courtyard"].get("miss") and not res["outside"].get("miss"), f"Test set-up: no block under either aim, observed {res}"
+        assert res["courtyard"]["inside"] and res["courtyard"]["empty"], f"Test set-up: expected an empty cell in the mataf, observed {res['courtyard']}"
+        assert res["courtyard"]["placed"] == 0, f"A block was placed in the mataf: {res['courtyard']}"
+        assert "protected" in res["courtyard"]["toast"], f"Expected the protection message, observed {res['courtyard']['toast']!r}"
+        assert not res["outside"]["inside"] and res["outside"]["empty"], f"Test set-up: the control aim should be past the paving: {res['outside']}"
+        assert res["outside"]["placed"] == sel, f"The same place attempt on the open ground should work: {res['outside']}"
+
     def test_tawaf_uses_slow_bot_figures_with_small_movement_variation(self, started):
         g = started
         r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');player.x=l.x+.5;player.y=l.y0+3;player.z=l.z+.5;updateCamera();
-          botN=0;haramCrowdReady=false;haramDraw();let lo=1,hi=0,ok=true,animated=0;
+          botN=0;haramCrowdReady=false;haramDraw();const bs=__blackStone();let lo=1,hi=0,ok=true,animated=0;
           for(const p of HARAM_CROWD){lo=Math.min(lo,p.sp*p.r);hi=Math.max(hi,p.sp*p.r);ok=ok&&p.fig.look===p.look;if(p.fig.ph>0)animated++}
-          return{n:HARAM_CROWD.length,lo,hi,ok,animated,body:botGeo[3],frame:botGeo[252*7+3],stone:botGeo[288*7+3]}})()""")
+          return{n:HARAM_CROWD.length,lo,hi,ok,animated,body:botGeo[3],frame:botGeo[bs.frame*7+3],stone:botGeo[bs.stone*7+3]}})()""")
         assert 200 < r["n"] < 300 and r["ok"] and r["animated"] > 0, f"Expected a sparser crowd using builder models, observed {r}"
         assert .6 < r["lo"] and r["hi"] < 1.2, f"Tawaf figures should walk slowly, observed {r}"
         assert g.ev("Math.max(...HARAM_CROWD.map(p=>p.r))") > 27
@@ -4954,8 +5160,8 @@ class TestSaee:
         assert r["crown"] == loaded.ev("B.GREEN") and r["crownEnd"] == loaded.ev("B.GREEN") and r["above"] == 0, \
             f"Expected the green crown along the roof, observed {r}"
         assert r["wideAir"] == 0 and r["wideFloor"] != 0, f"Expected a hall wide open across its floor, observed {r}"
-        assert r["kaaba"] == loaded.ev("B.STONE") and r["outside"] == 0, \
-            f"The Masaa should stand beside the Kaaba in the courtyard, observed {r}"
+        assert r["kaaba"] == loaded.ev("B.KISWAH") and r["outside"] == 0, \
+            f"The Masaa should stand beside the black Kaaba in the courtyard, observed {r}"
 
     def test_the_round_courts_hold_the_hills_of_safa_and_marwa(self, loaded):
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(lx,y,lz)=>haram(l,lx,y,lz);
@@ -5116,11 +5322,184 @@ class TestTalbiyyah:
 
 class TestHaramRecreation:
     def test_the_mataf_is_ringed_by_a_double_arcade_under_domes(self, loaded):
+        """Issue 38: the ring is two storeys at one gallery level (9) under one roof (17), not stepped bands."""
         r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const h=(x,y,z)=>haram(l,x,y,z);
-          return {walk:h(-31,5,0),pier:h(-32,3,8),arch:h(-32,4,8),opening:h(-32,2,2),cornice:h(-31,10,0),
-                  parapet:h(-31,11,0),dome:h(-48,18,3),tip:h(-48,20,0),clear:h(-48,21,0),kaaba:h(0,6,0),door:h(3,2,0)}})()""")
-        assert r["walk"] == loaded.ev("B.MARBLE") and r["cornice"] == loaded.ev("B.LIMEP"), f"Expected a raised walkway and a cornice, observed {r}"
+          return {floor:h(-31,9,0),roof:h(-31,17,0),pier:h(-30,3,8),arch:h(-30,4,8),opening:h(-30,2,2),
+                  rail:h(-30,10,2),upper:h(-30,13,2),parapet:h(-30,18,2),
+                  dome:h(-48,18,3),tip:h(-48,20,0),clear:h(-48,21,0),kaaba:h(0,6,0),door:h(3,2,0)}})()""")
+        assert r["floor"] == loaded.ev("B.LIMEP") and r["roof"] == loaded.ev("B.LIMEP"), \
+            f"Expected one gallery floor at 9 under one roof at 17, observed {r}"
         assert r["opening"] == 0 and r["pier"] != 0 and r["arch"] != 0, f"Expected piers with open arches, observed {r}"
-        assert r["parapet"] != 0, f"Expected a parapet over the arcade, observed {r}"
+        assert r["rail"] == loaded.ev("B.LATTICE") and r["parapet"] == loaded.ev("B.LATTICE") and r["upper"] == 0, \
+            f"Expected a rail along the floor's edge, open arches above it and a parapet on the roof, observed {r}"
         assert r["dome"] == loaded.ev("B.LIMEP") and r["tip"] == loaded.ev("B.GOLD") and r["clear"] == -1, f"Expected small domes on the roofs, observed {r}"
         assert r["kaaba"] == loaded.ev("B.GOLD") and r["door"] == loaded.ev("B.GOLD"), f"Expected the gold band and the gold door on the Kaaba, observed {r}"
+
+    def test_the_upper_gallery_is_one_floor_carried_on_piers_and_two_ways_up(self, loaded):
+        """Issue 38: walk from the mataf up the court stair to the gallery floor and on up the roof stair
+        to the deck, and check no slab of that floor hangs over open air with no pier or wall under it."""
+        r = loaded.ev("""(()=>{
+          const l=lmOf('haram'),at=(x,y,z)=>l.fn(l,x,y,z);
+          const solid=(x,y,z)=>{const b=at(x,y,z);return b>0&&DEFS[b].solid};
+          const clear=(x,y,z)=>!solid(x,y,z)&&!solid(x,y+1,z);
+          const start=[10,1,0],todo=[start],seen=new Set([start.join()]);
+          for(let i=0;i<todo.length;i++){
+            const [x,y,z]=todo[i];
+            for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])for(const dy of [0,1,-1]){
+              const a=x+dx,b=y+dy,c=z+dz,key=[a,b,c].join();
+              if(Math.abs(a)>56||Math.abs(c)>56||b<1||b>26||seen.has(key)||!solid(a,b-1,c)||!clear(a,b,c))continue;
+              if(dy>0&&!clear(x,b,z)||dy<0&&!clear(a,y,c))continue;
+              seen.add(key);todo.push([a,b,c]);
+            }
+          }
+          const floats=[];
+          for(let x=-52;x<=52;x++)for(let z=-52;z<=52;z++){
+            if(!solid(x,9,z))continue;
+            let sup=false;
+            for(let k=-5;k<=5&&!sup;k++)sup=solid(x+k,8,z)||solid(x,8,z+k);
+            if(!sup)floats.push([x,z]);
+          }
+          const overMataf=[];
+          for(let x=-29;x<=29;x++)for(let z=-29;z<=29;z++){
+            if(Math.abs(x)<=3&&Math.abs(z)<=3)continue;
+            if(x>=-28&&x<=-22&&z>=21&&z<=29)continue;
+            for(let y=2;y<=20;y++)if(solid(x,y,z)){overMataf.push([x,y,z]);break}
+          }
+          return {gallery:todo.filter(p=>p[1]===10).length,roof:todo.filter(p=>p[1]===18).length,
+                  deck:todo.some(p=>p[1]===18&&Math.max(Math.abs(p[0]),Math.abs(p[2]))>=40),
+                  stair:seen.has([-26,10,30].join()),floats,overMataf,
+                  stairGap:52-Math.abs(HARAM_UP.x0),rail:at(-52,18,0)===B.LATTICE&&at(-52,19,0)===B.LATTICE};
+        })()""")
+        assert r["gallery"] > 200 and r["stair"], f"Expected the walk to climb the court stair to the gallery floor, observed {r}"
+        assert r["roof"] > 200 and r["deck"], f"Expected the walk to carry on up the roof stair to the deck, observed {r}"
+        assert r["stairGap"] >= 4 and r["rail"], \
+            f"Expected the roof stair set back from the deck's edge under a two-course parapet, observed {r}"
+        assert not r["floats"], f"A gallery slab hangs with no pier or wall under it: {r['floats'][:8]}"
+        assert not r["overMataf"], f"A wall or slab stands over the open mataf: {r['overMataf'][:8]}"
+
+    def test_the_expansion_minarets_stand_on_the_floor_clear_of_the_masaa_trench(self, loaded):
+        """The four northern minarets stand on the expansion's front, north of the Masaa's court: no course of
+        them hangs over the trench that rings the court's rock, and each tower still reaches its gold finial."""
+        r = loaded.ev("""(()=>{const l=lmOf('haram'),at=(x,y,z)=>l.fn(l,x,y,z);
+          const solid=(x,y,z)=>{const b=at(x,y,z);return b>0&&DEFS[b].solid};
+          const bad=[];
+          for(const [cx,cz] of [[40,-48],[-40,-48],[40,-55],[-40,-55]])
+            for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)
+              if(solid(cx+dx,1,cz+dz)&&!solid(cx+dx,0,cz+dz))bad.push([cx+dx,cz+dz]);
+          return {bad,shaft:at(40,5,-48)!==0&&at(-40,10,-55)!==0,finial:at(40,33,-48)===B.GOLD}})()""")
+        assert not r["bad"], f"A minaret's base hangs over the Masaa's trench: {r['bad'][:8]}"
+        assert r["shaft"] and r["finial"], f"Expected the expansion minarets to stand on the expansion's front paving, observed {r}"
+
+    def test_the_haram_carries_the_thirteen_minarets_of_the_real_mosque(self, loaded):
+        """The real Haram has thirteen minarets: a pair at each of the four gates that carry one, the third
+        expansion's four on its front, and the single tower at Bab al-Safa. The model must read the same,
+        every tower's foot on the paving, and the gate whose pair is the expansion's four takes none of its own."""
+        r = loaded.ev("""(()=>{const l=lmOf('haram'),at=(x,y,z)=>l.fn(l,x,y,z);
+          const solid=(x,y,z)=>{const b=at(x,y,z);return b>0&&DEFS[b].solid};
+          const fin=[];for(let x=-96;x<=96;x++)for(let z=-96;z<=96;z++)if(at(x,35,z)===B.GOLD)fin.push([x,z]);
+          const hang=[];
+          for(const [cx,cz] of fin)for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)
+            if(solid(cx+dx,1,cz+dz)&&!solid(cx+dx,0,cz+dz))hang.push([cx+dx,cz+dz]);
+          return {n:fin.length,fin,hang,
+            south:at(8,35,52)===B.GOLD&&at(-8,35,52)===B.GOLD,
+            west:at(-52,35,-11)===B.GOLD&&at(-52,35,-27)===B.GOLD&&at(-52,35,11)===B.GOLD&&at(-52,35,27)===B.GOLD,
+            east:at(52,35,8)===B.GOLD&&at(52,35,-8)===B.GOLD,
+            safa:at(47,35,56)===B.GOLD&&at(-47,35,56)!==B.GOLD,
+            shared:at(8,35,-52)!==B.GOLD&&at(-8,35,-52)!==B.GOLD}})()""")
+        assert r["n"] == 13, f"Expected the real mosque's thirteen minarets, observed {r['n']}: {r['fin']}"
+        assert all(r[k] for k in ("south", "west", "east", "safa", "shared")), \
+            f"Expected a pair at every gate that has one, the four expansion towers and the Safa single, observed {r}"
+        assert not r["hang"], f"A minaret's foot hangs over open air: {r['hang'][:8]}"
+
+    def test_the_expansion_parapet_stands_on_the_masaa_roof_instead_of_hanging_over_it(self, loaded):
+        """Where the northern expansion's parapet rides over the Masaa's roof, it keeps a course of its own at
+        15, so no course of it hangs a block above the roof with a slit of air underneath."""
+        r = loaded.ev("""(()=>{const l=lmOf('haram'),at=(x,y,z)=>l.fn(l,x,y,z);
+          const solid=(x,y,z)=>{const b=at(x,y,z);return b>0&&DEFS[b].solid};
+          const bad=[];
+          for(let lx=-42;lx<=42;lx++)for(let lz=-44;lz<=-30;lz++){
+            if(!(Math.abs(lx)>=39||(lz===-30&&Math.abs(lx)>=34)))continue;
+            for(const y of [16,17,18,19])if(solid(lx,y,lz)&&!solid(lx,y-1,lz))bad.push([lx,y,lz])}
+          return {bad,sill:at(40,15,-30)===B.LIMEP&&at(-40,15,-36)===B.LIMEP,roof:at(40,14,-20)===B.LIMEP,
+                  parapet:at(40,18,-30)===B.ARCH&&at(41,19,-52)===B.ARCH}})()""")
+        assert not r["bad"], f"A course of the expansion's parapet hangs over the Masaa's roof: {r['bad'][:8]}"
+        assert r["sill"] and r["roof"] and r["parapet"], \
+            f"Expected the expansion parapet to stand on a course at 15 over the Masaa's roof at 14, with its arch top intact, observed {r}"
+
+    def test_the_haram_has_no_course_hanging_over_open_air_where_its_parts_meet(self, loaded):
+        """The west gallery's roof stops at the expansion's front wall instead of reaching a row into it, the
+        expansion's walls reach their paving, and the expansion's front band is one wall up to its roof: no
+        course of the Haram hangs over open air where the two buildings meet."""
+        r = loaded.ev("""(()=>{const l=lmOf('haram'),at=(x,y,z)=>l.fn(l,x,y,z);
+          const solid=(x,y,z)=>{const b=at(x,y,z);return b>0&&DEFS[b].solid};
+          const hang=[],baseGap=[],bandGap=[],screenGap=[];
+          for(let lx=-42;lx<=-29;lx++)for(let lz=-44;lz<=-31;lz++)
+            for(let y=16;y<=19;y++)if(solid(lx,y,lz)&&!solid(lx,y-1,lz))hang.push([lx,y,lz]);
+          for(let lx=-42;lx<=42;lx++)for(let lz=-53;lz<=-29;lz++){
+            if(!(Math.abs(lx)>=40||lz===-52||lz===-30))continue;
+            for(const y of [2,3])if(solid(lx,y,lz)&&!solid(lx,y-1,lz))baseGap.push([lx,y,lz])}
+          for(let lx=-33;lx<=33;lx++)for(let lz=-33;lz<=-30;lz++){
+            const m=Math.max(Math.abs(lx),Math.abs(lz));
+            if(m<30||m>33)continue;
+            if(solid(lx,17,lz)&&!solid(lx,16,lz))bandGap.push([lx,lz])}
+          for(let lx=-52;lx<=52;lx++)for(let lz=-52;lz<=52;lz++){
+            if(Math.max(Math.abs(lx),Math.abs(lz))!==52)continue;
+            if(solid(lx,3,lz)&&!solid(lx,2,lz))screenGap.push([lx,lz])}
+          return {hang,baseGap,bandGap,screenGap,
+                  arm:!solid(-36,17,-31)&&!solid(-38,9,-31)&&at(-48,17,-31)===B.LIMEP&&at(-36,17,-29)===B.LIMEP,
+                  band:at(-31,16,-32)===B.MARBLE&&!solid(-31,19,-32),
+                  wall:at(-36,3,-30)===B.MARBLE&&at(-36,2,-30)===B.LIMEP&&at(-20,1,-52)===B.MARBLE,
+                  screen:at(52,2,-20)===B.LATTICE&&!solid(52,1,0)}})()""")
+        assert not r["hang"], f"A course hangs over open air where the gallery meets the expansion: {r['hang'][:8]}"
+        assert not r["baseGap"], f"A course of the expansion's walls hangs above its paving: {r['baseGap'][:8]}"
+        assert not r["bandGap"], f"A course of the expansion's front band stands over open air: {r['bandGap'][:8]}"
+        assert not r["screenGap"], f"A bay of the Haram's outer wall hangs above the paving: {r['screenGap'][:8]}"
+        assert all(r[k] for k in ("arm", "band", "wall", "screen")), \
+            f"Expected the gallery's roof to stop at the expansion, the band to be one wall and the outer screen to reach the paving, observed {r}"
+
+    def test_every_gate_is_a_level_walkthrough_and_the_neighbours_stand_back(self, loaded):
+        """Issue 37: each of the five gates is one wide, tall, level walk-through to the mataf, the floor
+        square sits flush with the ground, and the clock tower and the Grand Mosque keep their distance."""
+        r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram'),sq=HARAM_SQ,
+          solid=(x,y,z)=>{const b=haram(l,x-l.x,y-l.y0,z-l.z);return b>=0?b:(y<=groundTop(x,z)?1:-1)},
+          gates=HARAM_GATES.map(([name,nx,nz,depth,center])=>{
+            let blocked=0,noFloor=0;
+            for(let k=depth+5;k>=4;k--)for(const a of [-1,0,1]){
+              const x=Math.floor(l.x+nx*k+(nx?0:center+a)+.5),z=Math.floor(l.z+nz*k+(nz?0:center+a)+.5);
+              for(let y=1;y<=3;y++)if(solid(x,l.y0+y,z)>0)blocked++;
+              if(solid(x,l.y0,z)<0)noFloor++}
+            const px=Math.floor(l.x+nx*(depth+5)+(nx?0:center)+.5),pz=Math.floor(l.z+nz*(depth+5)+(nz?0:center)+.5);
+            return{name,blocked,noFloor,approach:groundTop(px,pz)}}),
+          flush=[];
+          for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])for(let k=sq+2;k<=sq+9;k++){
+            const h=groundTop(Math.floor(l.x+dx*k),Math.floor(l.z+dz*k));
+            if(h!==l.y0)flush.push([dx*k,dz*k,h])}
+          const gaps=fixedList().filter(q=>q.t==='mosque'&&q.id<100).map(q=>Math.hypot(
+            Math.max(Math.abs(q.x-l.x)-q.ex-l.ex,0),Math.max(Math.abs(q.z-l.z)-q.ez-l.ez,0)));
+          return{gates,flush,y0:l.y0,mosqueGap:Math.min.apply(null,gaps),
+            towers:HARAM_TOWERS.map(([x,z,w,d])=>({front:Math.abs(z)-d,side:Math.abs(x)+w,sq}))}})()""")
+        assert all(g["blocked"] == 0 for g in r["gates"]), f"A gate lane is blocked: {r['gates']}"
+        assert all(g["noFloor"] == 0 for g in r["gates"]), f"A gate lane has no floor: {r['gates']}"
+        assert all(g["approach"] == r["y0"] for g in r["gates"]), \
+            f"Every gate's approach must be at the Haram's floor level {r['y0']}: {r['gates']}"
+        assert not r["flush"], f"The ground beside the floor square must stay at the floor: {r['flush']}"
+        # the Haram's box now reaches south to the clock tower (ez 96), so the Grand Mosque keeps 31 blocks of
+        # clear ground rather than the 50 it had while the box stopped at 75
+        assert r["mosqueGap"] >= 24, f"The Grand Mosque should keep clear ground from the Haram, observed {r['mosqueGap']}"
+        assert all(t["front"] >= t["sq"] + 12 and t["side"] <= t["sq"] for t in r["towers"]), \
+            f"The clock tower should stand off the paving, across the piazza from the gate: {r['towers']}"
+
+    def test_the_kaaba_is_black_with_a_black_stone_in_a_silver_case(self, loaded):
+        r = loaded.ev("""(()=>{const l=fixedList().find(q=>q.t==='haram');const col=GHOST_COL[B.KISWAH],bc=GHOST_COL[B.KISWAHB];
+          return {side:haram(l,-3,2,0),top:haram(l,0,8,0),band:haram(l,0,6,0),door:haram(l,3,2,0),
+                  base:haram(l,-3,1,0),baseFront:haram(l,0,1,3),baseCol:bc,
+                  black:Math.max(col[0],col[1],col[2])}})()""")
+        assert r["side"] == loaded.ev("B.KISWAH") and r["top"] == loaded.ev("B.KISWAH"), \
+            f"Expected the Kaaba's walls and roof to be the black kiswah, observed {r}"
+        assert r["band"] == loaded.ev("B.GOLD") and r["door"] == loaded.ev("B.GOLD"), \
+            f"Expected the gold band and gold door to stay on the black Kaaba, observed {r}"
+        assert r["base"] == loaded.ev("B.KISWAHB") and r["baseFront"] == loaded.ev("B.KISWAHB"), \
+            f"Expected the gold base band to wrap the whole Kaaba, observed {r}"
+        assert r["baseCol"][0] > .55 and r["baseCol"][0] > r["baseCol"][2] * 1.4, \
+            f"Expected the base band to be gold, observed {r}"
+        assert r["black"] < .12, f"Expected a near-black kiswah, observed {r}"

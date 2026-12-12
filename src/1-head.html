@@ -36,6 +36,9 @@ svg.i.s{fill:none;stroke:currentColor;stroke-width:7;stroke-linecap:round;stroke
 #mgHint{position:absolute;left:50%;bottom:calc(var(--sb) + 94px);transform:translateX(-50%);display:none;background:rgba(8,61,68,.9);color:#fff;border:2px solid var(--gold);border-radius:5px;padding:7px 12px;font-weight:800;font-size:14px;z-index:5;pointer-events:none;white-space:nowrap}#mgHint.on{display:block}
 #hud{position:absolute;left:0;top:0;right:0;padding:calc(var(--st) + 8px) calc(var(--sr) + 10px) 0 calc(var(--sl) + 10px);pointer-events:none;display:flex;flex-direction:column;gap:8px;align-items:center}
 #hud button,#hud .chip,#hud #drawer{pointer-events:auto}
+#xyz{position:absolute;right:calc(var(--sr) + 10px);top:calc(var(--st) + 10px);display:none;padding:4px 8px;border:1px solid #aa9570;border-radius:5px;background:#26251dec;color:#fff8e8;font:700 12px/1.35 ui-monospace,Menlo,Consolas,monospace;white-space:pre;pointer-events:none;z-index:6}
+.desk #xyz.on{display:block}
+@media (max-width:640px){#xyz.on{display:none!important}}
 #prayerHud{pointer-events:none;max-width:100%;padding:4px 8px;color:#fff8e8;background:#26251dec;font-size:13px;text-align:center;border:1px solid #aa9570}
 #prayerHud.urgent{color:#ffe1a1;background:#542c21}#prayerBar{width:100%;height:8px;accent-color:#63bb82}
 #map{position:absolute;left:calc(var(--sl) + 10px);top:calc(var(--st) + 8px);width:122px;height:100px;padding:4px;z-index:4;display:flex;align-items:center;justify-content:center}
@@ -349,6 +352,7 @@ body.touch #con{bottom:calc(var(--sb) + 226px)}
 <div id="cross"></div>
 <div id="mgHint">Aim with mouse · Hold left click: fire · Right click: leave</div>
 <div id="tags"></div>
+<div id="xyz" aria-hidden="true"></div>
 <dialog id="worldMap" aria-labelledby="mapTitle"><header><h2 id="mapTitle">World map</h2><button class="btn alt sm" id="mapClose" autofocus>Close map</button></header>
 <div class="mapLayout"><div id="mapChart"><canvas id="worldCanvas" width="384" height="384" aria-label="Terrain and player position"></canvas><div id="mapPins"></div><span class="mapNorth" aria-hidden="true">↑ N</span></div><div id="mapPlaces" aria-label="Travel destinations"></div></div></dialog>
 <div id="hud">

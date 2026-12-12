@@ -27,7 +27,7 @@ More are in `docs/screenshots/`: the museum atrium, builder close-up, swimming, 
 - The Museum of Islamic Heritage: 26 exhibits on four floors, and a passport that is stamped for each exhibit.
 - Six builder friends. Each has a trade. They build structures and tidy up older ones.
 - Build together: join a builder friend and help finish a structure.
-- Swimming in lakes, with a "Swim to shore" helper.
+- Swimming in lakes: you sink when you enter water, hold Jump (Space) to swim up and let go to sink again, with a "Swim to shore" helper.
 - Signposts all over the map. One stands right next to the start and lists the main attractions (the lake, Grand Mosque, museum, Charbagh Garden and the Open Air Prison), so you see them in the first view. Walk up to any other and it lists the three nearest places (mosques, the museum, gardens, the lake, the Open Air Prison, ...) with distances and arrows that turn with your view.
 - Stargate portals: three gates stand around the start (to the Museum of Islamic Heritage, the Grand Mosque and the Open Air Prison), and each place has a gate back. Walk into the shimmering horizon: the chevrons lock, the horizon bursts, a warp tunnel flashes past with synthesised sound, and you step out at the other gate.
 - Quests: the map-pin button lists quests (Mosque Visit, Museum Visit, Save the Muslims from Drone Attacks in the Open Air Prison, Garden Walk, Lake Swim, Caravanserai Visit). Tap one to fly there. Finishing a quest the first time gives 2 stars.

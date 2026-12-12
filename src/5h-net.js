@@ -94,7 +94,7 @@ function editorCommand(args){
  const x=Number(match[1]),y=Number(match[2]),z=Number(match[3]),name=match[4].toLowerCase();
  const b=[B.AIR,...HOTBAR_IDS].find(id=>String(id)===name||DEFS[id].name.toLowerCase()===name);
  if(!inb(x,y,z)||y===0||y>=H-1||b===undefined){conLog('Use valid world coordinates and a block name from the inventory.','er');return}
- if(protectedLandmarkBlock(x,y,z)||portalPad(x,z,0)||machinePostBlock(x,y,z)||liftProtected(x,y,z)||
+ if(protectedLandmarkBlock(x,y,z)||portalPad(x,z,0)||machinePostBlock(x,y,z)||liftProtected(x,y,z)||chestBeamCell(x,y,z)||
     DEFS[b].solid&&overlapsPlayer(x,y,z)){conLog('That cell is protected or occupied.','er');return}
  if(setBlock(x,y,z,b,0))conLog(DEFS[b].name+' at '+[x,y,z].join(', ')+' updated.');
 }

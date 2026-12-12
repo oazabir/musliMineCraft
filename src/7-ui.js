@@ -33,6 +33,15 @@ function confetti(){
   $('app').appendChild(d);setTimeout(()=>d.remove(),3200)}
 }
 function updateHud(){$('starN').textContent=S.stars;$('rank').textContent=rankOf(S.stars)}
+/* the corner readout: the block the player stands in, so a problem can be reported by its coordinates */
+const xyzEl=$('xyz');let xyzTxt='';
+function xyzTick(){
+ if(!xyzEl)return;
+ if(!playing||touchMode){if(xyzEl.classList.contains('on'))xyzEl.classList.remove('on');return}
+ const t='x: '+Math.floor(player.x)+'  y: '+Math.floor(player.y)+'  z: '+Math.floor(player.z);
+ if(t!==xyzTxt){xyzTxt=t;xyzEl.textContent=t}
+ if(!xyzEl.classList.contains('on'))xyzEl.classList.add('on');
+}
 const mapDialog=$('worldMap'),mapCtx=$('mapCanvas').getContext('2d'),worldCtx=$('worldCanvas').getContext('2d');
 let mapTerrain=null,mapT=-1000;
 const mapPins=[];
@@ -310,6 +319,7 @@ function resetAll(){
 function settingsPanel(){
  modal(`<h2>Settings</h2>
   <div class="row"><button class="btn alt" data-a="snd">Sound: ${S.settings.sound?'On':'Off'}</button><button class="btn alt" data-a="gfx">Graphics: ${S.settings.gfx==='auto'?'Auto':S.settings.gfx==='low'?'Low':'High'}</button></div>
+  <div class="row"><button class="btn alt" data-a="hz">Horizon: ${S.settings.horizon==='auto'?'Auto':S.settings.horizon==='low'?'Low':S.settings.horizon==='medium'?'Medium':'High'}</button></div>
   <div class="row"><button class="btn alt sm" data-a="m">-</button><span>Look speed: <b>${S.settings.sens}</b></span><button class="btn alt sm" data-a="p">+</button></div>
   <div class="row"><button class="btn alt" data-a="con">Console</button><button class="btn alt sm" data-a="reset">Reset world</button><button class="btn" data-a="ok">Close</button></div>`,
   p=>{
@@ -317,6 +327,7 @@ function settingsPanel(){
    p.querySelector('[data-a=con]').onclick=()=>{closeModal();conOpen(true)};
    p.querySelector('[data-a=snd]').onclick=()=>{S.settings.sound=!S.settings.sound;queueSave();again()};
    p.querySelector('[data-a=gfx]').onclick=()=>{S.settings.gfx=S.settings.gfx==='auto'?'low':S.settings.gfx==='low'?'high':'auto';applyGfx();queueSave();again()};
+   p.querySelector('[data-a=hz]').onclick=()=>{const o=['auto','low','medium','high'];S.settings.horizon=o[(o.indexOf(S.settings.horizon)+1)%o.length];applyGfx();queueSave();again()};
    p.querySelector('[data-a=m]').onclick=()=>{S.settings.sens=Math.max(1,S.settings.sens-1);queueSave();again()};
    p.querySelector('[data-a=p]').onclick=()=>{S.settings.sens=Math.min(6,S.settings.sens+1);queueSave();again()};
    p.querySelector('[data-a=reset]').onclick=()=>{closeModal();confirmReset(settingsPanel)};
@@ -382,6 +393,8 @@ function act(px,py,button){
  if(!blockAvailable(S.sel)){toast('That block is locked.');return}
  const x=hit.x+(hit.ghost?0:hit.n[0]),y=hit.y+(hit.ghost?0:hit.n[1]),z=hit.z+(hit.ghost?0:hit.n[2]);
  if(liftProtected(x,y,z)){toast('Keep the elevator clear.');return}
+ if(chestBeamCell(x,y,z)){toast('Keep the beacon light clear.');return}
+ if(protectedLandmarkBlock(x,y,z)){toast('This landmark or post is protected.');return}
  const cur=getB(x,y,z);
  if(!inb(x,y,z)||y<1||!chunkAt(x>>4,z>>4)||(cur&&cur!==B.WATER&&DEFS[cur].kind!=='x')||(DEFS[S.sel].solid&&overlapsPlayer(x,y,z)))return;
  setBlock(x,y,z,S.sel,0);sfx.place();
@@ -539,33 +552,77 @@ function loadStep(now){
 }
 function applyGfx(){
  const g=E2E_FAST?'low':S.settings.gfx;
- if(g==='low'){RAD=3;dprCur=1}else if(g==='high'){RAD=7;dprCur=1.5}else{RAD=3;dprCur=1}
+ if(g==='low'){RAD=3;dprCur=1}else if(g==='high'){RAD=7;dprCur=1.5}else{RAD=hzStart();dprCur=1}
+ RAD=Math.min(RAD,hzCap());
  if(LD.phase==='chunks')RAD=2;
  resize();
 }
-let emaDt=.02,adaptT=0,goodT=0,lastUnload=0,adaptClock=0,adaptChg=-99,adaptDown=-99,busyFrame=false;
-/* adaptive quality with hysteresis: frames that generated or meshed chunks are not measured,
-   10 s must pass after any change, and 30 s after a decrease before going up again */
+/* ---- dynamic horizon: one probe at load picks the tier, then a rolling window of frame time and draw-call
+   cost steers the chunk radius with hysteresis, a cooldown and the manual cap from Settings ---- */
+const HZ_TIER={low:{start:3,max:4},medium:{start:4,max:6},high:{start:6,max:7}};
+const HZ_CAP={low:3,medium:5,high:7};
+const HZ_WIN=2,HZ_COOL=8,HZ_UP_COOL=20,HZ_BAD=2,HZ_GOOD=3,HZ_TARGET=.03;
+const HZ={tier:'medium',gpu:'',mem:0,mobile:false,probed:false,measured:false,probe:'',
+ win:[],avg:.02,callAvg:0,last:-99,down:-99,bad:0,good:0,frozen:false};
+function probeDevice(){
+ if(HZ.probed)return HZ;
+ HZ.probed=true;HZ.mem=Math.max(0,+(navigator.deviceMemory||0));
+ HZ.mobile=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches)||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'');
+ let r='';try{const d=gl&&gl.getExtension('WEBGL_debug_renderer_info');if(d)r=String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL)||'')}catch(e){r=''}
+ HZ.gpu=r.toLowerCase();
+ const soft=/swiftshader|llvmpipe|software|basic render|videocore|video core/.test(HZ.gpu);
+ if(soft||HZ.mem&&HZ.mem<=2||/mali-4|mali-t[0-7]|adreno \(tm\) [3-5]|powervr sgx/.test(HZ.gpu))HZ.tier='low';
+ else if(!HZ.mobile&&(HZ.mem>=8||/rtx|geforce|radeon|apple m[1-9]|iris/.test(HZ.gpu)))HZ.tier='high';
+ HZ.probe=soft?'software':HZ.tier;
+ return HZ;
+}
+function hzStart(){return HZ_TIER[HZ.tier].start}
+function hzCap(){return HZ_CAP[S.settings.horizon]||7}
+function hzMaxR(){return Math.min(HZ_TIER[HZ.tier].max,hzCap())}
+function hzBudget(){return HZ.tier==='low'?90:HZ.tier==='high'?320:190}
+function hzPush(t,dt,calls){
+ if(HZ.frozen)return;
+ HZ.win.push({t,dt,calls});
+ while(HZ.win.length&&t-HZ.win[0].t>HZ_WIN)HZ.win.shift();
+}
+function hzWindow(){let d=0,c=0;for(const s of HZ.win){d+=s.dt;c+=s.calls}return[d/HZ.win.length,c/HZ.win.length]}
+function hzDecide(now){
+ if(HZ.frozen||!playing||S.settings.gfx!=='auto'||HZ.win.length<30||now-HZ.win[0].t<HZ_WIN*.9)return;
+ const w=hzWindow();HZ.avg=w[0];HZ.callAvg=w[1];HZ.win.length=0;
+ if(RAD>hzCap())RAD=hzCap();
+ if(!HZ.measured){HZ.measured=true;
+  if(HZ.avg>.042)HZ.tier='low';else if(HZ.avg<.016&&!HZ.mobile)HZ.tier='high';
+  const st=Math.min(hzStart(),hzCap());
+  if(st<RAD){RAD=st;HZ.down=HZ.last=now}
+  else if(st>RAD){RAD=st;HZ.last=now}
+  HZ.bad=HZ.good=0;return
+ }
+ if(now-HZ.last<HZ_COOL)return;
+ const over=HZ.avg>HZ_TARGET*1.2,budget=hzBudget(),head=HZ.avg<HZ_TARGET*.7&&HZ.callAvg<budget*.8;
+ if(over&&(HZ.callAvg>budget*.9||HZ.avg>HZ_TARGET*1.75)){
+  if(++HZ.bad<HZ_BAD)return;
+  HZ.bad=0;
+  if(RAD>3)RAD--;
+  else if(dprCur>1.01){dprCur=Math.max(1,dprCur-.25);resize()}
+  else return;
+  HZ.last=HZ.down=now;HZ.good=0;
+ }else if(head){
+  HZ.bad=0;
+  if(now-HZ.down<HZ_UP_COOL||++HZ.good<HZ_GOOD)return;
+  HZ.good=0;
+  if(RAD<hzMaxR())RAD++;
+  else if(dprCur<1.49){dprCur=Math.min(1.5,dprCur+.25);resize()}
+  else return;
+  HZ.last=now;
+ }else HZ.bad=HZ.good=0;
+}
+let emaDt=.02,lastUnload=0,adaptClock=0,busyFrame=false;
 function adapt(dt){
  if(!playing||curModal||player.hold)return;
  adaptClock+=dt;
- if(!busyFrame)emaDt+=(dt-emaDt)*.1;
- adaptT+=dt;
- if(adaptT<2.5||S.settings.gfx!=='auto')return;adaptT=0;
- if(adaptClock-adaptChg<10)return;
- if(emaDt>.03){goodT=0;
-  let ch=false;
-  if(dprCur>1.01){dprCur=Math.max(1,dprCur-.25);resize();ch=true}else if(RAD>(W.on&&!playing?4:3)){RAD--;ch=true}
-  if(ch){adaptChg=adaptDown=adaptClock}
- }
- else if(emaDt<.02){
-  if(++goodT>=3&&adaptClock-adaptDown>=30){goodT=0;
-   let ch=false;
-   if(RAD<7){RAD++;ch=true}else if(dprCur<1.49){dprCur=Math.min(1.5,dprCur+.25);resize();ch=true}
-   if(ch)adaptChg=adaptClock;
-  }
- }
- else goodT=0;
+ if(!busyFrame){emaDt+=(dt-emaDt)*.1;hzPush(adaptClock,dt,drawCalls)}
+ else hzPush(adaptClock,emaDt,drawCalls);
+ hzDecide(adaptClock);
 }
 let last=0,activeSec=0,clockText='',uwOn=false,hoKind=0;
 function uiWater(){
@@ -683,6 +740,7 @@ function frame(now){
   if(r){const h=cast(r.o,r.d,REACH,0,S.mode==='break'?2:true);if(h)hitView=h}
  }
  $('cross').classList.toggle('on',playing&&locked());
+ xyzTick();
  render(now);adapt(dt);
 }
 function fatal(msg){
@@ -691,7 +749,7 @@ function fatal(msg){
 function boot(){
  const steps=[
   ['Painting the blocks',.05,()=>{setTouch(window.matchMedia('(pointer: coarse)').matches);hudLayout();buildAtlas()}],
-  ['Preparing the graphics',.12,()=>{initGL();resize()}],
+  ['Preparing the graphics',.12,()=>{initGL();probeDevice();resize()}],
   ['Opening your world',.16,()=>{
    bootSpawn();storeInit();SV.dayKeep=dayT;
    if(LD.phase!=='chunks'){LD.phase='chunks';}
@@ -741,5 +799,11 @@ window.__cam=(x,y,z,yaw,pitch)=>{forceLoad(Math.floor(x/16),Math.floor(z/16),3);
 window.__sil=()=>{silBuild(player.x,player.z);return{tris:SIL.n/3,drawCalls:1,list:SIL.list.map(e=>({id:e.l.id,t:e.l.t,v:e.l.v,o:e.l.o,x:e.l.x,z:e.l.z,y0:e.l.y0,ex:e.l.ex,ez:e.l.ez,a:e.a,tg:e.t,lod:e.lod,boxes:e.boxes,peaks:e.peaks,loaded:silLoaded(e.l)}))}};
 window.__wset=t=>{W.t=t;W.snap=1;welcomeCam(0);if(WM.ready)menuAnim()};
 window.__wm=()=>({period:WP,ready:WM.ready,t:W.t,on:W.on&&!playing,act:WM.act.map(a=>({i:a.i,x:a.x,y:a.y,z:a.z,work:a.work,k:a.k})),str:WM.st.map(s=>({x:s.x,y:s.y,z:s.z,n:s.n,N:s.N})),mq:{dome:[907,44.5,995],mins:[[900,53.5,984],[900,53.5,1006],[928,53.5,984],[928,53.5,1006]],mid:[910,28,995]}});
+window.__hz=()=>({tier:HZ.tier,start:hzStart(),max:hzMaxR(),cap:hzCap(),setting:S.settings.horizon,rad:RAD,fog:farFog,target:Math.max(36,RAD*16-6),avg:HZ.avg,draw:HZ.callAvg,win:HZ.win.length,measured:HZ.measured,probed:HZ.probed,mobile:HZ.mobile,mem:HZ.mem,gpu:HZ.gpu,probe:HZ.probe,frozen:HZ.frozen,gfx:S.settings.gfx});
+window.__hzAt=r=>{RAD=Math.min(clamp(Math.round(r),3,7),hzCap());HZ.measured=true;HZ.last=HZ.down=-99;HZ.bad=HZ.good=0;HZ.win.length=0;return __hz()};
+window.__hzHold=on=>{HZ.frozen=!!on;return __hz()};
+window.__hzSim=(ms,calls,sec)=>{if(HZ.frozen)return __hz();const n=Math.max(30,Math.round((sec||HZ_WIN)*60));
+ for(let i=0;i<n;i++){adaptClock+=1/60;hzPush(adaptClock,ms/1000,calls)}
+ hzDecide(adaptClock);return __hz()};
 window.__ready=()=>LD.phase==='ready'||playing;
 requestAnimationFrame(()=>setTimeout(boot,0));

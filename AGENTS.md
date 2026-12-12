@@ -84,3 +84,37 @@ GAME_URL=https://... pytest -k Startup   # test a deployed build
 - Don't add network calls, remote assets or tracking.
 - Don't break the embedding API, save format or `__*` test hooks without updating docs and tests.
 - Don't swallow errors to make tests pass; tests treat console errors as failures.
+
+## Testing & verification: minimum system resources
+
+These rules exist because test runs were saturating the developer's PC's CPU and forcing a restart.
+Follow them for every test, build check, e2e run and browser automation. When in doubt, be lighter.
+
+### Non-negotiable
+1. **One test process at a time.** Never run two suites, two browsers, or a suite plus a dev server
+   with a file watcher at once. Wait for the previous run to exit (and its processes to die) first.
+2. **Run everything at the lowest CPU priority.** On Windows use `start /LOW /B /WAIT <command>`
+   (or PowerShell `Start-Process -Wait` with BelowNormal priority). On POSIX: `nice -n 19 ionice -c 3 <command>`.
+3. **Bounded parallelism.** Playwright: `workers: 1`, `fullyParallel: false`. Jest/Vitest:
+   `--maxWorkers=2` (1 for e2e). No `--shard` fan-out on a local machine.
+4. **Headless only, one browser context at a time.** Chrome/Chromium headless with
+   `--disable-gpu --disable-dev-shm-usage --disable-extensions --no-first-run --no-default-browser-check --js-flags=--max-old-space-size=1024`.
+   Close the browser in a `finally`. Never leave a headless Chrome or chromedriver process behind.
+5. **Time-box every run.** Hard timeout per suite (default 10 min; 15 min for a full e2e). On timeout,
+   kill the tree and report the timeout as the result, do not retry more than once.
+6. **Log to a file, not the console.** Redirect output to `tmp/logs/<name>.log` and read the tail.
+7. **No busy loops, no polling faster than 250 ms**, no `--repeat-each`, no retry storms. `retries: 1` max.
+8. **No screenshot/video/trace capture unless the step needs it.** If needed: `screenshot: only-on-failure`,
+   `video: off`, `trace: off`. One screenshot at 1440x900, not a burst.
+9. **Stop what you started.** Kill dev servers, watchers, mock servers and browsers at the end of the run
+   and free the ports. Leave the machine as you found it.
+10. **No watch-mode, no HMR dev server and no file watcher during a test run.**
+
+### Before you start a heavy run
+- Say in one line what you are about to run and roughly how long it should take.
+- Check the machine is not already busy; if another agent or process is running tests, wait.
+- Prefer the smallest check that proves the change: one unit test or one Playwright file over the whole
+  suite. Run the full suite once, at the end, never in a loop.
+
+### Reporting
+Say what you ran, how long it took, the result, and confirm no processes or ports were left behind.

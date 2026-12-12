@@ -2,7 +2,7 @@
 const canvas=$('gl');
 let gl=null;
 try{gl=canvas.getContext('webgl',{antialias:false,alpha:false,powerPreference:'high-performance'})||canvas.getContext('experimental-webgl')}catch(e){gl=null}
-let progT,progS,progC,progH,atlasTex,quadBuf,hitBuf,idxBuf,botBuf,silBuf,vw=1,vh=1,aspect=1,fovY=1.1,dprCur=1.25,farFog=60,fovBase=1.1,fovKick=0;
+let progT,progS,progC,progH,atlasTex,quadBuf,hitBuf,idxBuf,botBuf,silBuf,vw=1,vh=1,aspect=1,fovY=1.1,dprCur=1.25,farFog=60,fovBase=1.1,fovKick=0,drawCalls=0,hzFogT=0;
 const cam={e:[0,0,0],fw:[0,0,-1],rt:[1,0,0],up:[0,1,0],tx:1,ty:1};
 const PROJ=new Float32Array(16),VIEW=new Float32Array(16),VP=new Float32Array(16),PROJS=new Float32Array(16),VPS=new Float32Array(16),ambU=new Float32Array(3);
 function program(vs,fs,attrs){
@@ -145,7 +145,7 @@ function drawColor(o,mode,alpha,fa){
  if(!o||!o.n)return;
  gl.bindBuffer(gl.ARRAY_BUFFER,o.b);
  gl.vertexAttribPointer(0,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(1,4,gl.FLOAT,false,28,12);
- gl.uniform1f(progC.u.u_a,alpha);gl.uniform1f(progC.u.u_fa,fa||0);gl.drawArrays(mode,0,o.n);
+ gl.uniform1f(progC.u.u_a,alpha);gl.uniform1f(progC.u.u_fa,fa||0);drawCalls++;gl.drawArrays(mode,0,o.n);
 }
 const JTINT=[.45,.85,1];
 function ghostGeo(cells,tint){
@@ -177,7 +177,10 @@ function rebuildBeams(){
  const a=beamArr,g=[1,.86,.4];a.length=0;
  for(let i=0;i<loaded.length;i++){const ch=loaded[i];for(let k=0;k<ch.chests.length;k++){const c=ch.chests[k];
   if(ch.v[(c[1]<<8)|((c[2]&15)<<4)|(c[0]&15)]!==B.CHEST)continue;
-  const x=c[0]+.5,z=c[2]+.5,y0=c[1]+1,y1=y0+22,w=.4;
+  const x=c[0]+.5,z=c[2]+.5,y0=c[1]+1;let y1=y0+BEAM_H;
+  for(let y=y0;y<y1;y++){const b=getB(c[0],y,c[2]);if(b&&b!==B.WATER){y1=y;break}}
+  if(y1<=y0)continue;
+  const w=.4;
   beamQuad(a,[x-w,y0,z],[x+w,y0,z],[x+w,y1,z],[x-w,y1,z],g);
   beamQuad(a,[x,y0,z-w],[x,y0,z+w],[x,y1,z+w],[x,y1,z-w],g);
  }}
@@ -219,7 +222,7 @@ function silDraw(time){
  gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);
  gl.vertexAttribPointer(0,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(1,4,gl.FLOAT,false,28,12);
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
- gl.depthMask(false);gl.drawArrays(gl.TRIANGLES,0,SIL.n);gl.depthMask(true);
+ gl.depthMask(false);drawCalls++;gl.drawArrays(gl.TRIANGLES,0,SIL.n);gl.depthMask(true);
  gl.disable(gl.BLEND);
 }
 /* The tall skyline uses static meshes and the same depth buffer as terrain. */
@@ -323,6 +326,7 @@ function drawUpperTowers(){
  gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.CULL_FACE);
 }
 function render(time){
+ const fdt=hzFogT?Math.min(.1,Math.max(0,(time-hzFogT)/1000)):.016;hzFogT=time;drawCalls=0;
  updateCamera();
  for(let c=0;c<3;c++){hzV[c]=sky.hz[c]/255;zenV[c]=sky.zen[c]/255}
  gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(true);
@@ -332,13 +336,17 @@ function render(time){
  gl.uniform3fv(s.u_eye,cam.e);
  gl.uniform3fv(s.u_hz,hzV);gl.uniform3fv(s.u_zen,zenV);gl.uniform3fv(s.u_sun,sky.sun);gl.uniform2f(s.u_ck,ckT,menuK);
  gl.bindBuffer(gl.ARRAY_BUFFER,quadBuf);gl.enableVertexAttribArray(0);gl.disableVertexAttribArray(1);
- gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);
+ gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);drawCalls++;gl.drawArrays(gl.TRIANGLES,0,3);
  gl.enable(gl.DEPTH_TEST);
  silDraw(time);
  gl.useProgram(progT.p);const u=progT.u;
  const fb=Math.max(36,RAD*16-6),fT=fovBase+fovKick+(aspect<1?.2:0)*menuK;
  if(Math.abs(fT-fovY)>.0005){fovY=fT;setProj()}
- farFog=fb+(150-fb)*menuK;const nearU=fb*.38+(78-fb*.38)*menuK;
+ /* the horizon eases to its new distance, so a larger ring fades in through the fog instead of popping */
+ const fogGoal=Math.max(36,fb+(150-fb)*menuK);
+ if(menuK>.5)farFog=fogGoal;
+ else{const fd=fogGoal-farFog;farFog=Math.abs(fd)<.4?fogGoal:farFog+Math.sign(fd)*Math.min(Math.abs(fd),(fd>0?10:30)*fdt)}
+ const nearU=farFog*.38+(78-farFog*.38)*menuK;
  gl.uniformMatrix4fv(u.u_vp,false,VP);gl.uniform3fv(u.u_cam,cam.e);gl.uniform3fv(u.u_fog,hzV);for(let c=0;c<3;c++)ambU[c]=sky.amb[c]+(1-sky.amb[c])*.8*museumLit;gl.uniform3fv(u.u_amb,ambU);
  gl.uniform1f(u.u_near,nearU);gl.uniform1f(u.u_far,farFog);gl.uniform2f(u.u_ck,ckT,menuK);gl.bindTexture(gl.TEXTURE_2D,atlasTex);gl.uniform1i(u.u_tex,0);
  gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);
@@ -373,7 +381,7 @@ function render(time){
    gl.bindBuffer(gl.ARRAY_BUFFER,c.buf[pass]);
    gl.vertexAttribPointer(0,4,gl.SHORT,false,12,0);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,12,8);
    gl.uniform2f(u.u_off,c.cx*16,c.cz*16);
-   gl.drawElements(gl.TRIANGLES,c.cnt[pass]/4*6,gl.UNSIGNED_SHORT,0);}
+   drawCalls++;gl.drawElements(gl.TRIANGLES,c.cnt[pass]/4*6,gl.UNSIGNED_SHORT,0);}
  }
  gl.depthMask(true);gl.disable(gl.BLEND);
  gl.useProgram(progC.p);
