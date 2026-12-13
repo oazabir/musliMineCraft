@@ -157,7 +157,7 @@ function gzTick(dt){
    continue;
   }
   a.z+=a.dir*a.sp*dt;
-  while(a.drops.length&&(a.z-a.drops[0])*a.dir>=0){a.drops.shift();gzBombs.push({pid:a.id,x:a.x+Math.random()*3-1.5,y:a.y-1,z:a.z,vz:a.dir*a.sp*.35,vy:0});sfx.whistle()}
+  while(a.drops.length&&(a.z-a.drops[0])*a.dir>=0){a.drops.shift();gzBombs.push({pid:a.id,x:a.x+Math.random()*3-1.5,y:a.y-1,z:a.z,vz:a.dir*a.sp*.35,vy:0});sfx.whistle(clamp(1-Math.hypot(a.x-player.x,a.z-player.z)/90,.06,1))}
   if((a.z-GZ.z)*a.dir>GZ.hz+70)gzPlanes.splice(i,1)}
  for(let i=gzBombs.length-1;i>=0;i--){const b=gzBombs[i];b.vy-=22*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
   const iy=gzImpactY(b.x,b.z);if(b.y<=iy){gzBombs.splice(i,1);gzBoom(b.x,iy,b.z)}}
