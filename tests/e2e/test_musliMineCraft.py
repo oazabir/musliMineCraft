@@ -817,9 +817,9 @@ class TestControls:
         assert after == before, f"The floor block at y=0 was changed from {before} to {after}; it must be unbreakable"
 
 
-    def test_the_corner_readout_names_the_block_you_stand_in(self, started):
+    def test_the_corner_readout_names_the_block_you_stand_in(self, desktop):
         """Desktop mode shows x/y/z in the top-right corner, so a problem can be reported by coordinates."""
-        g = started
+        g = desktop
         g.wait("document.getElementById('xyz').classList.contains('on')",
                "the x/y/z readout to appear in desktop mode")
         r = g.ev("""(()=>{const e=document.getElementById('xyz');
@@ -2035,6 +2035,19 @@ class TestAquarium:
             gate:MAP_PLACES.some(p=>p.x===l.x&&p.z===l.z&&p.gate)};
         })()""")
         assert r == {"tunnel": True, "floors": [True, True], "tanks": [True, True, True], "lift": True, "stairs": True, "gate": True}
+
+    def test_aquarium_matches_published_tank_size_and_fish_change_destinations(self, loaded):
+        r = loaded.ev("""(()=>{
+          const t=AQ_TANK,bounds=[0,8,1,3,0,8],f={bounds},goals=new Set();
+          let contained=true;
+          for(let i=0;i<400;i++){
+            swimFish(f,i*50,1.5);
+            goals.add(f.goal.join());
+            contained=contained&&[f.x,f.y,f.z].every((v,j)=>v>=bounds[j*2]&&v<=bounds[j*2+1]);
+          }
+          return {size:[t.south-t.north+1,t.east-t.west+1,t.top],contained,changed:goals.size>2};
+        })()""")
+        assert r == {"size": [51, 20, 11], "contained": True, "changed": True}
 
     def test_water_elevator_rises_and_stairs_can_be_swum(self, started):
         r = started.ev("""(()=>{
@@ -3664,19 +3677,32 @@ class TestOpenAirPrison:
 
 # --------------------------------------------------------------------------- loader image, signposts, quests
 class TestLoaderImage:
-    def test_the_builders_picture_shows_behind_the_loader_then_gives_way_to_the_live_view(self, game):
+    def test_loader_skips_the_zoomed_photo_and_reveals_the_live_view(self, game):
         g = game(PHONE, menu=True)
         g.goto()
-        g.wait("!!document.getElementById('wshot')&&!!document.getElementById('wtrack')", "the loader picture and progress bar", timeout=5000)
-        r = g.ev("""(()=>{const e=document.getElementById('wshot'),c=getComputedStyle(e),b=e.getBoundingClientRect();
-          return{img:c.backgroundImage.includes('data:image/jpeg;base64,'),op:c.opacity,w:b.width,h:b.height,vw:innerWidth,vh:innerHeight}})()""")
-        assert r["img"], "The loader picture must be embedded in the file (no network)"
-        assert r["op"] == "1" and r["w"] >= r["vw"] - 1 and r["h"] >= r["vh"] - 1, f"Expected the picture to fill the screen while loading, observed {r}"
-        bar = g.ev("(()=>{const t=document.getElementById('wtrack').getBoundingClientRect(),e=document.elementFromPoint(t.left+t.width/2,t.top+t.height/2);return !!e&&e.id!=='wshot'})()")
-        assert bar, "The progress bar must be drawn above the picture"
+        g.wait("!!document.getElementById('wtrack')", "the loading bar")
+        assert g.ev("!document.querySelector('#wshot,#welcome [style*=base64]')")
         g.wait("document.getElementById('welcome').classList.contains('live')", "the live panorama", timeout=60000)
-        g.wait("getComputedStyle(document.getElementById('wshot')).opacity==='0'", "the picture to fade out for the live view", timeout=5000,
-               observe="getComputedStyle(document.getElementById('wshot')).opacity")
+        g.wait("getComputedStyle(document.getElementById('wscene')).opacity==='0'", "the illustration to fade out")
+
+
+class TestActionSounds:
+    def test_action_effects_render_and_respect_mute(self, started):
+        peaks = started.ev("""async()=>{
+          const old=actx,sound=S.settings.sound,contexts=[];
+          try{
+            S.settings.sound=true;
+            for(const key of ['place','brk','whistle','boom']){
+              contexts.push(actx=new OfflineAudioContext(1,4000,22050));sfx[key](1);
+            }
+            S.settings.sound=false;contexts.push(actx=new OfflineAudioContext(1,4000,22050));
+            for(const key of ['place','brk','whistle','boom'])sfx[key](1);
+          }finally{actx=old;S.settings.sound=sound}
+          const peaks=[];for(const ctx of contexts)peaks.push((await ctx.startRendering()).getChannelData(0).reduce((p,x)=>Math.max(p,Math.abs(x)),0));
+          return peaks;
+        }""")
+        assert all(.01 < p < 1 for p in peaks[:4]), peaks
+        assert peaks[4] == 0, peaks
 
 
 def _near_sign(g):
@@ -3989,6 +4015,23 @@ class TestTowerElevators:
 
 
 class TestPrayer:
+    def test_prayer_survives_a_ground_contact_flicker(self, started):
+        result = started.ev("""(()=>{
+          if(!moveToNearestMasjid())return {arrived:false};
+          S.prayer={time:0,waqt:0,done:false};
+          prayerStep(PRAYER_SECONDS/2);
+          player.ground=false;
+          prayerStep(PRAYER_SECONDS/2);
+          const completed=S.prayer.done;
+          S.prayer={time:0,waqt:0,done:false};
+          player.ground=true;
+          prayerStep(1);
+          player.ground=false;player.vy=2;
+          prayerStep(1);
+          return {completed,jumpReset:prayerHold===0};
+        })()""")
+        assert result == {"completed": True, "jumpReset": True}
+
     def test_waqt_requires_stillness_and_penalizes_a_missed_prayer(self, started):
         result = started.ev("""(() => {
           S.stars=1;

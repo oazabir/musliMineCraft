@@ -580,25 +580,40 @@ function fishSurface(x,z){
  for(let y=c.my;y>=1;y--)if(c.v[(y<<8)|i]===B.WATER)return y;
  return -1;
 }
+/* Fish choose new destinations inside their own stretch of water. */
+function swimFish(fish,now,speed){
+ const [x0,x1,y0,y1,z0,z1]=fish.bounds;
+ const target=()=>[lerp(x0,x1,Math.random()),lerp(y0,y1,Math.random()),lerp(z0,z1,Math.random())];
+ if(fish.last===undefined){[fish.x,fish.y,fish.z]=target();fish.goal=target();fish.yaw=0}
+ const dt=clamp((now-(fish.last??now))*.001,0,.1);fish.last=now;
+ const dx=fish.goal[0]-fish.x,dy=fish.goal[1]-fish.y,dz=fish.goal[2]-fish.z,d=Math.hypot(dx,dy,dz);
+ if(d<=.15){fish.goal=target();return fish}
+ const step=Math.min(1,speed*dt/d);
+ fish.x+=dx*step;fish.y+=dy*step;fish.z+=dz*step;
+ const turn=Math.atan2(-dx,-dz)-fish.yaw;
+ fish.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*6);
+ return fish;
+}
 const waterSchools=[],FISH_COLORS=[[.91,.58,.22],[.34,.71,.79],[.76,.77,.53]];
 let fishScanAt=0;
 function waterFishDraw(){
  if(!playing)return;
  const now=performance.now(),cx=Math.floor(player.x/16),cz=Math.floor(player.z/16);
  if(now>=fishScanAt){
-  waterSchools.length=0;fishScanAt=now+1500;
+  const previous=waterSchools.slice();waterSchools.length=0;fishScanAt=now+1500;
   for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
    const p=fishPool((cx+dx)*16,(cz+dz)*16,fishSurface);
-   if(p&&!waterSchools.some(q=>q.y===p.y&&Math.hypot(q.x-p.x,q.z-p.z)<9))waterSchools.push(p);
+   if(!p||waterSchools.some(q=>q.y===p.y&&Math.hypot(q.x-p.x,q.z-p.z)<9))continue;
+   const old=previous.find(q=>q.x===p.x&&q.y===p.y&&q.z===p.z);
+   p.fish=old?old.fish:Array.from({length:5},()=>({bounds:[p.x-3.8,p.x+3.8,p.y+.25,p.y+.65,p.z-3.8,p.z+3.8]}));
+   waterSchools.push(p);
   }
  }
  for(const p of waterSchools){
   if(Math.hypot(player.x-p.x,player.z-p.z)>32||Math.abs(player.y-p.y)>20)continue;
   for(let i=0;i<5;i++){
-   const a=now*.0007+i*2.39+(p.x+p.z)*.11,r=2+i*.32;
-   const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;
-   if(getB(Math.floor(x),p.y,Math.floor(z))!==B.WATER)continue;
-   const fish={x,y:p.y+.41+Math.sin(a*2)*.08,z,yaw:Math.atan2(Math.sin(a),-Math.cos(a))};
+   const fish=swimFish(p.fish[i],now,1.05+i*.08);
+   if(getB(Math.floor(fish.x),p.y,Math.floor(fish.z))!==B.WATER)continue;
    const color=FISH_COLORS[i%3];
    part(fish,0,0,0,.10,.13,.27,color);
    part(fish,0,0,.31,.04,.16,.064,color);

@@ -722,3 +722,36 @@ Keywords: landing, landing page, landing/index.html, from inside the world, scre
 Context: The owner asked for the screenshot gallery to be removed.
 Change: the `#inside` section and the `.masonry` CSS are gone and the section numbers follow. `burj.jpg`, added earlier today only for that gallery, is dropped.
 Future: `museum-atrium.jpg`, `free-build.jpg`, `quiz-chest.jpg`, `haram-kaaba.jpg` and `builder-bots-closeup.jpg` are no longer used by the page and can be pruned with the ones listed in "Redesign the landing page around exploring the Muslim world".
+
+## 2026-12-06: Match Dubai Aquarium's visitor layout and let fish wander
+Keywords: dubai aquarium, underwater zoo, tunnel, floor plan, aq_tank, swimfish, fish, 3a10-aquarium, 4b-bots
+Context: The aquarium was loosely based on the real venue and fish followed circular tracks.
+Change: Model Emaar's 51 × 20 × 11 tank, a 48-block tunnel, a long viewing concourse and the three Level 2 exhibit zones. Aquarium and lake fish swim toward changing destinations inside their water.
+Future: The public guide lists the exhibit zones; it does not specify the full interior floor plan.
+
+## 2026-12-06: Check in local artwork and helicopter model
+Keywords: source assets, fan club, costume3, svg, helicopter, glb
+Context: Three SVGs and one GLB were present locally without version history.
+Change: Track the four files at their existing paths.
+Future: These assets are stored separately from the offline game build.
+
+## 2026-12-13: Keep standing prayer progress through ground-contact flicker
+Keywords: prayer, prayerstep, prayerhold, ground contact, stillness, 7-ui, issue 46
+Context: Prayer could restart if the player's grounded flag briefly dropped mid-prayer.
+Change: During an active prayer, check for support immediately beneath the player when the flag drops. Movement and jumps still interrupt prayer. Test both paths.
+Future: The issue report did not specify a device or location.
+
+## 2026-12-13: Refresh action sounds and remove the blurry loader photo
+Keywords: #44, #45, wshot, wscene, 1-head, 5-game, 5d-prison, sfx, impact, whistle, boom, testactionsounds, testloaderimage
+Context: The stretched JPEG covered the vector welcome scene. Building and breaking used musical notes and buzzes, and distant drops sounded as loud as nearby ones.
+Change: Remove the JPEG and let the existing illustration fade into the live panorama. Mix reusable filtered noise with short tones for taps, crumbling blocks, falling whistles and impacts. Scale drop volume by distance. Test the menu transition and offline audio levels with sound enabled and muted.
+Future: Check the mix on phone speakers as the audio test measures samples only.
+## 2026-12-13: Keep knowledge chests out of landmark boxes and run the x/y/z readout test on desktop
+
+Keywords: knowledge chest, chest, chestPos, chest guard, inLm, landmark box, landmarks wall, walkY, standAt, quiz, save, e2e, test_opening_a_chest_shows_a_question_with_three_different_answers, test_wrong_answer_keeps_the_chest_and_explains, test_correct_answer_awards_stars_removes_chest_and_counts_the_skill, test_progress_edits_and_opened_chests_survive_a_reload, test_no_block_can_be_placed_in_the_beacon_light_above_a_chest, test_the_corner_readout_names_the_block_you_stand_in, xyz readout, #xyz, xyzTick, touchMode, desktop fixture, issue 41, issue 42, 3a-world
+
+Context: Issue #41: since bba216c the three quiz-chest tests and the save test failed with a bare `assert False` in `_open_chest_by_tap`. The chest the test found was at (995,17,1003), inside the Landmarks wall's protection box (989,1015 ±15,26); `walkY` now returns -1 inside any landmark, so `__e2e.standAt` had no spot to stand on round that chest. Chest placement only checked the chunk-local `fl` flag, which uses the hub geometry for the `landmarks` type, so chests could sit inside that box. Issue #42: the readout test asked for "desktop mode" but used the `started` fixture, which is a 390x844 touch phone; `xyzTick` hides the readout in touch mode, so `#xyz` never got the `on` class.
+
+Change: the chest loop in `genChunk` (`src/3a-world.js`) now skips a cell whose chest position is inside a landmark box (`inLm(x,z,2)`), so no chest is walled off from bots and test helpers. `test_the_corner_readout_names_the_block_you_stand_in` now uses the `desktop` fixture (1280x720, no touch), as its docstring says. `dist/musliMineCraft.html` rebuilt. All five failing tests pass: `pytest -k "chest or corner_readout"`.
+
+Future: chest positions changed for every 48x48 cell whose chest fell inside a landmark box (near the start that is (995,1003) and (1000,1025)); opened chests are stored by coordinate, so an old save just finds them gone. Nobody checks that the readout is hidden on a phone; that is only CSS plus `xyzTick`.
