@@ -3677,19 +3677,32 @@ class TestOpenAirPrison:
 
 # --------------------------------------------------------------------------- loader image, signposts, quests
 class TestLoaderImage:
-    def test_the_builders_picture_shows_behind_the_loader_then_gives_way_to_the_live_view(self, game):
+    def test_loader_skips_the_zoomed_photo_and_reveals_the_live_view(self, game):
         g = game(PHONE, menu=True)
         g.goto()
-        g.wait("!!document.getElementById('wshot')&&!!document.getElementById('wtrack')", "the loader picture and progress bar", timeout=5000)
-        r = g.ev("""(()=>{const e=document.getElementById('wshot'),c=getComputedStyle(e),b=e.getBoundingClientRect();
-          return{img:c.backgroundImage.includes('data:image/jpeg;base64,'),op:c.opacity,w:b.width,h:b.height,vw:innerWidth,vh:innerHeight}})()""")
-        assert r["img"], "The loader picture must be embedded in the file (no network)"
-        assert r["op"] == "1" and r["w"] >= r["vw"] - 1 and r["h"] >= r["vh"] - 1, f"Expected the picture to fill the screen while loading, observed {r}"
-        bar = g.ev("(()=>{const t=document.getElementById('wtrack').getBoundingClientRect(),e=document.elementFromPoint(t.left+t.width/2,t.top+t.height/2);return !!e&&e.id!=='wshot'})()")
-        assert bar, "The progress bar must be drawn above the picture"
+        g.wait("!!document.getElementById('wtrack')", "the loading bar")
+        assert g.ev("!document.querySelector('#wshot,#welcome [style*=base64]')")
         g.wait("document.getElementById('welcome').classList.contains('live')", "the live panorama", timeout=60000)
-        g.wait("getComputedStyle(document.getElementById('wshot')).opacity==='0'", "the picture to fade out for the live view", timeout=5000,
-               observe="getComputedStyle(document.getElementById('wshot')).opacity")
+        g.wait("getComputedStyle(document.getElementById('wscene')).opacity==='0'", "the illustration to fade out")
+
+
+class TestActionSounds:
+    def test_action_effects_render_and_respect_mute(self, started):
+        peaks = started.ev("""async()=>{
+          const old=actx,sound=S.settings.sound,contexts=[];
+          try{
+            S.settings.sound=true;
+            for(const key of ['place','brk','whistle','boom']){
+              contexts.push(actx=new OfflineAudioContext(1,4000,22050));sfx[key](1);
+            }
+            S.settings.sound=false;contexts.push(actx=new OfflineAudioContext(1,4000,22050));
+            for(const key of ['place','brk','whistle','boom'])sfx[key](1);
+          }finally{actx=old;S.settings.sound=sound}
+          const peaks=[];for(const ctx of contexts)peaks.push((await ctx.startRendering()).getChannelData(0).reduce((p,x)=>Math.max(p,Math.abs(x)),0));
+          return peaks;
+        }""")
+        assert all(.01 < p < 1 for p in peaks[:4]), peaks
+        assert peaks[4] == 0, peaks
 
 
 def _near_sign(g):

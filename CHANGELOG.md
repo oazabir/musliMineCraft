@@ -740,3 +740,9 @@ Keywords: prayer, prayerstep, prayerhold, ground contact, stillness, 7-ui, issue
 Context: Prayer could restart if the player's grounded flag briefly dropped mid-prayer.
 Change: During an active prayer, check for support immediately beneath the player when the flag drops. Movement and jumps still interrupt prayer. Test both paths.
 Future: The issue report did not specify a device or location.
+
+## 2026-12-13: Refresh action sounds and remove the blurry loader photo
+Keywords: #44, #45, wshot, wscene, 1-head, 5-game, 5d-prison, sfx, impact, whistle, boom, testactionsounds, testloaderimage
+Context: The stretched JPEG covered the vector welcome scene. Building and breaking used musical notes and buzzes, and distant drops sounded as loud as nearby ones.
+Change: Remove the JPEG and let the existing illustration fade into the live panorama. Mix reusable filtered noise with short tones for taps, crumbling blocks, falling whistles and impacts. Scale drop volume by distance. Test the menu transition and offline audio levels with sound enabled and muted.
+Future: Check the mix on phone speakers as the audio test measures samples only.

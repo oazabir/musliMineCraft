@@ -36,18 +36,36 @@ function blip(f,dur,type,vol,delay,slide){
   o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+dur+.02);
  }catch(e){}
 }
-const PENTA=[262,294,330,392,440,523];let pentaI=0,buildT=0;
+let buildT=0,impactNoise=null;
+// Share one second of noise. Each hit samples a different slice.
+function impact(hz,dur,vol,delay=0){
+ if(!actx||!S.settings.sound||vol<=0)return;
+ if(!impactNoise){
+  impactNoise=actx.createBuffer(1,actx.sampleRate,actx.sampleRate);
+  const a=impactNoise.getChannelData(0);
+  for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+ }
+ const t=actx.currentTime+delay,n=actx.createBufferSource(),f=actx.createBiquadFilter(),g=actx.createGain();
+ n.buffer=impactNoise;f.type='lowpass';f.frequency.setValueAtTime(hz,t);f.frequency.exponentialRampToValueAtTime(hz*.25,t+dur);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ n.connect(f);f.connect(g);g.connect(actx.destination);n.start(t,Math.random()*(1-dur),dur);
+}
+function blockTap(v){
+ impact(2100,.09,.28*v);blip(265,.14,'triangle',.105*v,0,108);
+}
+function crumble(v){
+ impact(4200,.13,.28*v);impact(2400,.16,.22*v,.045);impact(1600,.12,.15*v,.105);
+}
 const sfx={
- place:()=>{const f=PENTA[pentaI++%PENTA.length];blip(f*.5,.07,'triangle',.1,0,f*.35);blip(f,.22,'sine',.07,.01);blip(f*2,.12,'sine',.025,.01)},
- build:v=>{const f=PENTA[(pentaI++*3)%PENTA.length]*2;blip(f,.18,'sine',.05*v,0);blip(f*1.5,.1,'sine',.015*v,.02)},
- brk:()=>blip(200,.12,'sawtooth',.07,0,90),
+ place:()=>blockTap(1),build:v=>blockTap(.32*v),
+ brk:()=>crumble(1),
  wrong:()=>blip(220,.25,'sine',.1,0,160),
  right:()=>[523,659,784].forEach((f,i)=>blip(f,.18,'triangle',.12,i*.09)),
- brkLow:()=>blip(190,.08,'sawtooth',.025,0,100),splash:()=>blip(420,.22,'sine',.05,0,120),chime:()=>[784,1047,1568].forEach((f,i)=>blip(f,.3,'sine',.1,i*.08)),
+ brkLow:()=>crumble(.25),splash:()=>blip(420,.22,'sine',.05,0,120),chime:()=>[784,1047,1568].forEach((f,i)=>blip(f,.3,'sine',.1,i*.08)),
  done:()=>[523,659,784,1047,1319].forEach((f,i)=>blip(f,.25,'triangle',.12,i*.11)),
  siren:()=>{for(let i=0;i<3;i++){blip(560,.45,'sine',.045,i*.9,880);blip(880,.45,'sine',.045,i*.9+.45,560)}},
- whistle:()=>blip(1400,.9,'sine',.025,0,300),
- boom:v=>{blip(70,.7,'sawtooth',.16*v,0,28);blip(150,.35,'square',.06*v,0,40)}
+ whistle:(v=1)=>{blip(1150,1.2,'sine',.055*v,0,245);impact(2700,.82,.08*v)},
+ boom:v=>{impact(3900,.18,.4*v);impact(820,.95,.65*v,.025);blip(165,.78,'sine',.2*v,0,48)}
 };
 
 /* ===== 8. Building missions ===== */
