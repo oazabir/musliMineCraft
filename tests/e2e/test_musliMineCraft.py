@@ -2515,17 +2515,18 @@ def _frame_ok(f, phone):
 
 
 class TestWelcomeLive:
-    def test_stage1_illustration_title_and_progress_bar_show_at_first_paint(self, game):
-        """Before WebGL is up the page already shows the sunrise illustration, the musliMineCraft title and the progress bar."""
+    def test_stage1_masjid_title_and_progress_bar_show_at_first_paint(self, game):
+        """Before WebGL is up the page already shows the masjid preview, the musliMineCraft title and the progress bar."""
         g = game(PHONE)
         g.page.goto(GAME_URL, wait_until="commit")
         g.wait("document.getElementById('wscene')&&document.querySelector('.wtitle')&&document.getElementById('wtrack')", "the stage 1 scene, title and progress bar in the first paint",
                timeout=20000, observe="document.body&&document.body.innerHTML.length")
         v = g.ev("(()=>{const q=s=>{const e=document.querySelector(s),r=e.getBoundingClientRect();return r.width>5&&r.height>5&&getComputedStyle(e).display!=='none'};return [q('#wscene'),q('.wtitle'),q('#wtrack')]})()")
+        g.wait("document.querySelector('img#wscene')?.naturalWidth>=1440", "the full-resolution masjid preview")
         assert v == [True, True, True], f"Expected scene, title and progress bar visible, observed {v}"
 
     def test_live_world_is_shown_behind_the_menu_and_the_camera_moves(self, game):
-        """After loading, the illustration fades out so the real world shows, and the camera slowly moves."""
+        """After loading, the masjid preview fades out so the real world shows, and the camera slowly moves."""
         g = game(("phone-360x740", 360, 740, True), menu=True)
         g.goto(); g.ready()
         g.wait("document.getElementById('welcome').classList.contains('live')", "the live panorama to show", observe="document.getElementById('welcome').className")
@@ -2588,13 +2589,13 @@ class TestWelcomeLive:
         d = g.ev("dayT")
         assert abs(d - 0.55) < 0.03, f"Expected the saved time of day 0.55 after Play, observed {d}"
 
-    def test_webgl_failure_keeps_the_illustration_and_shows_a_friendly_message(self, game):
-        """Without WebGL the illustration stays and a friendly message replaces the progress bar."""
+    def test_webgl_failure_keeps_the_masjid_preview_and_shows_a_friendly_message(self, game):
+        """Without WebGL the masjid preview stays and a friendly message replaces the progress bar."""
         g = game(PHONE, init=["HTMLCanvasElement.prototype.getContext=function(){return null}"])
         g.page.goto(GAME_URL, wait_until="commit")
         g.wait("(()=>{const m=document.getElementById('wmsg');return m&&m.style.display==='block'&&m.textContent.length>20})()", "a friendly message", timeout=20000,
                observe="document.getElementById('wmsg')&&document.getElementById('wmsg').textContent")
-        assert g.ev("getComputedStyle(document.getElementById('wscene')).opacity") != "0", "Expected the illustration to stay visible"
+        assert g.ev("getComputedStyle(document.getElementById('wscene')).opacity") != "0", "Expected the masjid preview to stay visible"
 
     def test_no_old_name_is_visible(self, game):
         """The old game name never appears in the visible text."""
@@ -3681,9 +3682,10 @@ class TestLoaderImage:
         g = game(PHONE, menu=True)
         g.goto()
         g.wait("!!document.getElementById('wtrack')", "the loading bar")
-        assert g.ev("!document.querySelector('#wshot,#welcome [style*=base64]')")
+        assert g.ev("!document.querySelector('#wshot,svg#wscene')")
+        g.wait("getComputedStyle(document.querySelector('#wscene')).animationName==='wpan'", "the masjid preview to pan")
         g.wait("document.getElementById('welcome').classList.contains('live')", "the live panorama", timeout=60000)
-        g.wait("getComputedStyle(document.getElementById('wscene')).opacity==='0'", "the illustration to fade out")
+        g.wait("getComputedStyle(document.getElementById('wscene')).opacity==='0'", "the masjid preview to fade out")
 
 
 class TestActionSounds:
