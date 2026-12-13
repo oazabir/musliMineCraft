@@ -4002,6 +4002,23 @@ class TestTowerElevators:
 
 
 class TestPrayer:
+    def test_prayer_survives_a_ground_contact_flicker(self, started):
+        result = started.ev("""(()=>{
+          if(!moveToNearestMasjid())return {arrived:false};
+          S.prayer={time:0,waqt:0,done:false};
+          prayerStep(PRAYER_SECONDS/2);
+          player.ground=false;
+          prayerStep(PRAYER_SECONDS/2);
+          const completed=S.prayer.done;
+          S.prayer={time:0,waqt:0,done:false};
+          player.ground=true;
+          prayerStep(1);
+          player.ground=false;player.vy=2;
+          prayerStep(1);
+          return {completed,jumpReset:prayerHold===0};
+        })()""")
+        assert result == {"completed": True, "jumpReset": True}
+
     def test_waqt_requires_stillness_and_penalizes_a_missed_prayer(self, started):
         result = started.ev("""(() => {
           S.stars=1;

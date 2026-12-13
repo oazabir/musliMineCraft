@@ -734,3 +734,9 @@ Keywords: source assets, fan club, costume3, svg, helicopter, glb
 Context: Three SVGs and one GLB were present locally without version history.
 Change: Track the four files at their existing paths.
 Future: These assets are stored separately from the offline game build.
+
+## 2026-12-13: Keep standing prayer progress through ground-contact flicker
+Keywords: prayer, prayerstep, prayerhold, ground contact, stillness, 7-ui, issue 46
+Context: Prayer could restart if the player's grounded flag briefly dropped mid-prayer.
+Change: During an active prayer, check for support immediately beneath the player when the flag drops. Movement and jumps still interrupt prayer. Test both paths.
+Future: The issue report did not specify a device or location.

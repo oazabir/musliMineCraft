@@ -7446,7 +7446,9 @@ function prayerStep(dt){
 const p=S.prayer,movingThrough=TP||FLY||MG.on||LIFT_RIDE;
 if(prayerState!==p){prayerState=p;prayerAnchor=null;prayerHold=0}
 const mosque=!p.done&&!movingThrough&&currentMasjid();
-const still=mosque&&player.ground&&!player.water&&!input.jump&&Math.hypot(player.vx,player.vz)<.08;
+const still=mosque&&!player.hold&&!player.water&&!input.jump&&!input.keys.has(' ')&&
+Math.hypot(player.vx,player.vz)<.08&&(player.ground||
+(prayerAnchor&&player.vy<=0&&collides(player.x,player.y-.02,player.z)));
 if(!still){prayerHold=0;prayerAnchor=null}
 else{
 const a=prayerAnchor;
