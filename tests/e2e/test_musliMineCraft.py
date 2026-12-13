@@ -817,9 +817,9 @@ class TestControls:
         assert after == before, f"The floor block at y=0 was changed from {before} to {after}; it must be unbreakable"
 
 
-    def test_the_corner_readout_names_the_block_you_stand_in(self, started):
+    def test_the_corner_readout_names_the_block_you_stand_in(self, desktop):
         """Desktop mode shows x/y/z in the top-right corner, so a problem can be reported by coordinates."""
-        g = started
+        g = desktop
         g.wait("document.getElementById('xyz').classList.contains('on')",
                "the x/y/z readout to appear in desktop mode")
         r = g.ev("""(()=>{const e=document.getElementById('xyz');

@@ -2086,7 +2086,7 @@ for(let gz=Math.floor(z0/48);gz<=Math.floor((z0+15)/48);gz++)for(let gx=Math.flo
 if(!chestPos(gx,gz,cpos))continue;
 const x=cpos[0],z=cpos[1];if(x<x0||x>=x0+16||z<z0||z>=z0+16)continue;
 const i=((z-z0)<<4)|(x-x0),top=tops[i];
-if(top<=WL||fl[i]||nearPlot(x,z,3))continue;
+if(top<=WL||fl[i]||nearPlot(x,z,3)||inLm(x,z,2))continue;
 let ty=top;if(v[((top+1)<<8)|i])continue;
 const sb=v[(top<<8)|i];if(sb===B.LEAVES||sb===B.WOOD)continue;
 v[((ty+1)<<8)|i]=B.CHEST;if(ty+1>c.my)c.my=ty+1;
