@@ -195,7 +195,7 @@ function startScreen(){
  else{su.style.display='none';bd.style.display='none'}
  W.on=!E2E_FAST;if(!E2E_FAST&&RAD<6)RAD=6;
  worldsList();
- /* two frames later the illustration fades into the live panorama */
+ /* Give WebGL a frame to draw the masjid before fading out its preview. */
  if(!E2E_FAST)requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!playing)$('welcome').classList.add('live')}));
 }
 function howCard(){

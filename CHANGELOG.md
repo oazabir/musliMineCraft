@@ -755,3 +755,15 @@ Context: Issue #41: since bba216c the three quiz-chest tests and the save test f
 Change: the chest loop in `genChunk` (`src/3a-world.js`) now skips a cell whose chest position is inside a landmark box (`inLm(x,z,2)`), so no chest is walled off from bots and test helpers. `test_the_corner_readout_names_the_block_you_stand_in` now uses the `desktop` fixture (1280x720, no touch), as its docstring says. `dist/musliMineCraft.html` rebuilt. All five failing tests pass: `pytest -k "chest or corner_readout"`.
 
 Future: chest positions changed for every 48x48 cell whose chest fell inside a landmark box (near the start that is (995,1003) and (1000,1025)); opened chests are stored by coordinate, so an old save just finds them gone. Nobody checks that the readout is hidden on a phone; that is only CSS plus `xyzTick`.
+
+## 2026-12-13: Open on the masjid panorama
+Keywords: #44, wscene, wpan, loader, welcome, masjid, panorama, 1-head, 7-ui, testwelcomelive, testloaderimage
+Context: Removing the blurry JPEG exposed a separate illustrated skyline before the live menu.
+Change: Replace the SVG with a 1440x900 WebP rendered from the game camera at menu time zero. Pan gently during boot unless reduced motion is requested, then fade into the live camera. Test first paint, preview motion, handoff and graphics fallback.
+Future: Refresh the embedded preview if the mosque or camera changes. It adds about 302 KB to the offline HTML.
+
+## 2026-12-14: Start yellow particles at the rotating post model
+Keywords: #53, 5g-turret, 5d-prison, machinefire, machinepostdraw, gzfx, yellow blocks, testmachinegun
+Context: The animation started beside the camera, making yellow blocks appear to come from the pointer.
+Change: Share the model dimensions with the particle origin, show the first block there for one frame and stagger the rest. Keep the existing pointer selection and hit logic. Test centered and off-center clicks at two model orientations.
+Future: Keep the origin consistent if the model pivot changes.
