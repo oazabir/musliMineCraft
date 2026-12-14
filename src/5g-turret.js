@@ -30,18 +30,22 @@ function leaveMachinePost(){
 function machineFire(px,py){
  if(!MG.on)return;
  const r=playerRay(px,py),h=cast(r.o,r.d,96,0,true),d=h?Math.max(1,h.t):64;gzShoot(r.o,r.d,d);
- const start=[r.o[0]+cam.fw[0]*.9+cam.rt[0]*.2,r.o[1]+cam.fw[1]*.9+cam.rt[1]*.2,r.o[2]+cam.fw[2]*.9+cam.rt[2]*.2],life=Math.min(.5,d/120);
- for(let i=0;i<3;i++)gzFx.push({k:2,x:start[0]-r.d[0]*i*.24,y:start[1]-r.d[1]*i*.24,z:start[2]-r.d[2]*i*.24,vx:r.d[0]*120,vy:r.d[1]*120,vz:r.d[2]*120,t:0,life,s:.075});
+ // Animate from the model's front face to the existing pointer selection.
+ const reach=MG_TIP*Math.cos(player.pitch),x=MG_POST.x-reach*Math.sin(player.yaw),
+  y=machinePostBase()+3+MG_PIVOT+MG_TIP*Math.sin(player.pitch),z=MG_POST.z-reach*Math.cos(player.yaw);
+ const dx=r.o[0]+r.d[0]*d-x,dy=r.o[1]+r.d[1]*d-y,dz=r.o[2]+r.d[2]*d-z;
+ const travel=Math.max(.001,Math.hypot(dx,dy,dz)/120);
+ for(let i=0;i<3;i++)gzFx.push({k:2,x,y,z,vx:dx/travel,vy:dy/travel,vz:dz/travel,t:-i*.002,life:Math.min(.5,travel),s:.075,fresh:true});
 }
 window.__machinePost=()=>({on:MG.on,x:MG_POST.x,z:MG_POST.z,owner:MG.owner});
-const MG_BLACK=[0,0,0];
+const MG_BLACK=[0,0,0],MG_PIVOT=1.48,MG_FRONT=.72,MG_HALF=.58,MG_TIP=MG_FRONT+MG_HALF;
 function machinePostDraw(){
- const base=machinePostBase(),pad={x:MG_POST.x,y:base+2,z:MG_POST.z,yaw:0},b={x:MG_POST.x,y:base+3,z:MG_POST.z,yaw:MG.on?player.yaw:0},p=MG.on?player.pitch:0,v=1.48;
+ const base=machinePostBase(),pad={x:MG_POST.x,y:base+2,z:MG_POST.z,yaw:0},b={x:MG_POST.x,y:base+3,z:MG_POST.z,yaw:MG.on?player.yaw:0},p=MG.on?player.pitch:0,v=MG_PIVOT;
  part(pad,0,0,0,1.003,1.003,1.003,MG_BLACK);
  part(b,0,.12,0,.28,.12,.28,MG_BLACK);
  part(b,0,.77,0,.085,.67,.085,MG_BLACK);
  part(b,0,v,-.04,.2,.14,.34,MG_BLACK,p,v);
- part(b,0,v,-.72,.075,.075,.58,MG_BLACK,p,v);
+ part(b,0,v,-MG_FRONT,.075,.075,MG_HALF,MG_BLACK,p,v);
  part(b,0,v,.42,.12,.09,.24,MG_BLACK,p,v);
  part(b,0,1.19,.04,.055,.18,.07,MG_BLACK,p,v);
  part(b,0,1.67,-.1,.045,.05,.07,MG_BLACK,p,v);

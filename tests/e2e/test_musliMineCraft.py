@@ -5106,6 +5106,26 @@ class TestLobbyResilience:
 
 # =========================================================================== MACHINE GUN
 class TestMachineGun:
+    def test_yellow_blocks_start_at_the_rotated_model_tip(self, started):
+        g = started
+        m = g.ev("__machinePost()")
+        g.ev("a=>__tp(a.x,a.z+2,0,0,true)", m)
+        g.wait("!player.hold", "arrival by the post", observe="__stats()")
+        g.ev("enterMachinePost()")
+        g.wait("__machinePost().on", "mounting the post", observe="__machinePost()")
+        for yaw, pitch in [(0, 0), (1.57, .45)]:
+            points = g.ev("""([yaw,pitch])=>{
+              player.yaw=yaw;player.pitch=pitch;updateCamera();
+              const n=gzFx.length;
+              machineFire();machineFire(innerWidth*.7,innerHeight*.3);
+              return gzFx.slice(n).filter(f=>f.k===2).map(f=>[f.x-MG_POST.x,f.y-machinePostBase()-3,f.z-MG_POST.z]);
+            }""", [yaw, pitch])
+            expected = [-1.3*math.cos(pitch)*math.sin(yaw), 1.48+1.3*math.sin(pitch), -1.3*math.cos(pitch)*math.cos(yaw)]
+            assert len(points) == 6, points
+            for point in points:
+                assert point == pytest.approx(expected)
+        g.ev("leaveMachinePost()")
+
     def test_entering_the_machine_gun_grounds_the_player(self, started):
         """Mounting the gun plants the player on the post: MG.on is true and the player is grounded, not floating."""
         g = started

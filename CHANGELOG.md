@@ -761,3 +761,9 @@ Keywords: #44, wscene, wpan, loader, welcome, masjid, panorama, 1-head, 7-ui, te
 Context: Removing the blurry JPEG exposed a separate illustrated skyline before the live menu.
 Change: Replace the SVG with a 1440x900 WebP rendered from the game camera at menu time zero. Pan gently during boot unless reduced motion is requested, then fade into the live camera. Test first paint, preview motion, handoff and graphics fallback.
 Future: Refresh the embedded preview if the mosque or camera changes. It adds about 302 KB to the offline HTML.
+
+## 2026-12-14: Start yellow particles at the rotating post model
+Keywords: #53, 5g-turret, 5d-prison, machinefire, machinepostdraw, gzfx, yellow blocks, testmachinegun
+Context: The animation started beside the camera, making yellow blocks appear to come from the pointer.
+Change: Share the model dimensions with the particle origin, show the first block there for one frame and stagger the rest. Keep the existing pointer selection and hit logic. Test centered and off-center clicks at two model orientations.
+Future: Keep the origin consistent if the model pivot changes.

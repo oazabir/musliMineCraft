@@ -161,7 +161,11 @@ function gzTick(dt){
   if((a.z-GZ.z)*a.dir>GZ.hz+70)gzPlanes.splice(i,1)}
  for(let i=gzBombs.length-1;i>=0;i--){const b=gzBombs[i];b.vy-=22*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
   const iy=gzImpactY(b.x,b.z);if(b.y<=iy){gzBombs.splice(i,1);gzBoom(b.x,iy,b.z)}}
- for(let i=gzFx.length-1;i>=0;i--){const f=gzFx[i];f.t+=dt;if(f.t>=f.life){gzFx.splice(i,1);continue}if(f.t<0)continue;
+ for(let i=gzFx.length-1;i>=0;i--){const f=gzFx[i];
+  // Show the first yellow block at its origin even on a slow frame.
+  if(f.fresh){f.fresh=false;continue}
+  f.t+=dt;if(f.t>=f.life){gzFx.splice(i,1);continue}if(f.t<0)continue;
+  if(f.k===2){const step=Math.min(dt,f.t);f.x+=f.vx*step;f.y+=f.vy*step;f.z+=f.vz*step;continue}
   f.x+=f.vx*dt;f.y+=f.vy*dt;f.z+=f.vz*dt;if(f.k===0){f.vx*=.9;f.vz*=.9;f.vy-=6*dt}else if(f.k===1){f.vx*=.97;f.vz*=.97}else f.vy-=.4*dt}
  if(GZS.raid){GZS.raidT-=dt;GZS.waveT-=dt;if(GZS.waveT<=0&&GZS.raidT>0&&!gzPlanes.length&&!gzBombs.length){gzAddWave();GZS.waveT=14}if(GZS.raidT<=0){GZS.raid=false;GZS.ending=true;gzEndRaid()} /* score when the sirens stop, not when the last drone leaves */}
  if(GZS.ending&&!gzPlanes.length&&!gzBombs.length)gzEndRaid();
