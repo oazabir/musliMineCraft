@@ -3191,6 +3191,7 @@ a.push(...ringC(5,3,B.MARBLE));for(let i=1;i<4;i++)for(let j=1;j<4;j++)a.push([i
 TPLS.forEach((t,i)=>t.id=i);
 const TRADE=[0,1,2,3,4,5].map(i=>TPLS.filter(t=>t.t===i));
 let botSpawnT=0,lastTpl=[-1,-1,-1,-1,-1,-1],BSPD=1;
+const BOT_GAP=2.2,BOT_JOIN_GAP=2.8;
 const BS={WANDER:0,BUILD:1,CELE:2,TIDY:3};
 function walkY(x,z,y0){
 if(inLm(x,z,0))return -1;
@@ -3444,7 +3445,7 @@ let blk=false;for(const o of bots)if(o!==b&&o.on&&bodyHit(o,c[0],c[1],c[2]))blk=
 if(blk){b.np=.5;if(b.t>6){b.t=0;b.skip.push(c);b.ci++}return}
 }
 b.t=0;
-setBlock(c[0],c[1],c[2],c[3],1);b.arm=1;{const bd=Math.hypot(b.x-player.x,b.z-player.z),bn=performance.now();if(bd<30&&bn-buildT>140){buildT=bn;sfx.build(1-bd/32)}}b.np=(1+Math.random()*.5)*.8;b.ci++;
+setBlock(c[0],c[1],c[2],c[3],1);b.arm=1;{const bd=Math.hypot(b.x-player.x,b.z-player.z),bn=performance.now();if(bd<30&&bn-buildT>140){buildT=bn;sfx.build(1-bd/32)}}b.np=(1+Math.random()*.5)*(JB&&JB.bot===b?BOT_JOIN_GAP:BOT_GAP);b.ci++;
 }else{
 b.cele-=dt;b.leg=0;
 if(b.cele<=0){b.st=BS.WANDER;b.t=0;b.legsDone=1;b.idle=.5}
@@ -3830,6 +3831,7 @@ const left=b.cells.filter(c=>getAny(c[0],c[1],c[2])!==c[3]);
 if(!left.length){toast(b.name+' is almost done!');return}
 JB={bot:b,tpl:b.tpl.n,name:b.name,cells:left.concat(b.cells.filter(c=>getAny(c[0],c[1],c[2])===c[3])),total:b.cells.length,
 site:b.site,sx:b.site.x,sz:b.site.z,need:Math.min(3,left.length),mine:new Set()};
+b.np=Math.max(b.np,BOT_JOIN_GAP);
 joinMap.clear();S.tmp=[];
 for(const c of JB.cells){joinMap.set(gkey(c[0],c[1],c[2]),c[3]);if(!S.tmp.includes(c[3])&&!S.unlocked.includes(c[3]))S.tmp.push(c[3])}
 const need=[...new Set(JB.cells.map(c=>c[3]))];for(const id of need)hotbarEnsure(id,need);

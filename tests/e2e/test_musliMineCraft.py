@@ -1429,6 +1429,40 @@ class TestBots:
         assert out["skipped"] <= out["total"] * 0.25, f"Too many cells skipped ({out['skipped']} of {out['total']}) for '{out['tpl']}'"
         assert out["inChunk"] >= (out["total"] - out["skipped"]) * 0.8, f"Expected built blocks to be present in the loaded chunks, observed {out}"
 
+    def test_bots_build_slower_and_wait_longer_while_you_build_with_them(self, started):
+        """Issue #52: builders pause at least 2 s between blocks, and at least the joined pause while the player builds with them."""
+        g = started
+        _wait_bots(g, 3)
+        r = g.ev("""(()=>{
+          const orig=window.setBlock,gaps=[],last={};let t=0;
+          window.setBlock=function(x,y,z,bl,who){const out=orig.apply(this,arguments);
+            if(who===1)for(const b of bots)if(b.on&&b.st===BS.BUILD&&b.site&&x>=b.site.x0&&x<b.site.x0+b.site.w&&z>=b.site.z0&&z<b.site.z0+b.site.d&&y>=b.site.y&&y<b.site.y+9){
+              if(last[b.name]!==undefined)gaps.push(t-last[b.name]);last[b.name]=t;break}
+            return out};
+          try{while(t<400&&gaps.length<6){streamWork(30,3,performance.now());stepBots(.1);t+=.1}}finally{window.setBlock=orig}
+          return {gaps,gap:BOT_GAP,joinGap:BOT_JOIN_GAP,t};
+        })()""")
+        assert len(r["gaps"]) >= 6, f"Expected 6 timed bot placements within 400 s of game time, observed {r}"
+        assert r["joinGap"] > r["gap"] >= 2.0, f"Expected a build pause of at least 2 s, longer when joined, observed {r}"
+        fast = [round(x, 2) for x in r["gaps"] if x < 2.0]
+        assert not fast, f"Builders placed blocks faster than the 2 s pause: {fast}"
+        i = g.ev("(n)=>__e2e.findBuilder(n,false,400)", 6)
+        assert i >= 0, "Test set-up: no builder with 6 or more blocks left within 400 s of game time"
+        g.freeze_bots()
+        assert g.ev("(i)=>!!__e2e.standAt(bots[i].site.x,bots[i].site.y+.5,bots[i].site.z,Math.max(bots[i].site.w,bots[i].site.d)/2+5)", i), \
+            "Test set-up: could not stand by the build site"
+        j = g.ev("""(i)=>{const b=bots[i];joinBuild(b);
+          if(!JB||JB.bot!==b)return {ok:false,why:'join failed'};
+          const orig=window.setBlock;let wait=-1,t=0;
+          window.setBlock=function(x,y,z,bl,who){const out=orig.apply(this,arguments);
+            if(wait<0&&who===1&&x>=b.site.x0&&x<b.site.x0+b.site.w&&z>=b.site.z0&&z<b.site.z0+b.site.d&&y>=b.site.y&&y<b.site.y+9)wait=t;
+            return out};
+          try{while(t<60&&wait<0){streamWork(30,3,performance.now());t+=.1;__e2e.realStep(.1)}}finally{window.setBlock=orig}
+          return {wait,joined:!!JB,same:!!(JB&&JB.bot===b),t};
+        }""", i)
+        assert j["wait"] >= 0, f"Expected the joined builder to place a block within 60 s of game time, observed {j}"
+        assert j["wait"] >= r["joinGap"] - 0.05, f"Expected the joined builder to wait at least {r['joinGap']:.1f} s before its next block, observed {j['wait']:.2f} s"
+
     def test_bots_never_build_on_the_mission_plot(self, started):
         """With the player on the building plot, bots never place a block on the plot, and new building sites are never planned on it."""
         g = started
