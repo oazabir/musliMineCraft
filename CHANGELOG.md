@@ -768,6 +768,12 @@ Context: The animation started beside the camera, making yellow blocks appear to
 Change: Share the model dimensions with the particle origin, show the first block there for one frame and stagger the rest. Keep the existing pointer selection and hit logic. Test centered and off-center clicks at two model orientations.
 Future: Keep the origin consistent if the model pivot changes.
 
+## 2026-12-15: Slow the builder bots so a child can keep up
+Keywords: builder bots, build speed, BOT_GAP, BOT_JOIN_GAP, b.np, botTick, joinBuild, build together, issue 52, 4b-bots, test_bots_build_slower_and_wait_longer_while_you_build_with_them
+Context: Issue #52 asked to make it easier to build with the bots by making them build slower so the player can keep up. Builders placed a block every 0.8-1.2 s and kept that pace after the player joined, so a short build could finish before the child picked the right block and laid their three blocks.
+Change: `4b-bots.js` has two new constants, `BOT_GAP=2.2` and `BOT_JOIN_GAP=2.8`; after each placed block `botTick` sets `b.np` from the normal pause (2.2-3.3 s) or the joined pause (2.8-4.2 s) while `JB.bot===b`. `joinBuild` also raises the current pause to `BOT_JOIN_GAP`, so the first block after joining waits too. Tidy-up speed is unchanged. New test `test_bots_build_slower_and_wait_longer_while_you_build_with_them` measures the time between bot placements and after joining.
+Future: bots still finish a build while the player is joined and places nothing (as the no-contribution test expects), just more slowly. A real-time join on a phone was not watched by hand; the e2e test runs on simulated game time.
+
 ## 2026-12-14: Use Node.js 24 for workflow checkout
 Keywords: checkout, node 24, github actions, workflow, e2e, pages
 Context: GitHub flagged checkout v4 for using the deprecated Node.js 20 runtime.
