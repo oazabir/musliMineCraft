@@ -747,9 +747,10 @@ function haramProtected(l,x,y,z){
  return Math.max(Math.abs(lx),Math.abs(lz))<=HARAM_SQ||haram(l,lx,ly,lz)>=0;
 }
 function protectedLandmarkBlock(x,y,z){
+ if(portalWallCell(x,y,z))return true;
  for(const l of fixedList()){
   if(l.t==='haram'){if(haramProtected(l,x,y,z))return true}
-  else if((l.t==='landmarks'||l.t==='palace')&&Math.abs(x-l.x)<=l.ex&&Math.abs(z-l.z)<=l.ez&&y>=l.y0&&y<=l.y0+l.h)return true;
+  else if(l.t==='palace'&&Math.abs(x-l.x)<=l.ex&&Math.abs(z-l.z)<=l.ez&&y>=l.y0&&y<=l.y0+l.h)return true;
  }
  return false}
 const RG=112,NR=Math.ceil(WX/RG);

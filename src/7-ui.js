@@ -290,7 +290,11 @@ function welcomeCam(dt){
  W.t+=dt*W.sp;ckT+=dt;
  if(!WM.ready&&menuChunksReady())menuInit();
  const u=W.t*6.28318/WP,cx=WM.cx+1.2*Math.sin(u),cz=WM.cz+.6*Math.cos(u);
- const gy=wGround(cx,cz)+2.6;
+ // Keep the far-side camera's sightline to the dome above the portal hall.
+ const wallEast=Math.floor(GATE_HUB.x);
+ const wallTop=GATE_HUB.y+9;
+ const domeClearance=wallTop+.25-(cx-wallEast)*(38-wallTop)/(wallEast-MQP[0]);
+ const gy=Math.max(wGround(cx,cz)+2.6,cx>wallEast?domeClearance:0);
  if(W.snap){W.y0=gy;W.snap=0}else W.y0+=(gy-W.y0)*Math.min(1,dt*4);
  const ty=26+1.5*Math.sin(2*u),tz=MQP[1]+4*Math.sin(u+2.4);
  player.x=cx;player.z=cz;player.y=W.y0-1.62;
@@ -387,14 +391,14 @@ function act(px,py,button){
  if(hit.b===B.CHEST){openChest(hit.x,hit.y,hit.z);return}
  if(mode==='break'){
   if(hit.ghost||hit.y===0)return;
-  if(protectedLandmarkBlock(hit.x,hit.y,hit.z)||portalPad(hit.x,hit.z,0)||machinePostBlock(hit.x,hit.y,hit.z)||liftProtected(hit.x,hit.y,hit.z)){toast('This landmark or post is protected.');return}
+  if(protectedLandmarkBlock(hit.x,hit.y,hit.z)||portalProtected(hit.x,hit.y,hit.z)||machinePostBlock(hit.x,hit.y,hit.z)||liftProtected(hit.x,hit.y,hit.z)){toast('This landmark or post is protected.');return}
   setBlock(hit.x,hit.y,hit.z,0,0);sfx.brk();return;
  }
  if(!blockAvailable(S.sel)){toast('That block is locked.');return}
  const x=hit.x+(hit.ghost?0:hit.n[0]),y=hit.y+(hit.ghost?0:hit.n[1]),z=hit.z+(hit.ghost?0:hit.n[2]);
  if(liftProtected(x,y,z)){toast('Keep the elevator clear.');return}
  if(chestBeamCell(x,y,z)){toast('Keep the beacon light clear.');return}
- if(protectedLandmarkBlock(x,y,z)){toast('This landmark or post is protected.');return}
+ if(protectedLandmarkBlock(x,y,z)||portalProtected(x,y,z)){toast('This landmark or post is protected.');return}
  const cur=getB(x,y,z);
  if(!inb(x,y,z)||y<1||!chunkAt(x>>4,z>>4)||(cur&&cur!==B.WATER&&DEFS[cur].kind!=='x')||(DEFS[S.sel].solid&&overlapsPlayer(x,y,z)))return;
  setBlock(x,y,z,S.sel,0);sfx.place();
@@ -733,7 +737,7 @@ function frame(now){
  else{busyFrame=streamWork(4,2,now)>0;if(now-lastUnload>400){lastUnload=now;unloadFar()}}
  if(beamsDirty&&now-beamsT>300){beamsT=now;rebuildBeams()}
  $('building').style.display=playing&&player.hold?'block':'none';
- drawMap(now);updateCamera();fillBotGeo();updateTags();updateSigns(dt);talbiyyahTick(dt);dohaMiaTitle();aquariumLabels();museumHud(dt);fillExGeo(now);uiWater();liftHud();heliHud();
+ drawMap(now);updateCamera();fillBotGeo();updateTags();updateSigns(dt);talbiyyahTick(dt);aquariumLabels();museumHud(dt);fillExGeo(now);uiWater();liftHud();heliHud();
  hitView=null;
  if(playing&&!curModal&&!mapDialog.open){
   let r=null;

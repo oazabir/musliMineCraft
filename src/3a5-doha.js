@@ -47,19 +47,6 @@ function dohaMiaSideRoom(x,y,z){
  }
  return -1;
 }
-let dohaTitle=null;
-function dohaMiaTitle(){
- const l=lmOf('dohaMia');
- const near=playing&&!curModal&&Math.abs(player.x-l.x)<34&&player.z>l.z+10.7&&player.z<l.z+44;
- const p=near?project(l.x-2.5,l.y0+4.5,l.z+11.03):null;
- if(!p||Math.abs(p[0])>1||Math.abs(p[1])>1){if(dohaTitle)dohaTitle.hidden=true;return}
- if(!dohaTitle){
-  dohaTitle=document.createElement('div');dohaTitle.id='dohaTitle';
-  dohaTitle.textContent='Museum of Islamic Art';$('tags').appendChild(dohaTitle);
- }
- dohaTitle.hidden=false;
- dohaTitle.style.left=((p[0]+1)*vw/2)+'px';dohaTitle.style.top=((1-p[1])*vh/2)+'px';
-}
 function dohaMiaArtifact(kind,x,y,z){
  if(kind==='textile'&&z===0&&Math.abs(x)<=1&&y>=1&&y<=3)return x===0&&y===2?B.STAR:B.CARPET;
  if(kind==='folio'&&z===0&&Math.abs(x)<=1&&y>=1&&y<=2)return y===2&&x===0?B.GOLD:B.BLUE;

@@ -38,6 +38,19 @@ const MAP_PLACES=[{name:'Abu Dhabi spawn',region:'Abu Dhabi, UAE',x:START.x,z:ST
 /* the gate's marble pad (5 x 9, carved border) with the space above it cleared */
 {const l=lmOf('palace');MAP_PLACES.push({name:lmName(l),region:'Abu Dhabi, UAE',x:l.x,z:l.z,arrival:[l.x+.5,l.z+41.5,0,0,l.y0+1]})}
 function portalPad(x,z,m){for(const p of PORT){const dx=x+.5-p.x,dz=z+.5-p.z;if(Math.abs(dx*p.tx+dz*p.tz)<=2.6+m&&Math.abs(dx*p.nx+dz*p.nz)<=4.1+m)return p}return null}
+function portalWallCell(x,y,z){
+ const h=GATE_HUB;
+ return x===Math.floor(h.x)-1&&y>=h.y&&y<=h.y+8&&Math.abs(z+.5-h.z)<=(h.count-1)*h.step/2+2.6;
+}
+function portalProtected(x,y,z){
+ for(const p of PORT){
+  const h=y-p.base;if(h<0||h>4)continue;
+  const dx=x+.5-p.x,dz=z+.5-p.z,depth=dx*p.nx+dz*p.nz;
+  if(p.wallBacked&&depth<0)continue;
+  if(Math.abs(dx*p.tx+dz*p.tz)<=2&&Math.abs(depth)<=(h===0?2:1))return true;
+ }
+ return false;
+}
 function genPortals(x0,z0){
  const hub=GATE_HUB,wallX=Math.floor(hub.x)-1;
  for(const p of PORT){if(p.x+6<x0||p.x-6>x0+16||p.z+6<z0||p.z-6>z0+16)continue;
@@ -46,16 +59,10 @@ function genPortals(x0,z0){
    put(x,p.base,z,a>1.6||b>3.1?B.LIMEP:B.MARBLE);
    for(let y=p.base+1;y<=p.base+8;y++)put(x,y,z,0);
   }}
-}
-/* The hall's back wall is one drawn masonry panel, not a wall of blocks: it keeps the
-   hall open while the gates stay flush against it. Returns the panel geometry cursor. */
-function portalBackboard(i,o=0){
- const p=PORT[i];if(!p||!p.wallBacked)return o;
- const hub=GATE_HUB,half=(hub.count-1)*hub.step/2+2.6,x=Math.floor(hub.x)-.03,z=hub.z,y=hub.y;
- const stone=[.86,.82,.76],trim=[.97,.94,.88];
- o=pbox(o,x,y+4,z,0,0,1,0,1,0,1,0,0,half,3.94,.035,...stone,false);
- o=pbox(o,x,y+.28,z,0,0,1,0,1,0,1,0,0,half,.28,.07,...trim,false);
- return pbox(o,x,y+7.94,z,0,0,1,0,1,0,1,0,0,half+.12,.12,.09,...trim,false);
+ if(wallX>=x0&&wallX<x0+16)for(let z=z0;z<z0+16;z++){
+  if(!portalWallCell(wallX,hub.y,z))continue;
+  for(let h=0;h<=8;h++)put(wallX,hub.y+h,z,h<=1||h===8?B.LIMEP:B.LIME);
+ }
 }
 /* --- drawing: masonry, portal surface, and sparks --- */
 const PO=new Float32Array(252*240*PORT.length),PT=new Float32Array(42*624*PORT.length),PA=new Float32Array(42*40*PORT.length),PE=new Float32Array(42*6500);
@@ -213,10 +220,16 @@ function engraveText(o,p,text,cy,c,s=.08,width=8,z=-.43){
  }
  return o;
 }
+const portalLettering=[];
+function portalInRange(x,y,z){
+ const e=cam.e,r=farFog+8,dx=x-e[0],dy=y-e[1],dz=z-e[2];
+ return dx*dx+dy*dy+dz*dz<=r*r;
+}
 function buildPortalEngraving(){
  if(pTextN)return;
  let o=0;const ink=[.08,.075,.07,1];
  for(const p of PORT){
+  const first=o/7;
   const place=MAP_PLACES.find(q=>q.gate===p||q.gate===PORT[p.to]);
   const country=place&&place.region!=='Island'?place.region.split(', ').pop():'';
   const faces=p.wallBacked?[p]:[p,{x:p.x,z:p.z,nx:-p.nx,nz:-p.nz,tx:-p.tx,tz:-p.tz}];
@@ -224,39 +237,48 @@ function buildPortalEngraving(){
    o=engraveText(o,face,p.name,p.base+1+3.91*PGY,ink,p.name.length>20?.0195:.022,20,.665*PGZ+.012);
    if(country)o=engraveText(o,face,country,p.base+1+4.49*PGY,ink,.016,20,.515*PGZ+.012);
   }
+  portalLettering.push({x:p.x,y:p.cy,z:p.z,first,n:o/7-first});
  }
  for(const l of fixedList()){
   const art=l.t==='dohaMia';if(!art&&l.t!=='museum')continue;
   const name=art?'Museum of Islamic Art':'Museum of Islamic Heritage';
   const facade={x:l.x+(art?-2.5:.5),z:l.z+(art?11:26-MZC),nx:0,nz:1,tx:-1,tz:0};
-  o=engraveText(o,facade,name,l.y0+5.5,ink,.13,32,.015);
+  const first=o/7,y=l.y0+5.5;o=engraveText(o,facade,name,y,ink,.13,32,.015);
+  portalLettering.push({x:facade.x,y,z:facade.z,first,n:o/7-first});
  }
  const haram=lmOf('haram');
  for(const [name,nx,nz,depth,along] of HARAM_GATES){
   const x=haram.x+nx*(depth+2.53)+(nx?0:along)+.5;
   const z=haram.z+nz*(depth+2.53)+(nz?0:along)+.5;
-  o=engraveText(o,{x,z,nx,nz,tx:-nz,tz:nx},name,haram.y0+9.48,ink,.12,24,0);
+  const first=o/7,y=haram.y0+9.48;o=engraveText(o,{x,z,nx,nz,tx:-nz,tz:nx},name,y,ink,.12,24,0);
+  portalLettering.push({x,y,z,first,n:o/7-first});
  }
  pTextN=o;
 }
+function portalBuffers(){
+ if(!pBuf||!gl.isBuffer(pBuf[3])){pBuf=[gl.createBuffer(),gl.createBuffer(),gl.createBuffer(),gl.createBuffer()];pTextUploaded=false}
+}
+function portalEngravingDraw(){
+ if(!(playing||glide))return;
+ buildPortalEngraving();portalBuffers();
+ const obj=pObj[3];obj.b=pBuf[3];
+ if(!pTextUploaded){gl.bindBuffer(gl.ARRAY_BUFFER,obj.b);gl.bufferData(gl.ARRAY_BUFFER,PE.subarray(0,pTextN),gl.STATIC_DRAW);pTextUploaded=true}
+ for(const label of portalLettering)if(portalInRange(label.x,label.y,label.z)){
+  obj.first=label.first;obj.n=label.n;drawColor(obj,gl.TRIANGLES,1,1);
+ }
+}
 function portalDraw(now){
  if(!(playing||glide))return;
- buildPortalEngraving();
- const t=now/1000,e=cam.e,fw=cam.fw,lim=(farFog+12)*(farFog+12),o=[0,0,0,0];
- let hall=false;
- for(const p of PORT){const dx=p.x-e[0],dz=p.z-e[2];if(dx*dx+dz*dz>lim||dx*fw[0]+(p.cy-e[1])*fw[1]+dz*fw[2]<-PR-2)continue;portalGeo(p,t,o);if(p.wallBacked)hall=true}
- if(hall)o[0]=portalBackboard(0,o[0]);
+ const t=now/1000,e=cam.e,fw=cam.fw,o=[0,0,0,0];
+ for(const p of PORT){const dx=p.x-e[0],dz=p.z-e[2];if(!portalInRange(p.x,p.cy,p.z)||dx*fw[0]+(p.cy-e[1])*fw[1]+dz*fw[2]<-PR-2)continue;portalGeo(p,t,o)}
  for(const board of nearbyPhotoBoards())o[0]=photoBoardFrame(board,o[0]);
- if(!o[0]&&!o[1]&&!o[2]&&!pTextN)return;
- if(!pBuf||!gl.isBuffer(pBuf[0])){pBuf=[gl.createBuffer(),gl.createBuffer(),gl.createBuffer(),gl.createBuffer()];pTextUploaded=false}
- const arrs=[PO,PT,PA,PE];
- for(let i=0;i<4;i++){
-  pObj[i].b=pBuf[i];pObj[i].n=i===3?pTextN/7:o[i]/7;
-  if(i===3){if(pTextUploaded)continue;gl.bindBuffer(gl.ARRAY_BUFFER,pBuf[i]);gl.bufferData(gl.ARRAY_BUFFER,arrs[i].subarray(0,pTextN),gl.STATIC_DRAW);pTextUploaded=true;continue}
+ if(!o[0]&&!o[1]&&!o[2])return;
+ portalBuffers();const arrs=[PO,PT,PA];
+ for(let i=0;i<3;i++){
+  pObj[i].b=pBuf[i];pObj[i].n=o[i]/7;
   if(!o[i])continue;gl.bindBuffer(gl.ARRAY_BUFFER,pBuf[i]);gl.bufferData(gl.ARRAY_BUFFER,arrs[i].subarray(0,o[i]),gl.DYNAMIC_DRAW)
  }
  drawColor(pObj[0],gl.TRIANGLES,1,1);
- drawColor(pObj[3],gl.TRIANGLES,1,1);
  gl.enable(gl.BLEND);gl.depthMask(false);
  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);drawColor(pObj[1],gl.TRIANGLES,1,.25);
  gl.blendFunc(gl.SRC_ALPHA,gl.ONE);drawColor(pObj[2],gl.TRIANGLES,1,.5);

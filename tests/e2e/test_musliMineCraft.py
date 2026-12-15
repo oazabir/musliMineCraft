@@ -625,6 +625,18 @@ def _flat_spot(g, x=1048.5, z=1027.5):
 
 
 class TestControls:
+    def test_grass_dirt_and_water_top_textures_have_no_sharp_specks(self, loaded):
+        peaks = loaded.ev("""()=>[T.GTOP,T.DIRT,T.WATER].map(t=>{
+          const data=atlasCanvas.getContext('2d').getImageData((t&7)*ATS,(t>>3)*ATS,ATS,ATS).data;
+          const pixel=(x,y,c)=>data[(y*ATS+x)*4+c];let peak=0;
+          for(let y=0;y<ATS;y++)for(let x=0;x<ATS;x++)for(let c=0;c<3;c++){
+            const a=pixel(x,y,c);
+            peak=Math.max(peak,Math.abs(a-pixel((x+1)%ATS,y,c)),Math.abs(a-pixel(x,(y+1)%ATS,c)));
+          }
+          return peak;
+        })""")
+        assert all(0 < peak <= 14 for peak in peaks), peaks
+
     def test_sprinting_up_stairs_keeps_camera_above_treads(self, started):
         result = started.ev("""(()=>{
           const x=1040,z=1040,y=35;forceLoad(x>>4,z>>4,2);
@@ -2106,6 +2118,16 @@ class TestAquarium:
 
 
 class TestMuseum:
+    def test_building_lettering_draws_before_transparent_blocks(self, started):
+        order = started.ev("""()=>{
+          const draw=drawColor,uniform=gl.uniform1f,order=[];
+          drawColor=(obj,...args)=>{if(obj===pObj[3]&&obj.n)order.push('lettering');draw(obj,...args)};
+          gl.uniform1f=function(loc,value){if(loc===progT.u.u_pass&&value===1)order.push('transparent');return uniform.call(this,loc,value)};
+          try{render(performance.now())}finally{drawColor=draw;gl.uniform1f=uniform}
+          return order;
+        }""")
+        assert order[:-1] and all(item == "lettering" for item in order[:-1]) and order[-1] == "transparent", order
+
     def test_doha_has_additional_art_objects(self, loaded):
         assert loaded.ev("""(()=>{const l=lmOf('dohaMia');return [
           l.fn(l,-7,17,-6)===B.GOLD,
@@ -3729,7 +3751,10 @@ class TestActionSounds:
           try{
             S.settings.sound=true;
             for(const key of ['place','brk','whistle','boom']){
-              contexts.push(actx=new OfflineAudioContext(1,4000,22050));sfx[key](1);
+              contexts.push(actx=new OfflineAudioContext(1,22050,22050));
+              const clip=key==='boom'?explosionSound:key==='place'||key==='brk'?blockSound:null;
+              if(clip&&!await loadSoundClip(actx,clip))throw Error(key+' clip did not decode');
+              sfx[key](1);
             }
             S.settings.sound=false;contexts.push(actx=new OfflineAudioContext(1,4000,22050));
             for(const key of ['place','brk','whistle','boom'])sfx[key](1);
@@ -3738,6 +3763,7 @@ class TestActionSounds:
           return peaks;
         }""")
         assert all(.01 < p < 1 for p in peaks[:4]), peaks
+        assert peaks[0] == peaks[1], peaks
         assert peaks[4] == 0, peaks
 
 
@@ -4112,6 +4138,25 @@ class TestOwnersPalace:
 
 
 class TestPortals:
+    def test_portals_protect_only_the_wall_and_gate_cells(self, loaded):
+        result = loaded.ev("""()=>{
+          const p=PORT[0],x=Math.floor(p.x),z=Math.floor(p.z),y=p.base;
+          return [portalProtected(x,y,z),portalProtected(x,y+2,z),protectedLandmarkBlock(x-1,y+2,z),
+            portalProtected(x+3,y,z),protectedLandmarkBlock(x+3,y,z),portalProtected(x,y+7,z)];
+        }""")
+        assert result == [True, True, True, False, False, False], result
+
+    def test_portals_are_culled_by_height_above_the_gate(self, loaded):
+        result = loaded.ev("""()=>{
+          const p=PORT[0],old=Array.from(cam.e);
+          try{
+            Object.assign(cam.e,[p.x,p.cy+2,p.z]);const near=portalInRange(p.x,p.cy,p.z);
+            Object.assign(cam.e,[p.x,p.cy+farFog+20,p.z]);const above=portalInRange(p.x,p.cy,p.z);
+            return [near,above];
+          }finally{Object.assign(cam.e,old)}
+        }""")
+        assert result == [True, False], result
+
     def test_gates_around_the_start_and_a_gate_home_at_each_place(self, loaded):
         g = loaded
         P = g.ev("__portals()")
@@ -4279,13 +4324,15 @@ class TestPortals:
 
     def test_landmarks_back_panel_is_compact_with_floor_aligned_gates(self, loaded):
         g = loaded
-        r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='landmarks');return{
+        r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='landmarks'),hub=GATE_HUB,x=Math.floor(hub.x)-1,z=Math.floor(hub.z);
+          forceLoad(x>>4,z>>4,3);return{
           name:lmName(l),x:l.x,z:l.z,frontDist:Math.hypot(l.x+GATE_HUB.nx*4-LAKE.x,l.z+GATE_HUB.nz*4-LAKE.z),
-          panel:portalBackboard(0),solid:l.fn(l,0,1,0),dims:[l.ex,l.ez,l.h],gateDepth:(__portals()[0].x-l.x)*GATE_HUB.nx+(__portals()[0].z-l.z)*GATE_HUB.nz,
+          wall:PORT.filter(p=>p.wallBacked).every(p=>[1,4,8].every(h=>DEFS[getB(x,hub.y+h,Math.floor(p.z))].solid)),
+          open:getB(x+1,hub.y+2,z)===B.AIR,solid:l.fn(l,0,1,0),dims:[l.ex,l.ez,l.h],gateDepth:(__portals()[0].x-l.x)*GATE_HUB.nx+(__portals()[0].z-l.z)*GATE_HUB.nz,
           gap:GATE_HUB.step-4.6*PGS,
           hubZ:GATE_HUB.z,gateN:__portals().filter(p=>p.name!=='the start').length}})()""")
         assert r["name"] == "Landmarks" and r["frontDist"] > 16, f"Expected the hall on the far side of the lake, observed {r}"
-        assert r["panel"] > 0 and r["solid"] == -1, f"Expected one rendered back panel with no enclosing block walls, observed {r}"
+        assert r["wall"] and r["open"] and r["solid"] == -1, f"Expected a solid back wall with a clear approach, observed {r}"
         assert r["dims"][2] <= 8 and -8 < r["gateDepth"] < -5.5 and abs(r["gap"]-2)<.1, f"Expected a short ticket-booth panel, floor-level gates, and two-block gaps, observed {r}"
         assert r["gateN"] == 12, f"Expected all twelve destination gates, observed {r}"
 

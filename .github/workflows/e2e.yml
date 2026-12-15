@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Check that dist/musliMineCraft.html is up to date
         run: |
@@ -23,7 +23,8 @@ jobs:
 
   e2e:
     needs: dist
-    runs-on: ubuntu-latest
+    # Keep browser dependency installation on Ubuntu 24.04 while the 26.04 apt feed returns 403.
+    runs-on: ubuntu-24.04
     # four runners each take a quarter of the suite (~10 min); the rest is headroom, because a run cut
     # off at the cap prints no failure names
     timeout-minutes: 45
@@ -34,7 +35,7 @@ jobs:
         shard: [1, 2, 3, 4]
     name: e2e (${{ matrix.shard }}/4)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: actions/setup-python@v5
         with:

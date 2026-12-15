@@ -773,3 +773,50 @@ Keywords: builder bots, build speed, BOT_GAP, BOT_JOIN_GAP, b.np, botTick, joinB
 Context: Issue #52 asked to make it easier to build with the bots by making them build slower so the player can keep up. Builders placed a block every 0.8-1.2 s and kept that pace after the player joined, so a short build could finish before the child picked the right block and laid their three blocks.
 Change: `4b-bots.js` has two new constants, `BOT_GAP=2.2` and `BOT_JOIN_GAP=2.8`; after each placed block `botTick` sets `b.np` from the normal pause (2.2-3.3 s) or the joined pause (2.8-4.2 s) while `JB.bot===b`. `joinBuild` also raises the current pause to `BOT_JOIN_GAP`, so the first block after joining waits too. Tidy-up speed is unchanged. New test `test_bots_build_slower_and_wait_longer_while_you_build_with_them` measures the time between bot placements and after joining.
 Future: bots still finish a build while the player is joined and places nothing (as the no-contribution test expects), just more slowly. A real-time join on a phone was not watched by hand; the e2e test runs on simulated game time.
+
+## 2026-12-14: Use Node.js 24 for workflow checkout
+Keywords: checkout, node 24, github actions, workflow, e2e, pages
+Context: GitHub flagged checkout v4 for using the deprecated Node.js 20 runtime.
+Change: Use checkout v5 in the e2e and Pages workflows.
+
+## 2026-12-14: Build the portal wall from blocks
+Keywords: #57, portal wall, landmarks, genportals, 5f-portals, limestone, collision
+Context: The wall behind the Landmark gates was only drawn scenery.
+Change: Generate limestone blocks with pale trim in the chunks behind the gates. Remove the old panel and check the solid wall and clear approach in e2e.
+
+## 2026-12-14: Use the wood sound for block edits
+Keywords: block place, block break, wood effect, mp3, audio, 5-game, testactionsounds
+Context: Use the supplied wood effect when the player adds or removes blocks.
+Change: Embed the MP3 and decode it once for offline playback. Keep mute and the existing builder sounds.
+
+## 2026-12-14: Use the Freesound explosion clip
+Keywords: explosion, bomb, freesound community, sfx.boom, mp3, 5-game, testactionsounds
+Context: Replace the synthesized explosion with the supplied MP3.
+Change: Embed the Freesound Community clip for offline playback and preserve mute and distance-based volume.
+
+## 2026-12-15: Remove specks from grass, dirt and water
+Keywords: #59, grass, dirt, water, texture, atlas, 2-core, 3-gl, sparkle
+Context: High-contrast flecks looked like seeds on the terrain and water.
+Change: Use broad tileable colour variations for grass and dirt, soften the water waves, and remove the welcome-scene sparkle. Check neighbouring atlas pixels including tile edges.
+
+## 2026-12-15: Let glass and water cover building lettering
+Keywords: #48, title, heritage museum, doha museum, engraving, depth, transparent pass, 3-gl, 5f-portals
+Context: Building lettering could draw over glass or water, and Doha had a duplicate screen overlay.
+Change: Draw the world lettering with opaque models before transparent blocks and use the world lettering alone at Doha.
+
+## 2026-12-15: Tighten portal protection and viewing range
+Keywords: #55, #49, portal wall, portal protection, portalprotected, portalinrange, altitude, lettering, 5f-portals
+Context: The whole gate pad and Landmark hall footprint restricted edits, and gates could render from far overhead.
+Change: Protect the gate footprint and exact wall cells. Cull gate geometry and lettering using camera height as well as horizontal distance.
+
+## 2026-12-15: Keep the welcome camera above the portal wall sightline
+Keywords: welcome, panorama, dome, portal wall, GATE_HUB, welcomeCam, 7-ui, test_twelve_sampled_frames_show_the_real_mosque_builders_and_terrain
+Context: The solid portal hall wall crosses the line between the portrait welcome camera and the mosque.
+Change: Set a minimum eye height east of the wall based on the sightline to the dome. Keep the terrain-following camera height when it already clears the wall.
+Future: Recheck the sightline if the hall or mosque moves.
+
+## 2026-12-15: Pin browser test runners to Ubuntu 24.04
+Keywords: ci, e2e, e2e.yml, playwright, chromium, ubuntu, apt, resolute, 403
+Context: The Microsoft apt feed for Ubuntu 26.04 returned HTTP 403 during Chromium dependency installation.
+Change: Run the browser test matrix on Ubuntu 24.04 with the existing Playwright dependency install.
+Future: Revisit the pin when the 26.04 runner can install browser dependencies.
