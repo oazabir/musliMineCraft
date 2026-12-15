@@ -808,3 +808,9 @@ Change: Draw the world lettering with opaque models before transparent blocks an
 Keywords: #55, #49, portal wall, portal protection, portalprotected, portalinrange, altitude, lettering, 5f-portals
 Context: The whole gate pad and Landmark hall footprint restricted edits, and gates could render from far overhead.
 Change: Protect the gate footprint and exact wall cells. Cull gate geometry and lettering using camera height as well as horizontal distance.
+
+## 2026-12-15: Keep the welcome camera above the portal wall sightline
+Keywords: welcome, panorama, dome, portal wall, GATE_HUB, welcomeCam, 7-ui, test_twelve_sampled_frames_show_the_real_mosque_builders_and_terrain
+Context: The solid portal hall wall crosses the line between the portrait welcome camera and the mosque.
+Change: Set a minimum eye height east of the wall based on the sightline to the dome. Keep the terrain-following camera height when it already clears the wall.
+Future: Recheck the sightline if the hall or mosque moves.

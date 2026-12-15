@@ -290,7 +290,11 @@ function welcomeCam(dt){
  W.t+=dt*W.sp;ckT+=dt;
  if(!WM.ready&&menuChunksReady())menuInit();
  const u=W.t*6.28318/WP,cx=WM.cx+1.2*Math.sin(u),cz=WM.cz+.6*Math.cos(u);
- const gy=wGround(cx,cz)+2.6;
+ // Keep the far-side camera's sightline to the dome above the portal hall.
+ const wallEast=Math.floor(GATE_HUB.x);
+ const wallTop=GATE_HUB.y+9;
+ const domeClearance=wallTop+.25-(cx-wallEast)*(38-wallTop)/(wallEast-MQP[0]);
+ const gy=Math.max(wGround(cx,cz)+2.6,cx>wallEast?domeClearance:0);
  if(W.snap){W.y0=gy;W.snap=0}else W.y0+=(gy-W.y0)*Math.min(1,dt*4);
  const ty=26+1.5*Math.sin(2*u),tz=MQP[1]+4*Math.sin(u+2.4);
  player.x=cx;player.z=cz;player.y=W.y0-1.62;
