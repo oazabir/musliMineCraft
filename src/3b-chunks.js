@@ -79,7 +79,7 @@ function flowIntoOpening(x,y,z){
  if(getB(x,y+1,z)!==B.WATER&&getB(x-1,y,z)!==B.WATER&&getB(x+1,y,z)!==B.WATER&&
     getB(x,y,z-1)!==B.WATER&&getB(x,y,z+1)!==B.WATER)return;
  for(;y>0&&getB(x,y,z)===B.AIR;y--){
-  if(portalPad(x,z,0)||protectedLandmarkBlock(x,y,z)||machinePostBlock(x,y,z)||!setBlock(x,y,z,B.WATER,3))break;
+  if(portalProtected(x,y,z)||protectedLandmarkBlock(x,y,z)||machinePostBlock(x,y,z)||!setBlock(x,y,z,B.WATER,3))break;
  }
 }
 /* ---- edits ---- */

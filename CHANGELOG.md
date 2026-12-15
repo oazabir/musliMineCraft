@@ -767,3 +767,38 @@ Keywords: #53, 5g-turret, 5d-prison, machinefire, machinepostdraw, gzfx, yellow 
 Context: The animation started beside the camera, making yellow blocks appear to come from the pointer.
 Change: Share the model dimensions with the particle origin, show the first block there for one frame and stagger the rest. Keep the existing pointer selection and hit logic. Test centered and off-center clicks at two model orientations.
 Future: Keep the origin consistent if the model pivot changes.
+
+## 2026-12-14: Use Node.js 24 for workflow checkout
+Keywords: checkout, node 24, github actions, workflow, e2e, pages
+Context: GitHub flagged checkout v4 for using the deprecated Node.js 20 runtime.
+Change: Use checkout v5 in the e2e and Pages workflows.
+
+## 2026-12-14: Build the portal wall from blocks
+Keywords: #57, portal wall, landmarks, genportals, 5f-portals, limestone, collision
+Context: The wall behind the Landmark gates was only drawn scenery.
+Change: Generate limestone blocks with pale trim in the chunks behind the gates. Remove the old panel and check the solid wall and clear approach in e2e.
+
+## 2026-12-14: Use the wood sound for block edits
+Keywords: block place, block break, wood effect, mp3, audio, 5-game, testactionsounds
+Context: Use the supplied wood effect when the player adds or removes blocks.
+Change: Embed the MP3 and decode it once for offline playback. Keep mute and the existing builder sounds.
+
+## 2026-12-14: Use the Freesound explosion clip
+Keywords: explosion, bomb, freesound community, sfx.boom, mp3, 5-game, testactionsounds
+Context: Replace the synthesized explosion with the supplied MP3.
+Change: Embed the Freesound Community clip for offline playback and preserve mute and distance-based volume.
+
+## 2026-12-15: Remove specks from grass, dirt and water
+Keywords: #59, grass, dirt, water, texture, atlas, 2-core, 3-gl, sparkle
+Context: High-contrast flecks looked like seeds on the terrain and water.
+Change: Use broad tileable colour variations for grass and dirt, soften the water waves, and remove the welcome-scene sparkle. Check neighbouring atlas pixels including tile edges.
+
+## 2026-12-15: Let glass and water cover building lettering
+Keywords: #48, title, heritage museum, doha museum, engraving, depth, transparent pass, 3-gl, 5f-portals
+Context: Building lettering could draw over glass or water, and Doha had a duplicate screen overlay.
+Change: Draw the world lettering with opaque models before transparent blocks and use the world lettering alone at Doha.
+
+## 2026-12-15: Tighten portal protection and viewing range
+Keywords: #55, #49, portal wall, portal protection, portalprotected, portalinrange, altitude, lettering, 5f-portals
+Context: The whole gate pad and Landmark hall footprint restricted edits, and gates could render from far overhead.
+Change: Protect the gate footprint and exact wall cells. Cull gate geometry and lettering using camera height as well as horizontal distance.
