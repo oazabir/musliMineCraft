@@ -814,3 +814,9 @@ Keywords: welcome, panorama, dome, portal wall, GATE_HUB, welcomeCam, 7-ui, test
 Context: The solid portal hall wall crosses the line between the portrait welcome camera and the mosque.
 Change: Set a minimum eye height east of the wall based on the sightline to the dome. Keep the terrain-following camera height when it already clears the wall.
 Future: Recheck the sightline if the hall or mosque moves.
+
+## 2026-12-15: Pin browser test runners to Ubuntu 24.04
+Keywords: ci, e2e, e2e.yml, playwright, chromium, ubuntu, apt, resolute, 403
+Context: The Microsoft apt feed for Ubuntu 26.04 returned HTTP 403 during Chromium dependency installation.
+Change: Run the browser test matrix on Ubuntu 24.04 with the existing Playwright dependency install.
+Future: Revisit the pin when the 26.04 runner can install browser dependencies.
