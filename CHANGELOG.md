@@ -820,3 +820,9 @@ Keywords: ci, e2e, e2e.yml, playwright, chromium, ubuntu, apt, resolute, 403
 Context: The Microsoft apt feed for Ubuntu 26.04 returned HTTP 403 during Chromium dependency installation.
 Change: Run the browser test matrix on Ubuntu 24.04 with the existing Playwright dependency install.
 Future: Revisit the pin when the 26.04 runner can install browser dependencies.
+
+## 2026-12-16: Limit portal protection to the patterned pad
+Keywords: portal protection, portalProtected, portalSurface, genPortals, 5f-portals, marble, pad border
+Context: The protection volume prevented edits in open space around gates and across the hall wall.
+Change: Share the pad footprint between generation and protection. Protect the marble and patterned surface, and allow edits to the hall wall, foundation, and open space. Update the end-to-end protection test.
+Future: Use the same surface helper if the pad design changes.
