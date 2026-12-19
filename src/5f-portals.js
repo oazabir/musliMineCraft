@@ -42,21 +42,22 @@ function portalWallCell(x,y,z){
  const h=GATE_HUB;
  return x===Math.floor(h.x)-1&&y>=h.y&&y<=h.y+8&&Math.abs(z+.5-h.z)<=(h.count-1)*h.step/2+2.6;
 }
+function portalSurface(p,x,z){
+ if(p.wallBacked&&x<Math.floor(GATE_HUB.x)-1)return 0;
+ const dx=x+.5-p.x,dz=z+.5-p.z;
+ const a=Math.abs(dx*p.tx+dz*p.tz),b=Math.abs(dx*p.nx+dz*p.nz);
+ if(a>2.6||b>4.1)return 0;
+ return a>1.6||b>3.1?B.LIMEP:B.MARBLE;
+}
 function portalProtected(x,y,z){
- for(const p of PORT){
-  const h=y-p.base;if(h<0||h>4)continue;
-  const dx=x+.5-p.x,dz=z+.5-p.z,depth=dx*p.nx+dz*p.nz;
-  if(p.wallBacked&&depth<0)continue;
-  if(Math.abs(dx*p.tx+dz*p.tz)<=2&&Math.abs(depth)<=(h===0?2:1))return true;
- }
- return false;
+ return !portalWallCell(x,y,z)&&PORT.some(p=>y===p.base&&portalSurface(p,x,z));
 }
 function genPortals(x0,z0){
  const hub=GATE_HUB,wallX=Math.floor(hub.x)-1;
  for(const p of PORT){if(p.x+6<x0||p.x-6>x0+16||p.z+6<z0||p.z-6>z0+16)continue;
-  for(let z=z0;z<z0+16;z++)for(let x=x0;x<x0+16;x++){const dx=x+.5-p.x,dz=z+.5-p.z,a=Math.abs(dx*p.tx+dz*p.tz),b=Math.abs(dx*p.nx+dz*p.nz);if(a>2.6||b>4.1||p.wallBacked&&x<wallX)continue;
+  for(let z=z0;z<z0+16;z++)for(let x=x0;x<x0+16;x++){const surface=portalSurface(p,x,z);if(!surface)continue;
    for(let y=Math.max(1,p.base-4);y<p.base;y++)put(x,y,z,B.LIME);
-   put(x,p.base,z,a>1.6||b>3.1?B.LIMEP:B.MARBLE);
+   put(x,p.base,z,surface);
    for(let y=p.base+1;y<=p.base+8;y++)put(x,y,z,0);
   }}
  if(wallX>=x0&&wallX<x0+16)for(let z=z0;z<z0+16;z++){

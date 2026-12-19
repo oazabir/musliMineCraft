@@ -4138,13 +4138,17 @@ class TestOwnersPalace:
 
 
 class TestPortals:
-    def test_portals_protect_only_the_wall_and_gate_cells(self, loaded):
+    def test_portals_protect_only_the_patterned_pad_surface(self, loaded):
         result = loaded.ev("""()=>{
           const p=PORT[0],x=Math.floor(p.x),z=Math.floor(p.z),y=p.base;
-          return [portalProtected(x,y,z),portalProtected(x,y+2,z),protectedLandmarkBlock(x-1,y+2,z),
-            portalProtected(x+3,y,z),protectedLandmarkBlock(x+3,y,z),portalProtected(x,y+7,z)];
+          const guard=(x,y,z)=>portalProtected(x,y,z)||protectedLandmarkBlock(x,y,z);
+          return {
+            marble:guard(x,y,z),border:guard(x+3,y,z),
+            above:guard(x,y+2,z),foundation:guard(x,y-1,z),
+            wall:guard(x-1,y+2,z),outside:guard(x+5,y,z)
+          };
         }""")
-        assert result == [True, True, True, False, False, False], result
+        assert result == dict(marble=True, border=True, above=False, foundation=False, wall=False, outside=False)
 
     def test_portals_are_culled_by_height_above_the_gate(self, loaded):
         result = loaded.ev("""()=>{
