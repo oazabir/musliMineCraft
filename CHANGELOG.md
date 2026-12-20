@@ -838,3 +838,8 @@ Keywords: #66, portal protection, limestone, wall, portalWallCell, portalProtect
 Context: The portal pad was protected while players could break the limestone wall behind the gates.
 Change: Protect the generated wall and its trim using the same footprint as generation. Keep the pad protected and test that the space above and behind the wall remains editable.
 Future: Keep using the generation footprint if the wall dimensions change.
+
+## 2026-12-20: Refine terrain pixels and deepen water color
+Keywords: grass, dirt, water, textures, atlas, mottling, 2-core, visible_square_pixels
+Context: The reference shows finer grass pixels and deeper blue water than the previous eight-pixel tiles.
+Change: Paint original sixteen-pixel tiles with muted mottling and translucent blue water. Check pixel size, variation and alpha in the browser.

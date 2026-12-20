@@ -631,14 +631,14 @@ class TestControls:
           const offset=(x,y)=>(y*ATS+x)*4;
           const colors=new Set();let squares=true,alpha=true;
           for(let y=0;y<ATS;y++)for(let x=0;x<ATS;x++){
-            const i=offset(x,y),j=offset(x&~3,y&~3);
+            const i=offset(x,y),j=offset(x&~1,y&~1);
             for(let c=0;c<3;c++)if(data[i+c]!==data[j+c])squares=false;
             colors.add(data[i]*65536+data[i+1]*256+data[i+2]);
             if(data[i+3] !== (t===T.WATER?170:255))alpha=false;
           }
           return {squares,alpha,colors:colors.size};
         })""")
-        assert all(t["squares"] and t["alpha"] and 3 <= t["colors"] <= 18 for t in tiles), tiles
+        assert all(t["squares"] and t["alpha"] and t["colors"] >= 24 for t in tiles), tiles
 
     def test_sprinting_up_stairs_keeps_camera_above_treads(self, started):
         result = started.ev("""(()=>{
