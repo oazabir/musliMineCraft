@@ -98,7 +98,7 @@ function setBlock(x,y,z,b,who){
  if(!inb(x,y,z)||y>=H-1||liftProtected(x,y,z))return false;
  if(b&&b!==B.WATER&&chestBeamCell(x,y,z))return false;
  const k=(x>>4)+(z>>4)*NC,li=(y<<8)|((z&15)<<4)|(x&15),bot=who===1;
- const c=chunks.get(k),was=c?c.v[li]:0,opening=who===0&&b===B.AIR&&y>0&&c&&(DEFS[was].solid||was===B.WATER);
+ const c=chunks.get(k),opening=who===0&&b===B.AIR&&y>0&&c&&DEFS[c.v[li]].solid;
  if(!bot){const bm=bedits.get(k);if(bm&&bm.has(li)){bm.delete(li);PERSIST.botDirty=true}}
  const mp=bot?bedits:edits;let m=mp.get(k);if(!m){m=new Map();mp.set(k,m)}m.set(li,b);if(!bot){PERSIST.dirty.add(k);PERSIST.cnt++}
  if(bot){blAdd(k,li);if(botLog.length>BLOG_MAX)trimBotLog();PERSIST.botDirty=true}
