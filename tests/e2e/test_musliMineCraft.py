@@ -745,9 +745,27 @@ class TestControls:
           const flowed=at(0,0)===B.WATER&&at(0,-1)===B.WATER&&at(0,-2)===B.STONE;
           put(0,1,B.STONE);put(0,1,B.AIR);
           put(0,0,B.AIR);
-          return {flowed,upward:at(0,1),removed:at(0,0),recorded:hasEdit(x,y-1,z)};
+          return {flowed,upward:at(0,1),refilled:at(0,0),recorded:hasEdit(x,y-1,z)};
         })()""")
-        assert r == {"flowed": True, "upward": 0, "removed": 0, "recorded": True}
+        assert r == {"flowed": True, "upward": 0, "refilled": 8, "recorded": True}
+
+    def test_water_refills_a_removed_water_block_from_its_neighbours(self, loaded):
+        r = loaded.ev("""(()=>{
+          const x=1044,y=42,z=1044;
+          forceLoad(x>>4,z>>4,1);
+          const put=(dx,dy,b)=>setBlock(x+dx,y+dy,z,b,0);
+          const at=(dx,dy)=>getB(x+dx,y+dy,z);
+          put(0,0,B.WATER);put(1,0,B.WATER);
+          put(0,0,B.AIR);
+          const beside=at(0,0)===B.WATER;
+          put(0,2,B.WATER);put(0,1,B.WATER);
+          put(0,1,B.AIR);
+          const above=at(0,1)===B.WATER&&at(0,2)===B.WATER;
+          put(5,0,B.WATER);put(5,0,B.AIR);
+          const lone=at(5,0);
+          return {beside,above,lone};
+        })()""")
+        assert r == {"beside": True, "above": True, "lone": 0}
 
     def test_wasd_keys_move_the_player_and_space_jumps_on_desktop(self, desktop):
         """On a desktop, W moves forward, S back, A/D sidestep, and Space makes the player jump."""
