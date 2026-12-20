@@ -2,7 +2,8 @@
 const chunks=new Map(),loaded=[],vpool=[],dirtySet=new Set(),botLog=[],blc=new Map(),MAXC=330,BLOG_MAX=12000;
 const PERSIST={db:null,ok:false,dirty:new Set(),botDirty:false,cnt:0,clr:new Set()};
 let lck=-1,lcv=null,worldDirty=false,RAD=4,loadBoost=0,flowT=0,flowNow=0;
-const FLOWQ=[],FLOW_T=350,FLOW_MAX=400,FLOW_FILL=400,FLOWAN=new Map();
+const FLOWQ=[],FLOW_T=250,FLOW_MAX=400,FLOW_FILL=400,FLOWAN=new Map(),FLOWLV=new Map();
+const FLOW_REACH=7,FLOW_H=[14,12,11,9,7,5,4,2],SIDES=[[-1,0],[1,0],[0,-1],[0,1]];
 function chunkAt(cx,cz){if(cx<0||cz<0||cx>=NC||cz>=NC)return null;const k=cx+cz*NC;if(k===lck)return lcv;lck=k;lcv=chunks.get(k)||null;return lcv}
 function getB(x,y,z){if(y<0||y>=H)return 0;const c=chunkAt(x>>4,z>>4);return c?c.v[(y<<8)|((z&15)<<4)|(x&15)]:0}
 /* block at a place whether or not its chunk is loaded (uses saved edits) */
@@ -74,35 +75,56 @@ function clearEdit(x,y,z){
  if(c){const nb=pristineChunk(x>>4,z>>4).v[li];if(c.v[li]!==nb){c.v[li]=nb;markDirty(c,x,z);beamsDirty=true}}
  worldDirty=true;queueSave();
 }
-function unloadAll(){while(loaded.length)unloadChunk(loaded[loaded.length-1]);qList.length=0;qPos=0;qCx=-9999;FLOWQ.length=0;FLOWAN.clear()}
-/* Water enters a new opening from above or beside it, drops to the floor, then spreads sideways:
-   the more water feeds the opening (depth above plus wet sides), the wider it spreads.
-   On a slope a drop resets the reach, so water also runs downhill, not just straight down.
-   One cell is placed per FLOW_T ms and each new cell rises over FLOW_FILL ms, so the flow
-   looks like a slow wave instead of blocks popping in. */
+function unloadAll(){while(loaded.length)unloadChunk(loaded[loaded.length-1]);qList.length=0;qPos=0;qCx=-9999;FLOWQ.length=0;FLOWAN.clear();FLOWLV.clear()}
+/* Water follows the Minecraft Wiki flow: a block every 5 game ticks (FLOW_T 250 ms, so 4 blocks a
+   second), reach FLOW_REACH 7 blocks on flat ground with one level per block, and the level sets the
+   surface height (FLOW_H: 14 px for a source down to 2 px at level 7; 16 px when water covers it).
+   A drop resets the level, so water runs down a slope and spreads again at the bottom. One cell is
+   placed per FLOW_T and each new cell rises over FLOW_FILL ms. */
+function flowLevel(x,y,z){const l=FLOWLV.get(x+','+y+','+z);return l===undefined?0:l}
 function flowIntoOpening(x,y,z){
- let mass=0;
- for(let d=1;d<=4&&getB(x,y+d,z)===B.WATER;d++)mass++;
- for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]])if(getB(x+dx,y,z)===B.WATER)mass++;
- if(!mass||FLOWQ.length>=FLOW_MAX)return;
- FLOWQ.push([x,y,z,0,Math.min(3,mass)]);
+ if(FLOWQ.length>=FLOW_MAX)return;
+ let lev;
+ if(getB(x,y+1,z)===B.WATER)lev=0;
+ else{
+  lev=FLOW_REACH+1;
+  for(const [dx,dz] of SIDES)if(getB(x+dx,y,z+dz)===B.WATER)lev=Math.min(lev,flowLevel(x+dx,y,z+dz)+1);
+ }
+ if(lev>FLOW_REACH)return;
+ FLOWQ.push([x,y,z,lev]);
 }
-/* water the player places flows too: it falls first, then spreads by its own mass */
+/* water the player places flows too: it falls first, then spreads away by level */
 function flowFromWater(x,y,z){
  if(!chunkAt(x>>4,z>>4)||FLOWQ.length>=FLOW_MAX)return;
- let mass=1;
- for(let d=1;d<=4&&getB(x,y+d,z)===B.WATER;d++)mass++;
- for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]])if(getB(x+dx,y,z+dz)===B.WATER)mass++;
- const rad=Math.min(3,mass);
- if(y>1&&getB(x,y-1,z)===B.AIR)FLOWQ.unshift([x,y-1,z,0,rad]);
- for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]])if(getB(x+dx,y,z+dz)===B.AIR&&FLOWQ.length<FLOW_MAX)FLOWQ.push([x+dx,y,z+dz,1,rad]);
+ if(y>1&&getB(x,y-1,z)===B.AIR)FLOWQ.unshift([x,y-1,z,0]);
+ for(const [dx,dz] of SIDES)if(getB(x+dx,y,z+dz)===B.AIR&&FLOWQ.length<FLOW_MAX)FLOWQ.push([x+dx,y,z+dz,1]);
 }
-/* pixel height (0..16) of a water top: 14 when the water has air above (a lowered surface),
-   16 when covered; a newly flowed cell rises from 0 to that height over FLOW_FILL ms */
-function flowHeight(x,y,z,drop){
- const full=drop?14:16;let f=1;
+/* pixel top height (0..16) of one water cell, ignoring the slope to its neighbours; a newly flowed
+   cell rises from 0 to that height over FLOW_FILL ms */
+function flowHeight(x,y,z){
+ const full=getB(x,y+1,z)===B.WATER?16:FLOW_H[flowLevel(x,y,z)];let f=1;
  if(FLOWAN.size){const t=FLOWAN.get(x+','+y+','+z);if(t!==undefined)f=Math.max(0,Math.min(1,(flowNow-t)/FLOW_FILL))}
  return f<1?Math.round(full*f):full;
+}
+function flowRise(x,y,z){
+ if(!FLOWAN.size)return 1;
+ const t=FLOWAN.get(x+','+y+','+z);return t===undefined?1:Math.max(0,Math.min(1,(flowNow-t)/FLOW_FILL));
+}
+/* corner height (pixels) of a water top at corner (sx,sz), as the Minecraft fluid renderer does it:
+   average the water columns that touch the corner (the diagonal only when an edge column has water);
+   water with water above is full height; full edge or diagonal water makes the corner full; heights
+   of 0.8 or more (13 px) count ten times heavier than lower ones. Both cells at a shared corner get
+   the same height, so their top faces meet and the surface looks like one slope. */
+function waterCorner(x,y,z,sx,sz){
+ if(getB(x,y+1,z)===B.WATER)return 16;
+ const smp=(cx,cz)=>getB(cx,y+1,cz)===B.WATER?16:getB(cx,y,cz)===B.WATER?FLOW_H[flowLevel(cx,y,cz)]:-1;
+ const a=smp(x+sx,z),b=smp(x,z+sz);
+ if(a===16||b===16)return 16;
+ let s=0,w=0;
+ const add=h=>{if(h<0)return;const k=h>=13?10:1;s+=h*k;w+=k};
+ add(FLOW_H[flowLevel(x,y,z)]);add(a);add(b);
+ if(a>=0||b>=0){const c=smp(x+sx,z+sz);if(c===16)return 16;add(c)}
+ return Math.round(s/w);
 }
 function flowAnim(now){
  flowNow=now;
@@ -119,15 +141,16 @@ function flowTick(now){
  if(!FLOWQ.length||now-flowT<FLOW_T)return;
  flowT=now;
  while(FLOWQ.length){
-  const q=FLOWQ.shift(),x=q[0],y=q[1],z=q[2],d=q[3],rad=q[4];
+  const q=FLOWQ.shift(),x=q[0],y=q[1],z=q[2],lev=q[3];
   if(y<1||y>=H-1||!chunkAt(x>>4,z>>4)||getB(x,y,z)!==B.AIR)continue;
   if(portalPad(x,z,0)||protectedLandmarkBlock(x,y,z)||machinePostBlock(x,y,z)||!setBlock(x,y,z,B.WATER,3))continue;
+  FLOWLV.set(x+','+y+','+z,lev);
   FLOWAN.set(x+','+y+','+z,now);
-  if(y>1&&getB(x,y-1,z)===B.AIR)FLOWQ.unshift([x,y-1,z,0,rad]);
-  else if(d<rad&&FLOWQ.length<FLOW_MAX){
+  if(y>1&&getB(x,y-1,z)===B.AIR)FLOWQ.unshift([x,y-1,z,0]);
+  else if(lev<FLOW_REACH&&FLOWQ.length<FLOW_MAX){
    const down=[],flat=[];
-   for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]])if(getB(x+dx,y,z+dz)===B.AIR){
-    (y>1&&getB(x+dx,y-1,z+dz)===B.AIR?down:flat).push([x+dx,y,z+dz,d+1,rad]);
+   for(const [dx,dz] of SIDES)if(getB(x+dx,y,z+dz)===B.AIR){
+    (y>1&&getB(x+dx,y-1,z+dz)===B.AIR?down:flat).push([x+dx,y,z+dz,lev+1]);
    }
    for(const s of down)FLOWQ.push(s);
    for(const s of flat)FLOWQ.push(s);
@@ -145,6 +168,7 @@ function setBlock(x,y,z,b,who){
  const mp=bot?bedits:edits;let m=mp.get(k);if(!m){m=new Map();mp.set(k,m)}m.set(li,b);if(!bot){PERSIST.dirty.add(k);PERSIST.cnt++}
  if(bot){blAdd(k,li);if(botLog.length>BLOG_MAX)trimBotLog();PERSIST.botDirty=true}
  else if(JB&&who===0){const gk=gkey(x,y,z);if(b&&joinMap.get(gk)===b)JB.mine.add(gk);else JB.mine.delete(gk)}
+ if(who===0){const fk=x+','+y+','+z;FLOWLV.delete(fk);FLOWAN.delete(fk)}
  if(c){c.v[li]=b;if(b&&y>c.my)c.my=y;markDirty(c,x,z);if(b===B.CHEST||c.chests.length)beamsDirty=true}
  worldDirty=true;queueSave();
  if(who===0)checkMission();
@@ -207,7 +231,12 @@ function meshChunk(c){
     (z+q[2])*16-axis[2]*8,T.PANEL+64*q[3],245,0);
    continue;
   }
-  const pass=df.trans?1:0,aoOn=df.kind==='o',dropTop=b===B.WATER&&PAD[pi+324]!==B.WATER,wh=b===B.WATER?flowHeight(x,y,z,dropTop):16;
+  const pass=df.trans?1:0,aoOn=df.kind==='o';
+  let wc=null;
+  if(b===B.WATER){
+   wc=[16,16,16,16];
+   if(PAD[pi+324]!==B.WATER){const wr=flowRise(x,y,z);for(let i=0;i<4;i++)wc[i]=Math.round(waterCorner(x,y,z,(i&1)?1:-1,(i>>1)?1:-1)*wr)}
+  }
   for(let f=0;f<6;f++){
    if(f===5&&y===0)continue;
    const nb=PAD[pi+FND[f]];
@@ -221,7 +250,7 @@ function meshChunk(c){
    }
    const rot=ao4[0]+ao4[2]>ao4[1]+ao4[3]?0:1;
    for(let k=0;k<4;k++){
-    const c4=(k+rot)&3,q=px[c4];let Y=(y+q[1])*16;if(b===B.WATER&&q[1]===1)Y+=wh-16;
+    const c4=(k+rot)&3,q=px[c4];let Y=(y+q[1])*16;if(wc&&q[1]===1)Y=y*16+wc[q[0]|(q[2]<<1)];
     vtx(pass,(x+q[0])*16,Y,(z+q[2])*16,t+64*q[3],(fa.s*AO_K[ao4[c4]]*255)|0,df.emis?255:0);
    }
   }

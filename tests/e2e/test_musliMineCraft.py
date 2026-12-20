@@ -741,7 +741,10 @@ class TestControls:
           let t=performance.now()+1e6;const tick=n=>{for(let i=0;i<n;i++)flowTick(t+=FLOW_T)};
           const put=(dx,dy,b)=>setBlock(x+dx,y+dy,z,b,0);
           const at=(dx,dy)=>getB(x+dx,y+dy,z);
-          for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)setBlock(x+dx,y-2,z+dz,B.STONE,0);
+          for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){
+            setBlock(x+dx,y-2,z+dz,B.STONE,0);
+            if(Math.abs(dx)===3||Math.abs(dz)===3)for(let dy=-1;dy<=3;dy++)setBlock(x+dx,y+dy,z+dz,B.STONE,0);
+          }
           put(0,0,B.STONE);setBlock(x-1,y,z,B.WATER,3);
           put(0,0,B.AIR);
           const immediate=at(0,0);
@@ -752,6 +755,7 @@ class TestControls:
           tick(6);
           put(0,1,B.STONE);put(0,1,B.AIR);
           const upward=at(0,1);
+          for(let i=0;i<600&&FLOWQ.length;i++)flowTick(t+=FLOW_T);
           put(0,0,B.AIR);
           const removedNow=at(0,0);
           tick(1);
@@ -769,84 +773,119 @@ class TestControls:
           let t=performance.now()+1e6;const tick=n=>{for(let i=0;i<n;i++)flowTick(t+=FLOW_T)};
           const put=(ox,dx,dy,dz,b)=>setBlock(x+ox+dx,y+dy,z+dz,b,0);
           const at=(ox,dx,dy,dz)=>getB(x+ox+dx,y+dy,z+dz);
-          const floor=ox=>{for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)put(ox,dx,-1,dz,B.STONE)};
+          const floor=ox=>{for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++){
+            put(ox,dx,-1,dz,B.STONE);
+            if(Math.abs(dx)===5||Math.abs(dz)===5)for(const dy of [0,1,2])put(ox,dx,dy,dz,B.STONE);
+          }};
           floor(0);floor(10);floor(20);
           setBlock(x,y,z,B.WATER,3);setBlock(x,y+1,z,B.WATER,3);put(0,0,0,0,B.AIR);
           const besideNow=at(0,0,0,0);tick(1);const beside=at(0,0,0,0);tick(6);
+          for(let i=0;i<600&&FLOWQ.length;i++)flowTick(t+=FLOW_T);
           setBlock(x+10,y+2,z,B.WATER,3);setBlock(x+10,y+1,z,B.WATER,3);put(10,0,1,0,B.AIR);
           const aboveNow=at(10,0,1,0);tick(1);const above=at(10,0,1,0);tick(10);
+          for(let i=0;i<600&&FLOWQ.length;i++)flowTick(t+=FLOW_T);
           setBlock(x+20,y,z,B.WATER,3);put(20,0,0,0,B.AIR);tick(8);
           return {besideNow,beside,aboveNow,above,lone:at(20,0,0,0)};
         })()""")
         B = loaded.ev("B.WATER")
         assert r == {"besideNow": 0, "beside": B, "aboveNow": 0, "above": B, "lone": 0}
 
-    def test_water_spreads_sideways_by_its_mass(self, loaded):
+    def test_water_spreads_seven_blocks_and_steps_down_by_level(self, loaded):
+        """Minecraft Wiki: water flows 1 block per 5 game ticks (FLOW_T 250 ms = 4 blocks/s), 7 blocks far on flat ground, one level per block; the height falls with the level."""
         r = loaded.ev("""(()=>{
           const x=1050,y=42,z=1050;
-          forceLoad(x>>4,z>>4,1);forceLoad((x+20)>>4,z>>4,1);
+          forceLoad(x>>4,z>>4,1);
           let t=performance.now()+1e6;const tick=n=>{for(let i=0;i<n;i++)flowTick(t+=FLOW_T)};
-          const put=(ox,dx,dy,dz,b)=>setBlock(x+ox+dx,y+dy,z+dz,b,0);
-          const at=(ox,dx,dz)=>getB(x+ox+dx,y,z+dz);
-          const floor=ox=>{for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++)put(ox,dx,-1,dz,B.STONE);};
-          floor(0);floor(20);
-          setBlock(x-1,y,z,B.WATER,3);put(0,0,0,0,B.STONE);put(0,0,0,0,B.AIR);
-          tick(1);const smallNow=at(0,1,0);tick(6);const small={near:at(0,1,0),far:at(0,2,0)};
-          for(const dy of [1,2,3,4])setBlock(x+20,y+dy,z,B.WATER,3);
-          put(20,0,0,0,B.STONE);put(20,0,0,0,B.AIR);
-          tick(1);const bigNow=at(20,3,0);tick(60);const big={edge:at(20,3,0),corner:at(20,2,1),out:at(20,4,0)};
-          return {smallNow,small,bigNow,big};
+          const put=(dx,dy,b)=>setBlock(x+dx,y+dy,z,b,0);
+          const at=dx=>getB(x+dx,y,z);
+          for(let dx=-9;dx<=9;dx++)for(let dz=-9;dz<=9;dz++)setBlock(x+dx,y-1,z+dz,B.STONE,0);
+          setBlock(x-1,y,z,B.WATER,3);put(0,0,B.STONE);put(0,0,B.AIR);
+          const openNow=at(0);
+          tick(1);const step1=at(0),step2a=at(1);
+          tick(1);const step2=at(1);
+          tick(300);
+          const srcLevel=flowLevel(x-1,y,z),far={d6:at(6),d7:at(7),lv6:flowLevel(x+6,y,z),lv7:flowLevel(x+7,y,z)};
+          const h={src:flowHeight(x-1,y,z),lv1:flowHeight(x,y,z),lv3:flowHeight(x+2,y,z),lv7:flowHeight(x+6,y,z)};
+          return {tickMs:FLOW_T,reach:FLOW_REACH,openNow,step1,step2a,step2,srcLevel,far,h};
         })()""")
         B = loaded.ev("B.WATER")
-        assert r == {"smallNow": 0, "small": {"near": B, "far": 0}, "bigNow": 0, "big": {"edge": B, "corner": B, "out": 0}}
+        assert r["tickMs"] == 250 and r["reach"] == 7, r
+        assert r["openNow"] == 0 and r["step1"] == B and r["step2a"] == 0 and r["step2"] == B, r
+        assert r["srcLevel"] == 0 and r["far"] == {"d6": B, "d7": 0, "lv6": 7, "lv7": 0}, r
+        assert r["h"] == {"src": 14, "lv1": 12, "lv3": 9, "lv7": 2}, r
+
+    def test_water_surface_slopes_down_like_minecraft(self, loaded):
+        """Minecraft fluid renderer corner heights: the water top slopes down toward the lower level, both cells at a shared corner agree, and water above makes it full."""
+        r = loaded.ev("""(()=>{
+          const x=1055,y=42,z=1055;
+          forceLoad(x>>4,z>>4,1);
+          let t=performance.now()+1e6;const tick=n=>{for(let i=0;i<n;i++)flowTick(t+=FLOW_T)};
+          for(let dx=-4;dx<=12;dx++)for(let dz=-3;dz<=3;dz++)setBlock(x+dx,y-1,z+dz,B.STONE,0);
+          /* walls at z+-1 make one channel so the flow runs only along +x */
+          for(let dx=-3;dx<=10;dx++)for(const dz of [-1,1])for(const dy of [0,1])setBlock(x+dx,y+dy,z+dz,B.STONE,0);
+          setBlock(x-1,y,z,B.WATER,3);setBlock(x,y,z,B.STONE,0);setBlock(x,y,z,B.AIR,0);
+          tick(30);t+=1e5;flowTick(t);
+          const c=(dx,sx,sz)=>waterCorner(x+dx,y,z,sx,sz);
+          const slope={lv1west:c(0,-1,0),lv1east:c(0,1,0),lv3west:c(2,-1,0),lv3east:c(2,1,0),srcWest:c(-1,-1,0)};
+          const shared=[c(2,1,0),c(3,-1,0)];
+          setBlock(x+2,y+1,z,B.WATER,3);
+          const covered=[c(2,-1,0),c(2,1,0)];
+          setBlock(x+2,y+1,z,B.AIR,0);
+          const done=[getB(x+6,y,z),getB(x+7,y,z),flowHeight(x+3,y,z)];
+          return {slope,shared,covered,done};
+        })()""")
+        B = loaded.ev("B.WATER")
+        s = r["slope"]
+        assert s["srcWest"] == 14 and s["lv1west"] == 14 and s["lv1east"] == 12, r
+        assert s["lv3west"] == 10 and s["lv3east"] == 8, r
+        assert r["shared"] == [8, 8] and r["covered"] == [16, 16], r
+        assert r["done"] == [B, 0, 7], r
 
     def test_water_runs_down_a_staircase_and_rises_smoothly(self, loaded):
-        """Water keeps its reach after each drop (so it runs downhill), and a new cell rises over FLOW_FILL."""
+        """Water keeps its reach after each drop (so it runs downhill), and a new cell rises over FLOW_FILL; a broken cell beside a source is level 1 (12 px)."""
         r = loaded.ev("""(()=>{
           const x=1060,y=42,z=1060;
           forceLoad(x>>4,z>>4,1);
           let t=performance.now()+1e6;const tick=n=>{for(let i=0;i<n;i++)flowTick(t+=FLOW_T)};
           const put=(ox,dx,dy,dz,b)=>setBlock(x+ox+dx,y+dy,z+dz,b,0);
           /* a stone terrace descending one block per step toward +x, walled at z+-3 and at x-2 */
-          for(let dx=-2;dx<=6;dx++)for(let dz=-3;dz<=3;dz++){
+          for(let dx=-2;dx<=7;dx++)for(let dz=-3;dz<=3;dz++){
             const top=dx<=0?-1:-1-dx;
             for(let dy=top;dy>=-14;dy--)put(0,dx,dy,dz,B.STONE);
-            if(dz===-3||dz===3||dx===-2)for(let dy=top+1;dy<=2;dy++)put(0,dx,dy,dz,B.STONE);
+            if(dz===-3||dz===3||dx===-2||dx===7)for(let dy=top+1;dy<=2;dy++)put(0,dx,dy,dz,B.STONE);
           }
           setBlock(x-1,y,z,B.WATER,3);
           put(0,0,0,0,B.STONE);put(0,0,0,0,B.AIR);
-          tick(40);
+          for(let i=0;i<600&&FLOWQ.length;i++)flowTick(t+=FLOW_T);
           const past=(dx,dy,dz)=>getB(x+dx,y+dy,z+dz);
           const path={open:past(0,0,0),step1:past(1,-1,0),step3:past(3,-3,0),bottom:past(6,-6,0),high:past(6,1,0)};
-          /* smooth rise: a freshly flowed cell starts at height 0 and reaches full height after FLOW_FILL */
-          for(let i=0;i<600&&FLOWQ.length;i++)flowTick(t+=FLOW_T);
+          /* smooth rise: a freshly flowed cell starts at height 0 and reaches its level height after FLOW_FILL */
           const ax=1070,az=1070;
           forceLoad(ax>>4,az>>4,1);
           for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)setBlock(ax+dx,y-1,az+dz,B.STONE,0);
           setBlock(ax-1,y,az,B.WATER,3);setBlock(ax,y,az,B.STONE,0);setBlock(ax,y,az,B.AIR,0);
           t+=1e5;flowTick(t);
-          const h0=flowHeight(ax,y,az,false),anim0=FLOWAN.size;
+          const h0=flowHeight(ax,y,az),anim0=FLOWAN.size;
           flowTick(t+=FLOW_FILL+1);
-          const h1=flowHeight(ax,y,az,false),stillAnim=FLOWAN.has(ax+','+y+','+az);
+          const h1=flowHeight(ax,y,az),stillAnim=FLOWAN.has(ax+','+y+','+az);
           return {path,worm:getB(ax,y,az)===B.WATER,h0,anim0,h1,stillAnim};
         })()""")
         B = loaded.ev("B.WATER")
         assert r["path"] == {"open": B, "step1": B, "step3": B, "bottom": B, "high": 0}, r
-        assert r["worm"] and r["h0"] == 0 and r["anim0"] >= 1 and r["h1"] == 16 and not r["stillAnim"], r
+        assert r["worm"] and r["h0"] == 0 and r["anim0"] >= 1 and r["h1"] == 12 and not r["stillAnim"], r
 
     def test_water_placed_in_the_air_falls_and_spreads(self, loaded):
-        """A water block the player places starts the slow flow: it drops to the floor, then spreads by its mass."""
+        """A water block the player places starts the slow flow: it drops to the floor, then spreads 7 blocks by level."""
         r = loaded.ev("""(()=>{
           const x=1080,y=42,z=1080;
           forceLoad(x>>4,z>>4,1);
           let t=performance.now()+1e6;const tick=n=>{for(let i=0;i<n;i++)flowTick(t+=FLOW_T)};
           const at=(dx,dy,dz)=>getB(x+dx,y+dy,z+dz);
-          for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)setBlock(x+dx,y-4,z+dz,B.STONE,0);
+          for(let dx=-10;dx<=10;dx++)for(let dz=-10;dz<=10;dz++)setBlock(x+dx,y-4,z+dz,B.STONE,0);
           setBlock(x,y,z,B.WATER,0);
           const placed=at(0,0,0);
-          tick(120);
-          let left=0;for(let i=0;i<20;i++){tick(1);left=FLOWQ.length;if(!left)break}
-          return {placed,src:at(0,0,0),drop:at(0,-1,0),rest:at(0,-3,0),side:at(1,-3,0),far:at(4,-3,0),left};
+          for(let i=0;i<1200&&FLOWQ.length;i++)flowTick(t+=FLOW_T);
+          return {placed,src:at(0,0,0),drop:at(0,-1,0),rest:at(0,-3,0),side:at(1,-3,0),far:at(10,-3,0),left:FLOWQ.length};
         })()""")
         B = loaded.ev("B.WATER")
         assert r == {"placed": B, "src": B, "drop": B, "rest": B, "side": B, "far": 0, "left": 0}, r
