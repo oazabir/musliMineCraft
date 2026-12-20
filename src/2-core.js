@@ -146,18 +146,21 @@ function buildAtlas(){
  const add=(c,k)=>[c[0]+k,c[1]+k,c[2]+k];
  const gr=(c,x,y,s,a)=>add(c,(hash2(x,y,s)-.5)*a);
  const P2=Math.PI*2/ATS;
- /* Broad, continuous patches keep the terrain free of stray flecks. */
- const grass=(x,y)=>mix([58,112,38],[108,164,60],pn(x,y,4,101));
- paintHi(T.GTOP,grass);
- const dirt=(x,y)=>mix([86,58,38],[138,98,64],pn(x,y,4,111));
- paintHi(T.DIRT,dirt);
- /* grass side: a ragged turf edge hanging over the soil */
- paintHi(T.GSIDE,(x,y)=>{const d=5+pn(x,0,8,141)*4+(hash2(x,0,143)>.7?3:0);
-  if(y<d){const c=grass(x,y+40);return y>d-2?add(c,-24):c}
-  return y<d+2?add(dirt(x,y),-14):dirt(x,y)});
- /* Soft waves with the same translucency as the original water. */
- paintHi(T.WATER,(x,y)=>{const a=x*P2,b=y*P2,w=Math.sin(a+b+.5*Math.sin(a-b));
-  return [...mix([22,82,130],[66,146,188],(w+1)/2),170]});
+ /* Sample in 4x4 texel squares and use a small palette for readable pixel edges. */
+ const terrainPixels=(t,fn)=>paintHi(t,(x,y)=>fn(x&~3,y&~3));
+ const tone=k=>Math.round(k*5)/5;
+ const grass=(x,y)=>mix([58,112,38],[108,164,60],tone(pn(x,y,4,101)));
+ terrainPixels(T.GTOP,grass);
+ const dirt=(x,y)=>mix([86,58,38],[138,98,64],tone(pn(x,y,4,111)));
+ terrainPixels(T.DIRT,dirt);
+ /* The grass edge follows the same pixel grid as the turf and soil. */
+ terrainPixels(T.GSIDE,(x,y)=>{
+  const edge=pn(x,0,8,141)>.55?8:4;
+  if(y<edge)return add(grass(x,y),y===edge-4?-12:0);
+  return dirt(x,y);
+ });
+ terrainPixels(T.WATER,(x,y)=>{const a=x*P2,b=y*P2,w=Math.sin(a+b+.5*Math.sin(a-b));
+  return [...mix([22,82,130],[66,146,188],tone((w+1)/2)),170]});
  /* fired mud bricks in running bond: each brick its own tint, bevelled, set in pale mortar */
  paintHi(T.MUD,(x,y)=>{const row=y>>3,yy=y&7,off=row&1?8:0,xx=(x+off)&15,bi=((x+off)>>4)&1,id=hash2(bi,row,121);
   if(yy===7||xx===15)return gr(mix([168,152,128],[140,124,102],pn(x,y,8,122)),x,y,123,16);

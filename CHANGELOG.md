@@ -826,3 +826,9 @@ Keywords: portal protection, portalProtected, portalSurface, genPortals, 5f-port
 Context: The protection volume prevented edits in open space around gates and across the hall wall.
 Change: Share the pad footprint between generation and protection. Protect the marble and patterned surface, and allow edits to the hall wall, foundation, and open space. Update the end-to-end protection test.
 Future: Use the same surface helper if the pad design changes.
+
+## 2026-12-20: Pixelate grass, dirt and water textures
+Keywords: #64, texture, atlas, grass, dirt, water, terrainpixels, 2-core
+Context: Smooth color gradients made the terrain and water look blurred even with nearest-neighbor texture filtering.
+Change: Paint square pixels in a limited palette on dirt, grass tops and sides, and water. Keep broad patches and preserve water alpha. Test pixel size, palette and transparency in the browser.
+Future: Review these tiles together if the atlas resolution changes.
