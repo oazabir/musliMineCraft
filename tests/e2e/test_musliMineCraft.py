@@ -3816,6 +3816,22 @@ class TestSignposts:
 
 
 class TestQuests:
+    def test_hidden_mosque_visit_completes_independently(self, started):
+        g = started
+        _hud_open(g, "#btnQuest", "#drQuest")
+        assert "Find a small mosque" in g.page.locator("#panel").inner_text()
+        assert not g.page.locator(".qitem", has_text="Hidden Mosque Visit").count()
+        g.ev("closeModal()")
+        result = g.ev("""()=>{
+          forceLoad(61>>4,370>>4,1);
+          const hall=getB(61,18,370)===B.CARPET&&getB(61,19,370)===B.AIR;
+          const flags=S.q,stars=S.stars;
+          Object.assign(player,{x:61.5,y:19,z:370.5,vy:0});
+          questT=0;questTick(1);questT=0;questTick(1);
+          return {hall,flags:S.q^flags,stars:S.stars-stars};
+        }""")
+        assert result == dict(hall=True, flags=128, stars=2), result
+
     def test_hidden_garden_rewards_discovery_and_saves_once(self, game):
         g = game(PHONE)
         g.start()

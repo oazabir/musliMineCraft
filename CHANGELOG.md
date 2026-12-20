@@ -848,3 +848,8 @@ Change: Paint original sixteen-pixel tiles with muted mottling and translucent b
 Keywords: secret quest, hidden garden, 972, 21, 385, genHiddenGarden, questTick, 3a-world, 5e-places
 Context: The player requested a secret mission at the coordinates shown in the screenshot.
 Change: Generate a small garden with hedges, flowers, water and a path. Give a clue in Quests without adding a flight button. Award two stars once on arrival and save the discovery in the existing quest flags.
+
+## 2026-12-20: Add Hidden Mosque Visit
+Keywords: hidden mosque, secret quest, 61, 19, 370, fixedList, 3a-world, 5e-places
+Context: Add a second secret mission at the coordinates in the screenshot.
+Change: Reuse the small mosque model and award two stars for entering its prayer hall. Show a separate clue without adding a flight shortcut or revealing the mosque on signposts.

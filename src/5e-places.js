@@ -11,7 +11,7 @@ function saeePlace(){
  return l?{n:'Saee (Safa to Marwa)',x:l.x+38,z:l.z}:null;
 }
 function placesNear(x,z){
- if(!placeBase){placeBase=fixedList().map(l=>({n:lmName(l),x:l.x,z:l.z})).concat([{n:'Lake',x:LAKE.x,z:LAKE.z},{n:'Open Air Prison',x:GZ.x,z:GZ.z}]);const s=saeePlace();if(s)placeBase.push(s)}
+ if(!placeBase){placeBase=fixedList().filter(l=>l.t!=='hiddenMosque').map(l=>({n:lmName(l),x:l.x,z:l.z})).concat([{n:'Lake',x:LAKE.x,z:LAKE.z},{n:'Open Air Prison',x:GZ.x,z:GZ.z}]);const s=saeePlace();if(s)placeBase.push(s)}
  const out=placeBase.slice(),rx=Math.floor(x/RG),rz=Math.floor(z/RG);
  for(let a=rx-2;a<=rx+2;a++)for(let b=rz-2;b<=rz+2;b++){const l=lmCell(a,b);if(l)out.push({n:lmName(l),x:l.x,z:l.z})}
  for(const p of out)p.d=Math.hypot(p.x-x,p.z-z);
@@ -105,9 +105,13 @@ const QUESTS=[
  {n:'Garden Walk',d:'Walk among the four water channels of the Charbagh Garden.',to:()=>landNear(lmOf('charbagh')),done:()=>inType('charbagh')},
  {n:'Lake Swim',d:'Take a swim in the lake near the start.',to:()=>[LAKE.x+.5,LAKE.z+15.5,0,-.2],done:()=>player.water&&Math.hypot(player.x-LAKE.x,player.z-LAKE.z)<30},
  {n:'Caravanserai Visit',d:'Visit the caravanserai, the inn where desert travellers rested.',to:()=>landNear(lmOf('caravan')),done:()=>inType('caravan')},
- {n:'Hidden Garden',secret:true,done:()=>{
+ {n:'Hidden Garden',clue:'Find a garden hidden far north of Abu Dhabi.',done:()=>{
   const g=HIDDEN_GARDEN;
   return Math.abs(player.x-g.x-.5)<g.r-1&&Math.abs(player.z-g.z-.5)<g.r-1&&Math.abs(player.y-g.y)<1;
+ }},
+ {n:'Hidden Mosque Visit',clue:'Find a small mosque in the far northwest.',done:()=>{
+  const m=HIDDEN_MOSQUE;
+  return Math.abs(player.x-m.x-.5)<3&&player.z>m.z-6&&player.z<m.z+1&&Math.abs(player.y-m.y)<1;
  }}];
 let questT=0;
 function questTick(dt){
@@ -116,9 +120,9 @@ function questTick(dt){
   if(QUESTS[i].done()){S.q|=1<<i;S.stars+=2;updateHud();sfx.chime();confetti();toast(`Quest complete: ${QUESTS[i].n}! +2 stars`);queueSave()}}
 }
 function questPanel(){
- const publicQuests=QUESTS.filter(q=>!q.secret),n=publicQuests.filter((q,i)=>S.q&(1<<i)).length;
- const found=QUESTS.some((q,i)=>q.secret&&(S.q&(1<<i)));
- modal(`<h2>Quests</h2><p>${n} of ${publicQuests.length} done. Tap a quest to fly there.</p><p>${found?'Secret quest completed: Hidden Garden.':'Secret quest: Find a garden hidden far north of Abu Dhabi.'}</p><div class="qlist">${QUESTS.map((q,i)=>{if(q.secret)return '';const ok=S.q&(1<<i);
+ const publicQuests=QUESTS.filter(q=>!q.clue),n=publicQuests.filter((q,i)=>S.q&(1<<i)).length;
+ const clues=QUESTS.map((q,i)=>q.clue?'<p>'+(S.q&(1<<i)?'Secret quest completed: '+q.n+'.':'Secret quest: '+q.clue)+'</p>':'').join('');
+ modal(`<h2>Quests</h2><p>${n} of ${publicQuests.length} done. Tap a quest to fly there.</p>${clues}<div class="qlist">${QUESTS.map((q,i)=>{if(q.clue)return '';const ok=S.q&(1<<i);
   return`<button class="qitem${ok?' ok':''}" data-q="${i}"><b>${q.n}</b><span>${q.d}</span><em>${ok?'✓ Done · fly again':'Fly there'}</em></button>`}).join('')}</div>
   <div class="row"><button class="btn" data-a="ok">Close</button></div>`,p=>{
   p.querySelector('[data-a=ok]').onclick=closeModal;

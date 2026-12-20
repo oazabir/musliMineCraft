@@ -680,6 +680,7 @@ function haram(l,lx,y,lz){
 }
 const LMT={
  mosque:{fn:mosque,p:v=>MQ[v]},
+ hiddenMosque:{fn:mosque,p:()=>MQ[2]},
  charbagh:{fn:charbagh,p:()=>({hx:17,hz:17,h:13,ymin:-1})},
  museum:{fn:museum,p:()=>({hx:34,hz:61,h:31,ymin:-3,top:31,y0:15,top2:museumTop})},
  village:{fn:village,p:()=>({hx:20,hz:20,h:19,ymin:-1})},
@@ -699,6 +700,7 @@ const LMT={
  palace:{fn:ownersPalace,p:()=>({hx:46,hz:43,h:29,ymin:0})},
  showcase:{fn:showcaseTower,p:()=>({hx:SHOW_HX,hz:SHOW_HX,h:SHOW_TOP,top:SHOW_TOP,y0:15,ymin:0})}
 };
+const HIDDEN_MOSQUE={x:61,y:19,z:370};
 let lmId=0;
 function makeLm(type,v,o,x,z,fixed,id){
  const T0=LMT[type],P=T0.p(v),hx=P.hx,hz=P.hz,ex=o&1?hz:hx,ez=o&1?hx:hz;
@@ -707,7 +709,7 @@ function makeLm(type,v,o,x,z,fixed,id){
  if(!fixed&&(mn<WL+1.5||mx-mn>7.5))return null;
  const cap=Math.max(WL+3,Math.min(type==='mosque'?18:22,H-2-(P.top||P.h)));
  const edge=fixed?Math.round(mx):Math.round(s/pts.length);
- const y0=type==='landmarks'?P.y0:fixed?clamp(Math.max(P.y0||0,edge),WL+1,H-2-(P.top||P.h)):clamp(edge,WL+3,cap);
+ const y0=type==='hiddenMosque'?HIDDEN_MOSQUE.y-1:type==='landmarks'?P.y0:fixed?clamp(Math.max(P.y0||0,edge),WL+1,H-2-(P.top||P.h)):clamp(edge,WL+3,cap);
  return{t:type,v,o,x,z,hx,hz,ex,ez,y0,h:P.h,ymin:P.ymin||0,P,fn:T0.fn,tp:P.top2||null,id:id};
 }
 /* Abu Dhabi's central district, then smaller landmark clusters across the Gulf. */
@@ -737,7 +739,13 @@ const SPAWN_PALMS=[[-17,7],[-7,-13],[-21,-10],[-2,12]];
 const inAvenue=(x,z)=>x>=928&&x<=1002&&z>=984&&z<=1006;
 const AVE_PALMS=[[944,1010],[950,981],[958,1011],[961,980],[972,1012],[974,979]];
 const lmMemo=new Map();let fixedLms=null;
-function fixedList(){if(!fixedLms)fixedLms=FIXED.map((f,i)=>makeLm(f[0],f[1],f[2],SPAWN.x+f[3],SPAWN.z+f[4],true,i));return fixedLms}
+function fixedList(){
+ if(!fixedLms){
+  fixedLms=FIXED.map((f,i)=>makeLm(f[0],f[1],f[2],SPAWN.x+f[3],SPAWN.z+f[4],true,i));
+  fixedLms.push(makeLm('hiddenMosque',2,0,HIDDEN_MOSQUE.x,HIDDEN_MOSQUE.z+4,true,fixedLms.length));
+ }
+ return fixedLms;
+}
 /* Masjid al-Haram is protected as a building, not as the ground round it: its whole floor square and
    everything the haram builder raises (gate lobbies, clock tower, the west apron and its paving) are
    off limits, while the open ground the old footprint fenced in can still be built on */
@@ -763,6 +771,8 @@ function lmCell(rx,rz){
    const t=hash2(rx,rz,SEED+12),v3=hash2(rx,rz,SEED+15),o=Math.floor(hash2(rx,rz,SEED+16)*4);
    const ty=t<.26?'mosque':t<.4?'charbagh':t<.58?'village':t<.68?'caravan':t<.8?'orchard':t<.9?'vineyard':'flowers';
    l=makeLm(ty,v3<.34?1:v3<.67?2:3,o,x,z,false,100+rx*64+rz);
+   const secret=HIDDEN_MOSQUE,shape=MQ[2];
+   if(l&&Math.abs(x-secret.x)<=l.ex+shape.hx&&Math.abs(z-secret.z-4)<=l.ez+shape.hz)l=null;
    if(l&&FEATURED_LMS.some(f=>Math.abs(x-SPAWN.x-f.dx)<l.ex+LMT[f.t].p(0).hx+22&&Math.abs(z-SPAWN.z-f.dz)<l.ez+LMT[f.t].p(0).hz+22))l=null;
   }
  }
