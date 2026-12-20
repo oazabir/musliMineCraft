@@ -767,6 +767,24 @@ class TestControls:
         })()""")
         assert r == {"beside": True, "above": True, "lone": 0}
 
+    def test_water_spreads_sideways_by_its_mass(self, loaded):
+        r = loaded.ev("""(()=>{
+          const x=1050,y=42,z=1050;
+          forceLoad(x>>4,z>>4,1);forceLoad((x+20)>>4,z>>4,1);
+          const put=(ox,dx,dy,dz,b)=>setBlock(x+ox+dx,y+dy,z+dz,b,0);
+          const at=(ox,dx,dz)=>getB(x+ox+dx,y,z+dz);
+          const floor=ox=>{for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++)put(ox,dx,-1,dz,B.STONE);};
+          floor(0);floor(20);
+          put(0,-1,0,0,B.WATER);put(0,0,0,0,B.STONE);put(0,0,0,0,B.AIR);
+          const small={near:at(0,1,0),far:at(0,2,0)};
+          put(20,0,1,0,B.WATER);put(20,0,2,0,B.WATER);put(20,0,3,0,B.WATER);put(20,0,4,0,B.WATER);
+          put(20,0,0,0,B.STONE);put(20,0,0,0,B.AIR);
+          const big={edge:at(20,3,0),corner:at(20,2,1),out:at(20,4,0)};
+          return {small,big};
+        })()""")
+        B = loaded.ev("B.WATER")
+        assert r == {"small": {"near": B, "far": 0}, "big": {"edge": B, "corner": B, "out": 0}}
+
     def test_wasd_keys_move_the_player_and_space_jumps_on_desktop(self, desktop):
         """On a desktop, W moves forward, S back, A/D sidestep, and Space makes the player jump."""
         g = desktop

@@ -2432,11 +2432,23 @@ if(c){const nb=pristineChunk(x>>4,z>>4).v[li];if(c.v[li]!==nb){c.v[li]=nb;markDi
 worldDirty=true;queueSave();
 }
 function unloadAll(){while(loaded.length)unloadChunk(loaded[loaded.length-1]);qList.length=0;qPos=0;qCx=-9999}
+/* Water enters a new opening from above or beside it, drops to the floor, then spreads sideways:
+the more water feeds the opening (depth above plus wet sides), the wider it spreads. */
 function flowIntoOpening(x,y,z){
-if(getB(x,y+1,z)!==B.WATER&&getB(x-1,y,z)!==B.WATER&&getB(x+1,y,z)!==B.WATER&&
-getB(x,y,z-1)!==B.WATER&&getB(x,y,z+1)!==B.WATER)return;
-for(;y>0&&getB(x,y,z)===B.AIR;y--){
-if(portalPad(x,z,0)||protectedLandmarkBlock(x,y,z)||machinePostBlock(x,y,z)||!setBlock(x,y,z,B.WATER,3))break;
+let mass=0;
+for(let d=1;d<=4&&getB(x,y+d,z)===B.WATER;d++)mass++;
+for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]])if(getB(x+dx,y,z)===B.WATER)mass++;
+if(!mass)return;
+const rad=Math.min(3,mass),q=[[x,y,z,0]];let n=0;
+for(let qi=0;qi<q.length&&n<80;qi++){
+const cx=q[qi][0],cz=q[qi][2],cd=q[qi][3];let cy=q[qi][1],filled=false;
+for(;cy>0&&getB(cx,cy,cz)===B.AIR&&n<80;cy--){
+if(portalPad(cx,cz,0)||protectedLandmarkBlock(cx,cy,cz)||machinePostBlock(cx,cy,cz)||!setBlock(cx,cy,cz,B.WATER,3))break;
+n++;filled=true;
+}
+if(!filled||cd>=rad)continue;
+const ly=cy+1;
+for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]])if(getB(cx+dx,ly,cz+dz)===B.AIR)q.push([cx+dx,ly,cz+dz,cd+1]);
 }
 }
 function setBlock(x,y,z,b,who){
