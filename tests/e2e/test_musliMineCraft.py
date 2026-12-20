@@ -800,6 +800,40 @@ class TestControls:
         B = loaded.ev("B.WATER")
         assert r == {"smallNow": 0, "small": {"near": B, "far": 0}, "bigNow": 0, "big": {"edge": B, "corner": B, "out": 0}}
 
+    def test_water_runs_down_a_staircase_and_rises_smoothly(self, loaded):
+        """Water keeps its reach after each drop (so it runs downhill), and a new cell rises over FLOW_FILL."""
+        r = loaded.ev("""(()=>{
+          const x=1060,y=42,z=1060;
+          forceLoad(x>>4,z>>4,1);
+          let t=performance.now()+1e6;const tick=n=>{for(let i=0;i<n;i++)flowTick(t+=FLOW_T)};
+          const put=(ox,dx,dy,dz,b)=>setBlock(x+ox+dx,y+dy,z+dz,b,0);
+          /* a stone terrace descending one block per step toward +x, walled at z+-3 and at x-2 */
+          for(let dx=-2;dx<=6;dx++)for(let dz=-3;dz<=3;dz++){
+            const top=dx<=0?-1:-1-dx;
+            for(let dy=top;dy>=-14;dy--)put(0,dx,dy,dz,B.STONE);
+            if(dz===-3||dz===3||dx===-2)for(let dy=top+1;dy<=2;dy++)put(0,dx,dy,dz,B.STONE);
+          }
+          put(0,-1,0,0,B.WATER);
+          put(0,0,0,0,B.STONE);put(0,0,0,0,B.AIR);
+          tick(40);
+          const past=(dx,dy,dz)=>getB(x+dx,y+dy,z+dz);
+          const path={open:past(0,0,0),step1:past(1,-1,0),step3:past(3,-3,0),bottom:past(6,-6,0),high:past(6,1,0)};
+          /* smooth rise: a freshly flowed cell starts at height 0 and reaches full height after FLOW_FILL */
+          for(let i=0;i<600&&FLOWQ.length;i++)flowTick(t+=FLOW_T);
+          const ax=1070,az=1070;
+          forceLoad(ax>>4,az>>4,1);
+          for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)setBlock(ax+dx,y-1,az+dz,B.STONE,0);
+          setBlock(ax-1,y,az,B.WATER,0);setBlock(ax,y,az,B.STONE,0);setBlock(ax,y,az,B.AIR,0);
+          t+=1e5;flowTick(t);
+          const h0=flowHeight(ax,y,az,false),anim0=FLOWAN.size;
+          flowTick(t+=FLOW_FILL+1);
+          const h1=flowHeight(ax,y,az,false),stillAnim=FLOWAN.has(ax+','+y+','+az);
+          return {path,worm:getB(ax,y,az)===B.WATER,h0,anim0,h1,stillAnim};
+        })()""")
+        B = loaded.ev("B.WATER")
+        assert r["path"] == {"open": B, "step1": B, "step3": B, "bottom": B, "high": 0}, r
+        assert r["worm"] and r["h0"] == 0 and r["anim0"] >= 1 and r["h1"] == 16 and not r["stillAnim"], r
+
     def test_wasd_keys_move_the_player_and_space_jumps_on_desktop(self, desktop):
         """On a desktop, W moves forward, S back, A/D sidestep, and Space makes the player jump."""
         g = desktop
