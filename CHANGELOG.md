@@ -832,3 +832,9 @@ Keywords: #64, texture, atlas, grass, dirt, water, terrainpixels, 2-core
 Context: Smooth color gradients made the terrain and water look blurred even with nearest-neighbor texture filtering.
 Change: Paint square pixels in a limited palette on dirt, grass tops and sides, and water. Keep broad patches and preserve water alpha. Test pixel size, palette and transparency in the browser.
 Future: Review these tiles together if the atlas resolution changes.
+
+## 2026-12-20: Protect the limestone portal wall
+Keywords: #66, portal protection, limestone, wall, portalWallCell, portalProtected, 5f-portals
+Context: The portal pad was protected while players could break the limestone wall behind the gates.
+Change: Protect the generated wall and its trim using the same footprint as generation. Keep the pad protected and test that the space above and behind the wall remains editable.
+Future: Keep using the generation footprint if the wall dimensions change.

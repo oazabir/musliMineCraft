@@ -4988,7 +4988,7 @@ if(a>2.6||b>4.1)return 0;
 return a>1.6||b>3.1?B.LIMEP:B.MARBLE;
 }
 function portalProtected(x,y,z){
-return !portalWallCell(x,y,z)&&PORT.some(p=>y===p.base&&portalSurface(p,x,z));
+return portalWallCell(x,y,z)||PORT.some(p=>y===p.base&&portalSurface(p,x,z));
 }
 function genPortals(x0,z0){
 const hub=GATE_HUB,wallX=Math.floor(hub.x)-1;

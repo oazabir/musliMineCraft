@@ -4141,17 +4141,19 @@ class TestOwnersPalace:
 
 
 class TestPortals:
-    def test_portals_protect_only_the_patterned_pad_surface(self, loaded):
+    def test_portals_protect_the_patterned_pad_and_limestone_wall(self, loaded):
         result = loaded.ev("""()=>{
           const p=PORT[0],x=Math.floor(p.x),z=Math.floor(p.z),y=p.base;
           const guard=(x,y,z)=>portalProtected(x,y,z)||protectedLandmarkBlock(x,y,z);
           return {
             marble:guard(x,y,z),border:guard(x+3,y,z),
             above:guard(x,y+2,z),foundation:guard(x,y-1,z),
-            wall:guard(x-1,y+2,z),outside:guard(x+5,y,z)
+            wall:guard(x-1,y+2,z),trim:guard(x-1,y+8,z),
+            aboveWall:guard(x-1,y+9,z),behindWall:guard(x-2,y+2,z),outside:guard(x+5,y,z)
           };
         }""")
-        assert result == dict(marble=True, border=True, above=False, foundation=False, wall=False, outside=False)
+        assert result == dict(marble=True, border=True, above=False, foundation=False, wall=True, trim=True,
+                              aboveWall=False, behindWall=False, outside=False)
 
     def test_portals_are_culled_by_height_above_the_gate(self, loaded):
         result = loaded.ev("""()=>{
