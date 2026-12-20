@@ -774,53 +774,86 @@ Context: Issue #52 asked to make it easier to build with the bots by making them
 Change: `4b-bots.js` has two new constants, `BOT_GAP=2.2` and `BOT_JOIN_GAP=2.8`; after each placed block `botTick` sets `b.np` from the normal pause (2.2-3.3 s) or the joined pause (2.8-4.2 s) while `JB.bot===b`. `joinBuild` also raises the current pause to `BOT_JOIN_GAP`, so the first block after joining waits too. Tidy-up speed is unchanged. New test `test_bots_build_slower_and_wait_longer_while_you_build_with_them` measures the time between bot placements and after joining.
 Future: bots still finish a build while the player is joined and places nothing (as the no-contribution test expects), just more slowly. A real-time join on a phone was not watched by hand; the e2e test runs on simulated game time.
 
-## 2026-12-20: Refill a removed water block from its neighbours and spread it by mass
-Keywords: water, flowing water, break, flowIntoOpening, setBlock, water refill, hole, spread, mass, BFS, 3b-chunks, test_water_refills_a_removed_water_block_from_its_neighbours, test_water_spreads_sideways_by_its_mass
-Context: Breaking a solid block beside water let the water flow in, but breaking a water block itself left an empty hole, because `setBlock` only started a flow when the removed block was solid (Future note in "Give water removal its e2e test"). The owner also asked for water to spread sideways like Minecraft, wider with more water ("mass").
-Change: `src/3b-chunks.js` `setBlock` now records the old block and starts `flowIntoOpening` when the player breaks water as well as a solid block. `flowIntoOpening` now counts the marine mass feeding the opening (water column above, up to 4, plus wet sides, up to 4), drops to the floor, then spreads sideways by breadth-first steps: reach 1 for mass 1, up to 3 for mass 3 or more, at most 80 cells. Spread only fills air, never above the floor layer (y>0), and stops at protected or post cells. Water next to water fills the hole again; lone water with no water neighbour still drains away. `test_water_flows_into_broken_blocks_and_downward` now expects the broken water next to water to refill (8) instead of staying open; new tests `test_water_refills_a_removed_water_block_from_its_neighbours` (beside, above, lone) and `test_water_spreads_sideways_by_its_mass` (one side water reaches 1 block; a 4-block column above reaches 3 blocks, not 4).
-Future: water at the y=0 floor layer still cannot be broken (act blocks breaks at y=0). Spread is a one-time fill, not a level system: all water is one block, so spread reach comes only from the mass at the opening, and the spread cells are stored as edits like the drop cells.
+## 2026-12-14: Use Node.js 24 for workflow checkout
+Keywords: checkout, node 24, github actions, workflow, e2e, pages
+Context: GitHub flagged checkout v4 for using the deprecated Node.js 20 runtime.
+Change: Use checkout v5 in the e2e and Pages workflows.
 
-## 2026-12-20: Let Break remove water again; keep the mass spread
-Keywords: water, break, indestructible, flowIntoOpening, setBlock, water refill, revert, spread, mass, 3b-chunks, test_water_beside_water_stays_removed_when_broken
-Context: The owner reported that water had become indestructible everywhere after "Refill a removed water block from its neighbours and spread it by mass": breaking water in a lake or pool refilled the cell at once from its neighbours, so a player could not clear any water that touched water.
-Change: `src/3b-chunks.js` `setBlock` again starts `flowIntoOpening` only when the player breaks a solid block (was `DEFS[was].solid||was===B.WATER`). Breaking water itself removes it and leaves the cell open even with water beside or above it. The mass-based sideways spread of flowing water from a broken solid block is unchanged. `test_water_flows_into_broken_blocks_and_downward` expects `removed: 0` again; `test_water_refills_a_removed_water_block_from_its_neighbours` is replaced by `test_water_beside_water_stays_removed_when_broken`.
-Future: water on the y=0 floor layer still cannot be broken (act blocks breaks at y=0). Spread is a one-time fill, not a level system; spread cells are stored as edits like the drop cells.
+## 2026-12-14: Build the portal wall from blocks
+Keywords: #57, portal wall, landmarks, genportals, 5f-portals, limestone, collision
+Context: The wall behind the Landmark gates was only drawn scenery.
+Change: Generate limestone blocks with pale trim in the chunks behind the gates. Remove the old panel and check the solid wall and clear approach in e2e.
 
-## 2026-12-20: Let water flow slowly instead of refilling at once
-Keywords: water, flowing water, slow flow, flowTick, FLOWQ, FLOW_T, flowIntoOpening, setBlock, refill, spread, mass, animation, 3b-chunks, 7-ui, test_water_flows_into_broken_blocks_and_downward, test_broken_water_refills_slowly_from_its_neighbours, test_water_spreads_sideways_by_its_mass
-Context: Breaking water refilled it in the same frame, so water felt indestructible; removing the refill left holes. The owner asked for the flow animation everywhere (including a broken water cell) but slow, so the flow is visible.
-Change: `src/3b-chunks.js` `flowIntoOpening` now only queues the opening (`FLOWQ`: x, y, z, spread distance, radius) with mass = water column above (up to 4) + wet sides (up to 4); `setBlock` starts it again for a broken water cell as well as a solid block. New `flowTick(now)` places one water cell per `FLOW_T` (350 ms), drops the same column first, then spreads sideways by mass up to radius 3 (cap `FLOW_MAX` 400, loaded chunks only, protected cells skipped); it is called from `frame` in `7-ui.js` and `unloadAll` clears the queue. A broken water cell is air at once, then fills on the next tick and spreads as a slow wave. Tests: the three water tests tick `flowTick` by hand and check the cell is empty right after Break, fills one tick later, and spread completes only after many ticks.
-Future: the pending flow queue is not saved: a reload mid-flow keeps the cells already placed and drops the rest. Spread is still a one-time wave, not a level system; water at y=0 still cannot be broken.
+## 2026-12-14: Use the wood sound for block edits
+Keywords: block place, block break, wood effect, mp3, audio, 5-game, testactionsounds
+Context: Use the supplied wood effect when the player adds or removes blocks.
+Change: Embed the MP3 and decode it once for offline playback. Keep mute and the existing builder sounds.
 
-## 2026-12-20: Let flowing water run downhill and rise smoothly instead of popping in
-Keywords: water, flowing water, downhill, slope, staircase, flowTick, flowIntoOpening, FLOWQ, FLOWAN, FLOW_FILL, flowHeight, flowAnim, animation, meshChunk, water top, 3b-chunks, test_water_runs_down_a_staircase_and_rises_smoothly
-Context: Flowing water only went straight down and sideways within its mass reach, so on a slope it stopped after a few steps and never reached the bottom. Each cell also appeared as a full block at once, which looked like water popping in at random places.
-Change: `src/3b-chunks.js` `flowTick` resets the spread distance to 0 after a drop, so water keeps cascading down a slope; sideways steps whose floor is open are queued before flat ones so water finds the downhill path first. New `FLOWAN` map records when each flowed cell was placed; `flowAnim(now)` marks its chunk dirty while it rises and drops it after `FLOW_FILL` (400 ms). `flowHeight` gives the pixel height of a water top (0 at birth up to 14 when air is above, else 16), and `meshChunk` uses it for the top and upper side vertices of water. `unloadAll` clears `FLOWAN`. Test: water runs down a six-step stone terrace past its mass reach and a new cell has height 0 then 16.
-Future: only the flowed cells rise; the smooth rise is a straight top surface, not a rippled one. Pending flow and the rise state are still not saved across reloads; water at y=0 still cannot be broken.
+## 2026-12-14: Use the Freesound explosion clip
+Keywords: explosion, bomb, freesound community, sfx.boom, mp3, 5-game, testactionsounds
+Context: Replace the synthesized explosion with the supplied MP3.
+Change: Embed the Freesound Community clip for offline playback and preserve mute and distance-based volume.
 
-## 2026-12-20: Let water the player places flow too
-Keywords: water, flowing water, placed water, place mode, setBlock, flowFromWater, FLOWQ, flowTick, 3b-chunks, test_water_placed_in_the_air_falls_and_spreads
-Context: The owner placed a water block in the air (in a tree) and it floated there: flow only started when the player broke a block beside water, so a placed water block never fell or spread.
-Change: `src/3b-chunks.js` `setBlock` now calls new `flowFromWater(x,y,z)` when the player places water (`who===0`, `b===B.WATER`). It queues the cell below (first) and the open sides, with reach from the placed block's mass (itself, water above up to 4, wet sides; max 3). The same slow `flowTick` wave then drops the water and spreads it at the bottom. Test: water placed three blocks above a stone floor drops, rests on the floor and spreads one step sideways within its reach.
-Future: placing water next to water queues another flow, so a large pool placed by hand adds a queue entry per block; `FLOW_MAX` still caps it at 400. Pending flow is still not saved across reloads.
+## 2026-12-15: Remove specks from grass, dirt and water
+Keywords: #59, grass, dirt, water, texture, atlas, 2-core, 3-gl, sparkle
+Context: High-contrast flecks looked like seeds on the terrain and water.
+Change: Use broad tileable colour variations for grass and dirt, soften the water waves, and remove the welcome-scene sparkle. Check neighbouring atlas pixels including tile edges.
 
-## 2026-12-20: Sloped water surface, Minecraft Wiki flow distance and speed
-Keywords: water, flowing water, sloped water, slanted water, water surface, waterCorner, flowLevel, FLOWLV, FLOW_H, FLOW_REACH, FLOW_T, flowHeight, flowRise, meshChunk, corner height, Minecraft Wiki, 7 blocks, 5 ticks, level, 3b-chunks, test_water_spreads_seven_blocks_and_steps_down_by_level, test_water_surface_slopes_down_like_minecraft
-Context: The owner wanted flowing water drawn as sloped water blocks like Minecraft (a picture of a slanted stream) and the flow distance and speed taken from the Minecraft Wiki. The Water page says water flows 7 blocks on flat ground (one level per block, level 1..7), 1 block per 5 game ticks (4 blocks per second), keeps flowing down until blocked, and a block's water height is level/9 (level 0 = 0.889 blocks, level 7 = 0.111; 1.0 when water is above).
-Change: `src/3b-chunks.js`: `FLOW_T` 350 -> 250 ms (5 game ticks at 20 tps), new `FLOW_REACH=7`, `FLOW_H` height table (14,12,11,9,7,5,4,2 px for levels 0..7; 16 px when water is above) and `FLOWLV` map storing each flowed cell's level. `flowIntoOpening`/`flowFromWater`/`flowTick` now queue a level instead of a mass-based radius: a drop gives level 0, flat steps add 1 up to level 7, so a source reaches 7 blocks and every drop spreads 7 blocks again at the bottom. The mass-based reach (radius 1..3) is gone; `setBlock` (who=0) and `unloadAll` clear `FLOWLV`. New `flowLevel`, `flowRise` and `waterCorner(x,y,z,sx,sz)` follow the Java fluid renderer corner rule: average the water columns touching a corner (diagonal only when an edge column has water; full edge/diagonal water forces 16 px; heights >= 13 px weigh 10x), so neighbouring cells share corner heights and the top face forms a slope. `meshChunk` uses per-corner heights for water top and upper side vertices, scaled by `flowRise` during the rise animation; `flowHeight(x,y,z)` (no drop argument now) returns the cell's own level height with the rise scale. Tests updated: renamed mass test to `test_water_spreads_seven_blocks_and_steps_down_by_level` (FLOW_T 250, reach 7, levels 0..7, heights 14/12/9/2), new `test_water_surface_slopes_down_like_minecraft` (slope down, shared corners equal, water above = 16 px); older water tests drain their queues and use walled floors so the new 7-block spread stays inside the test box.
-Future: `FLOWLV` levels are not saved: after a reload, flowed water renders as level 0 (14 px) until it flows again. Merging paths keep the first level that reaches a cell. `FLOW_MAX` still caps pending cells at 400, so a very wide flood can stop early.
+## 2026-12-15: Let glass and water cover building lettering
+Keywords: #48, title, heritage museum, doha museum, engraving, depth, transparent pass, 3-gl, 5f-portals
+Context: Building lettering could draw over glass or water, and Doha had a duplicate screen overlay.
+Change: Draw the world lettering with opaque models before transparent blocks and use the world lettering alone at Doha.
 
-## 2026-12-20: Make water flow a bit faster
-Keywords: water, flowing water, flow speed, FLOW_T, 150 ms, flowTick, 3b-chunks, test_water_spreads_seven_blocks_and_steps_down_by_level
-Context: After matching the Minecraft Wiki speed (FLOW_T 250 ms, 4 blocks a second), the owner asked for water to flow a bit faster.
-Change: `src/3b-chunks.js` `FLOW_T` 250 -> 150 ms, so water now moves about 6.7 blocks a second. Reach (7 blocks), levels, heights, the sloped surface and the rise animation (FLOW_FILL 400 ms) are unchanged. `test_water_spreads_seven_blocks_and_steps_down_by_level` now expects FLOW_T == 150. `test_water_can_be_removed_in_break_mode` now places its set-up puddle with who=3 (still water, no flow), because at the faster speed the puddle spread into the next cell before Break aimed at it.
-Future: if 150 ms still feels slow, lower FLOW_T again; `FLOW_FILL` (rise time) is independent and can stay 400 ms.
+## 2026-12-15: Tighten portal protection and viewing range
+Keywords: #55, #49, portal wall, portal protection, portalprotected, portalinrange, altitude, lettering, 5f-portals
+Context: The whole gate pad and Landmark hall footprint restricted edits, and gates could render from far overhead.
+Change: Protect the gate footprint and exact wall cells. Cull gate geometry and lettering using camera height as well as horizontal distance.
 
-## 2026-12-20: Make water behave like Minecraft (sources, drying up, faster falls, saved levels)
-Keywords: water, flowing water, source, water source, spring, infinite water, drying up, recede, drains away, flowLevel, FLOWLV, flowFed, flowIn, flowSpring, flowSpread, flowEdit, flowUpdate, flowSchedule, FLOWSET, FLOWQ, FLOW_T, FLOW_FALL_T, FLOW_REACH, FLOW_H, encFlv, applyFlv, flv, save format, 3b-chunks, 5c-save, 5h-net, 7-ui, plants washed away, y=0 water, test_water_dries_up_when_its_source_is_removed, test_two_sources_make_a_new_source, test_flowing_water_washes_plants_away, test_water_falls_faster_than_it_spreads, test_water_at_the_bottom_layer_can_be_broken, test_water_levels_survive_a_reload, test_old_save_without_water_levels_loads_water_as_source
-Context: After matching the sloped surface, 7-block reach and speed, the owner asked to fix the other gaps against Minecraft: flowing water never dried up, levels were not saved or recalculated, flowed water acted like a source, water at y=0 could not be broken, water did not wash plants away, falling water was as slow as flat flow, and the FLOW_MAX=400 queue cap stopped wide floods. Research: Java forms a new source in a flowable cell with 2+ horizontal source neighbours and a non-flowable block below; falling water lands and spreads 7 again; horizontal spread is 5 ticks per block.
-Change: `src/3b-chunks.js`: the flow is now a small fluid simulation. `FLOWLV` stores each water cell's level: 0 = source (natural, player-placed, bot and old water with no entry), 1..7 = flowing (distance from its source, `FLOW_REACH` 7), 8 = falling. New `flowIn` takes the lowest fed neighbour level + 1 (water above = 8), `flowFed` checks the level chain reaches a source or falling block, `flowSpring` turns a flowing cell beside two sources with solid or source below into a source, `flowUpdate` fills air, lowers levels, dries a cell that nothing feeds (and rechecks it for another path), washes plant blocks (kind 'x') away, and makes water fall; a flowing cell with open below only falls, no sideways spread from there (a source does both). `flowSpread` schedules below with `FLOW_FALL_T` 50 ms (falls about 20 blocks/s) and sides with `FLOW_T` 150 ms; `flowSchedule` keeps `FLOWQ` in due-time order with a `FLOWSET` dedupe (no cell twice) and the `FLOW_MAX` cap is gone. `flowTick` handles the first due cell per call. `flowEdit` (called from `setBlock` for every non-flow edit) keeps `FLOWLV`/`FLOWAN` in step and only player edits (who 0) start or stop a flow: break schedules the opened cell (and neighbours if water was broken), placing water marks a source and schedules below + sides. Levels are saved as `flv` (`encFlv`/`applyFlv`, `li*16+level` per chunk) in `PERSIST.flvDirty` through `5c-save.js` (IndexedDB store 'm' key 'flv', fallback blob, export/import with validation, old saves without flv load and their water is source) and `5h-net.js` (world snapshot/install). `7-ui.js` `act` lets Break remove water at y=0 (`hit.y===0&&hit.b!==B.WATER`). `flowHeight` returns 0 for a non-water cell. Tests: 7 water tests updated (walls/rims so the 7-block spread stays in the test box, `flowLevel` -1 for air, falling marks), 7 new tests: drying up after the source is removed, two sources make a new source, plants washed away, y=0 water broken in Break mode, drop faster than flat spread, levels and slope kept after reload, old save without flv loads water as source.
-Future: kept on purpose: water still cannot enter protected landmark cells, portal pads or machine post cells (game rule), so that difference from Minecraft remains. Bot water and natural lake water stay still sources until a player edit touches them. Levels written just before an abrupt tab close may be lost (the journal covers only block edits); the flow queue itself is still not saved. Water levels in multiplayer are not sent to guests, so a guest sees flowed water as flat level 0. A dried cell does a one-step check, so a rare loop with a second source can blink before it settles.
+## 2026-12-15: Keep the welcome camera above the portal wall sightline
+Keywords: welcome, panorama, dome, portal wall, GATE_HUB, welcomeCam, 7-ui, test_twelve_sampled_frames_show_the_real_mosque_builders_and_terrain
+Context: The solid portal hall wall crosses the line between the portrait welcome camera and the mosque.
+Change: Set a minimum eye height east of the wall based on the sightline to the dome. Keep the terrain-following camera height when it already clears the wall.
+Future: Recheck the sightline if the hall or mosque moves.
+
+## 2026-12-15: Pin browser test runners to Ubuntu 24.04
+Keywords: ci, e2e, e2e.yml, playwright, chromium, ubuntu, apt, resolute, 403
+Context: The Microsoft apt feed for Ubuntu 26.04 returned HTTP 403 during Chromium dependency installation.
+Change: Run the browser test matrix on Ubuntu 24.04 with the existing Playwright dependency install.
+Future: Revisit the pin when the 26.04 runner can install browser dependencies.
+
+## 2026-12-16: Limit portal protection to the patterned pad
+Keywords: portal protection, portalProtected, portalSurface, genPortals, 5f-portals, marble, pad border
+Context: The protection volume prevented edits in open space around gates and across the hall wall.
+Change: Share the pad footprint between generation and protection. Protect the marble and patterned surface, and allow edits to the hall wall, foundation, and open space. Update the end-to-end protection test.
+Future: Use the same surface helper if the pad design changes.
+
+## 2026-12-20: Pixelate grass, dirt and water textures
+Keywords: #64, texture, atlas, grass, dirt, water, terrainpixels, 2-core
+Context: Smooth color gradients made the terrain and water look blurred even with nearest-neighbor texture filtering.
+Change: Paint square pixels in a limited palette on dirt, grass tops and sides, and water. Keep broad patches and preserve water alpha. Test pixel size, palette and transparency in the browser.
+Future: Review these tiles together if the atlas resolution changes.
+
+## 2026-12-20: Protect the limestone portal wall
+Keywords: #66, portal protection, limestone, wall, portalWallCell, portalProtected, 5f-portals
+Context: The portal pad was protected while players could break the limestone wall behind the gates.
+Change: Protect the generated wall and its trim using the same footprint as generation. Keep the pad protected and test that the space above and behind the wall remains editable.
+Future: Keep using the generation footprint if the wall dimensions change.
+
+## 2026-12-20: Refine terrain pixels and deepen water color
+Keywords: grass, dirt, water, textures, atlas, mottling, 2-core, visible_square_pixels
+Context: The reference shows finer grass pixels and deeper blue water than the previous eight-pixel tiles.
+Change: Paint original sixteen-pixel tiles with muted mottling and translucent blue water. Check pixel size, variation and alpha in the browser.
+
+## 2026-12-20: Add the Hidden Garden quest
+Keywords: secret quest, hidden garden, 972, 21, 385, genHiddenGarden, questTick, 3a-world, 5e-places
+Context: The player requested a secret mission at the coordinates shown in the screenshot.
+Change: Generate a small garden with hedges, flowers, water and a path. Give a clue in Quests without adding a flight button. Award two stars once on arrival and save the discovery in the existing quest flags.
+
+## 2026-12-20: Add Hidden Mosque Visit
+Keywords: hidden mosque, secret quest, 61, 19, 370, fixedList, 3a-world, 5e-places
+Context: Add a second secret mission at the coordinates in the screenshot.
+Change: Reuse the small mosque model and award two stars for entering its prayer hall. Show a separate clue without adding a flight shortcut or revealing the mosque on signposts.
+
 
 ## 2026-12-20: Draw water at its real height in every chunk and remesh when a rise ends
 Keywords: water, mesher, meshChunk, waterCorner, flowRise, flowAnim, chunk-local coordinates, FLOWAN, invisible water, thin water layer, test_water_mesh_measures_world_heights_in_every_chunk

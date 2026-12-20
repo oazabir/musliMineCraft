@@ -216,7 +216,7 @@ function flowUpdate(x,y,z,now){
   /* flowing water washes plants away */
   if(DEFS[b].kind!=='x')return;
   const nl=flowIn(x,y,z);if(nl<0)return;
-  if(portalPad(x,z,0)||protectedLandmarkBlock(x,y,z)||machinePostBlock(x,y,z))return;
+  if(portalProtected(x,y,z)||protectedLandmarkBlock(x,y,z)||machinePostBlock(x,y,z))return;
   if(!setBlock(x,y,z,B.WATER,3))return;
   setFlowLevel(x,y,z,nl);FLOWAN.set(fkey(x,y,z),now);
   flowSpread(x,y,z,nl,now);
@@ -246,7 +246,7 @@ function flowUpdate(x,y,z,now){
  /* air: fill when water reaches it */
  const nl=flowIn(x,y,z);
  if(nl<0)return;
- if(portalPad(x,z,0)||protectedLandmarkBlock(x,y,z)||machinePostBlock(x,y,z))return;
+ if(portalProtected(x,y,z)||protectedLandmarkBlock(x,y,z)||machinePostBlock(x,y,z))return;
  if(!setBlock(x,y,z,B.WATER,3))return;
  setFlowLevel(x,y,z,nl);FLOWAN.set(fkey(x,y,z),now);
  flowSpread(x,y,z,nl,now);

@@ -680,6 +680,7 @@ function haram(l,lx,y,lz){
 }
 const LMT={
  mosque:{fn:mosque,p:v=>MQ[v]},
+ hiddenMosque:{fn:mosque,p:()=>MQ[2]},
  charbagh:{fn:charbagh,p:()=>({hx:17,hz:17,h:13,ymin:-1})},
  museum:{fn:museum,p:()=>({hx:34,hz:61,h:31,ymin:-3,top:31,y0:15,top2:museumTop})},
  village:{fn:village,p:()=>({hx:20,hz:20,h:19,ymin:-1})},
@@ -699,6 +700,7 @@ const LMT={
  palace:{fn:ownersPalace,p:()=>({hx:46,hz:43,h:29,ymin:0})},
  showcase:{fn:showcaseTower,p:()=>({hx:SHOW_HX,hz:SHOW_HX,h:SHOW_TOP,top:SHOW_TOP,y0:15,ymin:0})}
 };
+const HIDDEN_MOSQUE={x:61,y:19,z:370};
 let lmId=0;
 function makeLm(type,v,o,x,z,fixed,id){
  const T0=LMT[type],P=T0.p(v),hx=P.hx,hz=P.hz,ex=o&1?hz:hx,ez=o&1?hx:hz;
@@ -707,7 +709,7 @@ function makeLm(type,v,o,x,z,fixed,id){
  if(!fixed&&(mn<WL+1.5||mx-mn>7.5))return null;
  const cap=Math.max(WL+3,Math.min(type==='mosque'?18:22,H-2-(P.top||P.h)));
  const edge=fixed?Math.round(mx):Math.round(s/pts.length);
- const y0=type==='landmarks'?P.y0:fixed?clamp(Math.max(P.y0||0,edge),WL+1,H-2-(P.top||P.h)):clamp(edge,WL+3,cap);
+ const y0=type==='hiddenMosque'?HIDDEN_MOSQUE.y-1:type==='landmarks'?P.y0:fixed?clamp(Math.max(P.y0||0,edge),WL+1,H-2-(P.top||P.h)):clamp(edge,WL+3,cap);
  return{t:type,v,o,x,z,hx,hz,ex,ez,y0,h:P.h,ymin:P.ymin||0,P,fn:T0.fn,tp:P.top2||null,id:id};
 }
 /* Abu Dhabi's central district, then smaller landmark clusters across the Gulf. */
@@ -737,7 +739,13 @@ const SPAWN_PALMS=[[-17,7],[-7,-13],[-21,-10],[-2,12]];
 const inAvenue=(x,z)=>x>=928&&x<=1002&&z>=984&&z<=1006;
 const AVE_PALMS=[[944,1010],[950,981],[958,1011],[961,980],[972,1012],[974,979]];
 const lmMemo=new Map();let fixedLms=null;
-function fixedList(){if(!fixedLms)fixedLms=FIXED.map((f,i)=>makeLm(f[0],f[1],f[2],SPAWN.x+f[3],SPAWN.z+f[4],true,i));return fixedLms}
+function fixedList(){
+ if(!fixedLms){
+  fixedLms=FIXED.map((f,i)=>makeLm(f[0],f[1],f[2],SPAWN.x+f[3],SPAWN.z+f[4],true,i));
+  fixedLms.push(makeLm('hiddenMosque',2,0,HIDDEN_MOSQUE.x,HIDDEN_MOSQUE.z+4,true,fixedLms.length));
+ }
+ return fixedLms;
+}
 /* Masjid al-Haram is protected as a building, not as the ground round it: its whole floor square and
    everything the haram builder raises (gate lobbies, clock tower, the west apron and its paving) are
    off limits, while the open ground the old footprint fenced in can still be built on */
@@ -749,7 +757,7 @@ function haramProtected(l,x,y,z){
 function protectedLandmarkBlock(x,y,z){
  for(const l of fixedList()){
   if(l.t==='haram'){if(haramProtected(l,x,y,z))return true}
-  else if((l.t==='landmarks'||l.t==='palace')&&Math.abs(x-l.x)<=l.ex&&Math.abs(z-l.z)<=l.ez&&y>=l.y0&&y<=l.y0+l.h)return true;
+  else if(l.t==='palace'&&Math.abs(x-l.x)<=l.ex&&Math.abs(z-l.z)<=l.ez&&y>=l.y0&&y<=l.y0+l.h)return true;
  }
  return false}
 const RG=112,NR=Math.ceil(WX/RG);
@@ -763,6 +771,8 @@ function lmCell(rx,rz){
    const t=hash2(rx,rz,SEED+12),v3=hash2(rx,rz,SEED+15),o=Math.floor(hash2(rx,rz,SEED+16)*4);
    const ty=t<.26?'mosque':t<.4?'charbagh':t<.58?'village':t<.68?'caravan':t<.8?'orchard':t<.9?'vineyard':'flowers';
    l=makeLm(ty,v3<.34?1:v3<.67?2:3,o,x,z,false,100+rx*64+rz);
+   const secret=HIDDEN_MOSQUE,shape=MQ[2];
+   if(l&&Math.abs(x-secret.x)<=l.ex+shape.hx&&Math.abs(z-secret.z-4)<=l.ez+shape.hz)l=null;
    if(l&&FEATURED_LMS.some(f=>Math.abs(x-SPAWN.x-f.dx)<l.ex+LMT[f.t].p(0).hx+22&&Math.abs(z-SPAWN.z-f.dz)<l.ez+LMT[f.t].p(0).hz+22))l=null;
   }
  }
@@ -822,6 +832,22 @@ function palm(x,z,top,hv){
  for(const d of PCR.slice(0,4)){put(x+d[0]*2,ty,z+d[1]*2,B.LEAVES,1);put(x+d[0]*3,ty-1,z+d[1]*3,B.LEAVES,1);put(x+d[0]*4,ty-2,z+d[1]*4,B.LEAVES,1);
   put(x+d[0],ty-1,z+d[1],B.DATES,1);if(hv*7%1>.4)put(x+d[0],ty-2,z+d[1],B.DATES,1)}
  for(const d of PCR.slice(4)){put(x+d[0]*2,ty-1,z+d[1]*2,B.LEAVES,1);put(x+d[0]*3,ty-2,z+d[1]*3,B.LEAVES,1)}
+}
+const HIDDEN_GARDEN={x:972,y:21,z:385,r:6};
+function genHiddenGarden(x0,z0){
+ const g=HIDDEN_GARDEN;
+ for(let z=Math.max(z0,g.z-g.r);z<=Math.min(z0+15,g.z+g.r);z++)
+ for(let x=Math.max(x0,g.x-g.r);x<=Math.min(x0+15,g.x+g.r);x++){
+  const dx=x-g.x,dz=z-g.z,edge=Math.max(Math.abs(dx),Math.abs(dz));
+  const path=Math.abs(dx)<=1||dz===0,pool=dx>=3&&dx<=4&&Math.abs(dz)<=2;
+  for(let y=g.y-2;y<g.y;y++)put(x,y,z,pool?B.MARBLE:path?B.PATH:B.GRASS);
+  for(let y=g.y;y<=gc.my;y++){
+   if(gc.v[(y<<8)|((z-z0)<<4)|(x-x0)])put(x,y,z,0);
+  }
+  if(pool)put(x,g.y-1,z,B.WATER);
+  if(!path&&edge===g.r){put(x,g.y,z,B.LEAVES);put(x,g.y+1,z,B.LEAVES)}
+  else if(!pool&&!path&&hash2(x,z,173)>.55)put(x,g.y,z,B.FL0+Math.floor(hash2(x,z,174)*6));
+ }
 }
 function genChunk(c){
  const cx=c.cx,cz=c.cz,x0=cx*16,z0=cz*16,v=c.v;gc=c;gx0=x0;gz0=z0;c.my=0;c.chests.length=0;
@@ -896,7 +922,7 @@ function genChunk(c){
   const sb=v[(top<<8)|i];if(sb===B.LEAVES||sb===B.WOOD)continue;
   v[((ty+1)<<8)|i]=B.CHEST;if(ty+1>c.my)c.my=ty+1;
  }
- genSigns(x0,z0);genPortals(x0,z0);genMachinePost(x0,z0);
+ genSigns(x0,z0);genPortals(x0,z0);genMachinePost(x0,z0);genHiddenGarden(x0,z0);
  /* player and bot edits */
  if(!c.pure)for(const mp of [bedits.get(c.key),edits.get(c.key)])if(mp)for(const [i,b] of mp){
   const y=i>>8;if(liftProtected(x0+(i&15),y,z0+((i>>4)&15)))continue;

@@ -625,6 +625,21 @@ def _flat_spot(g, x=1048.5, z=1027.5):
 
 
 class TestControls:
+    def test_grass_dirt_and_water_use_visible_square_pixels(self, loaded):
+        tiles = loaded.ev("""()=>[T.GTOP,T.GSIDE,T.DIRT,T.WATER].map(t=>{
+          const data=atlasCanvas.getContext('2d').getImageData((t&7)*ATS,(t>>3)*ATS,ATS,ATS).data;
+          const offset=(x,y)=>(y*ATS+x)*4;
+          const colors=new Set();let squares=true,alpha=true;
+          for(let y=0;y<ATS;y++)for(let x=0;x<ATS;x++){
+            const i=offset(x,y),j=offset(x&~1,y&~1);
+            for(let c=0;c<3;c++)if(data[i+c]!==data[j+c])squares=false;
+            colors.add(data[i]*65536+data[i+1]*256+data[i+2]);
+            if(data[i+3] !== (t===T.WATER?170:255))alpha=false;
+          }
+          return {squares,alpha,colors:colors.size};
+        })""")
+        assert all(t["squares"] and t["alpha"] and t["colors"] >= 24 for t in tiles), tiles
+
     def test_sprinting_up_stairs_keeps_camera_above_treads(self, started):
         result = started.ev("""(()=>{
           const x=1040,z=1040,y=35;forceLoad(x>>4,z>>4,2);
@@ -2455,6 +2470,16 @@ class TestAquarium:
 
 
 class TestMuseum:
+    def test_building_lettering_draws_before_transparent_blocks(self, started):
+        order = started.ev("""()=>{
+          const draw=drawColor,uniform=gl.uniform1f,order=[];
+          drawColor=(obj,...args)=>{if(obj===pObj[3]&&obj.n)order.push('lettering');draw(obj,...args)};
+          gl.uniform1f=function(loc,value){if(loc===progT.u.u_pass&&value===1)order.push('transparent');return uniform.call(this,loc,value)};
+          try{render(performance.now())}finally{drawColor=draw;gl.uniform1f=uniform}
+          return order;
+        }""")
+        assert order[:-1] and all(item == "lettering" for item in order[:-1]) and order[-1] == "transparent", order
+
     def test_doha_has_additional_art_objects(self, loaded):
         assert loaded.ev("""(()=>{const l=lmOf('dohaMia');return [
           l.fn(l,-7,17,-6)===B.GOLD,
@@ -4078,7 +4103,10 @@ class TestActionSounds:
           try{
             S.settings.sound=true;
             for(const key of ['place','brk','whistle','boom']){
-              contexts.push(actx=new OfflineAudioContext(1,4000,22050));sfx[key](1);
+              contexts.push(actx=new OfflineAudioContext(1,22050,22050));
+              const clip=key==='boom'?explosionSound:key==='place'||key==='brk'?blockSound:null;
+              if(clip&&!await loadSoundClip(actx,clip))throw Error(key+' clip did not decode');
+              sfx[key](1);
             }
             S.settings.sound=false;contexts.push(actx=new OfflineAudioContext(1,4000,22050));
             for(const key of ['place','brk','whistle','boom'])sfx[key](1);
@@ -4087,6 +4115,7 @@ class TestActionSounds:
           return peaks;
         }""")
         assert all(.01 < p < 1 for p in peaks[:4]), peaks
+        assert peaks[0] == peaks[1], peaks
         assert peaks[4] == 0, peaks
 
 
@@ -4136,6 +4165,43 @@ class TestSignposts:
 
 
 class TestQuests:
+    def test_hidden_mosque_visit_completes_independently(self, started):
+        g = started
+        _hud_open(g, "#btnQuest", "#drQuest")
+        assert "Find a small mosque" in g.page.locator("#panel").inner_text()
+        assert not g.page.locator(".qitem", has_text="Hidden Mosque Visit").count()
+        g.ev("closeModal()")
+        result = g.ev("""()=>{
+          forceLoad(61>>4,370>>4,1);
+          const hall=getB(61,18,370)===B.CARPET&&getB(61,19,370)===B.AIR;
+          const flags=S.q,stars=S.stars;
+          Object.assign(player,{x:61.5,y:19,z:370.5,vy:0});
+          questT=0;questTick(1);questT=0;questTick(1);
+          return {hall,flags:S.q^flags,stars:S.stars-stars};
+        }""")
+        assert result == dict(hall=True, flags=128, stars=2), result
+
+    def test_hidden_garden_rewards_discovery_and_saves_once(self, game):
+        g = game(PHONE)
+        g.start()
+        _hud_open(g, "#btnQuest", "#drQuest")
+        assert not g.page.locator(".qitem", has_text="Hidden Garden").count()
+        g.ev("closeModal()")
+        stars = g.stars()
+        tiles = g.ev("""()=>{
+          forceLoad(972>>4,385>>4,1);
+          return [getB(972,20,385),getB(972,21,385),getB(975,20,386)];
+        }""")
+        assert tiles == g.ev("[B.PATH,B.AIR,B.WATER]"), tiles
+        g.ev("Object.assign(player,{x:972.5,y:21,z:385.5,vy:0});questT=0;questTick(1)")
+        assert g.ev("S.q&64") == 64
+        assert g.stars() == stars + 2
+        g.ev("questT=0;questTick(1);saveNow(true)")
+        assert g.stars() == stars + 2
+        g.page.reload(wait_until="commit")
+        g.ready()
+        assert g.ev("S.q&64") == 64
+
     def test_quest_button_lists_the_quests(self, started):
         g = started
         _hud_open(g, "#btnQuest", "#drQuest")
@@ -4461,6 +4527,31 @@ class TestOwnersPalace:
 
 
 class TestPortals:
+    def test_portals_protect_the_patterned_pad_and_limestone_wall(self, loaded):
+        result = loaded.ev("""()=>{
+          const p=PORT[0],x=Math.floor(p.x),z=Math.floor(p.z),y=p.base;
+          const guard=(x,y,z)=>portalProtected(x,y,z)||protectedLandmarkBlock(x,y,z);
+          return {
+            marble:guard(x,y,z),border:guard(x+3,y,z),
+            above:guard(x,y+2,z),foundation:guard(x,y-1,z),
+            wall:guard(x-1,y+2,z),trim:guard(x-1,y+8,z),
+            aboveWall:guard(x-1,y+9,z),behindWall:guard(x-2,y+2,z),outside:guard(x+5,y,z)
+          };
+        }""")
+        assert result == dict(marble=True, border=True, above=False, foundation=False, wall=True, trim=True,
+                              aboveWall=False, behindWall=False, outside=False)
+
+    def test_portals_are_culled_by_height_above_the_gate(self, loaded):
+        result = loaded.ev("""()=>{
+          const p=PORT[0],old=Array.from(cam.e);
+          try{
+            Object.assign(cam.e,[p.x,p.cy+2,p.z]);const near=portalInRange(p.x,p.cy,p.z);
+            Object.assign(cam.e,[p.x,p.cy+farFog+20,p.z]);const above=portalInRange(p.x,p.cy,p.z);
+            return [near,above];
+          }finally{Object.assign(cam.e,old)}
+        }""")
+        assert result == [True, False], result
+
     def test_gates_around_the_start_and_a_gate_home_at_each_place(self, loaded):
         g = loaded
         P = g.ev("__portals()")
@@ -4628,13 +4719,15 @@ class TestPortals:
 
     def test_landmarks_back_panel_is_compact_with_floor_aligned_gates(self, loaded):
         g = loaded
-        r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='landmarks');return{
+        r = g.ev("""(()=>{const l=fixedList().find(q=>q.t==='landmarks'),hub=GATE_HUB,x=Math.floor(hub.x)-1,z=Math.floor(hub.z);
+          forceLoad(x>>4,z>>4,3);return{
           name:lmName(l),x:l.x,z:l.z,frontDist:Math.hypot(l.x+GATE_HUB.nx*4-LAKE.x,l.z+GATE_HUB.nz*4-LAKE.z),
-          panel:portalBackboard(0),solid:l.fn(l,0,1,0),dims:[l.ex,l.ez,l.h],gateDepth:(__portals()[0].x-l.x)*GATE_HUB.nx+(__portals()[0].z-l.z)*GATE_HUB.nz,
+          wall:PORT.filter(p=>p.wallBacked).every(p=>[1,4,8].every(h=>DEFS[getB(x,hub.y+h,Math.floor(p.z))].solid)),
+          open:getB(x+1,hub.y+2,z)===B.AIR,solid:l.fn(l,0,1,0),dims:[l.ex,l.ez,l.h],gateDepth:(__portals()[0].x-l.x)*GATE_HUB.nx+(__portals()[0].z-l.z)*GATE_HUB.nz,
           gap:GATE_HUB.step-4.6*PGS,
           hubZ:GATE_HUB.z,gateN:__portals().filter(p=>p.name!=='the start').length}})()""")
         assert r["name"] == "Landmarks" and r["frontDist"] > 16, f"Expected the hall on the far side of the lake, observed {r}"
-        assert r["panel"] > 0 and r["solid"] == -1, f"Expected one rendered back panel with no enclosing block walls, observed {r}"
+        assert r["wall"] and r["open"] and r["solid"] == -1, f"Expected a solid back wall with a clear approach, observed {r}"
         assert r["dims"][2] <= 8 and -8 < r["gateDepth"] < -5.5 and abs(r["gap"]-2)<.1, f"Expected a short ticket-booth panel, floor-level gates, and two-block gaps, observed {r}"
         assert r["gateN"] == 12, f"Expected all twelve destination gates, observed {r}"
 

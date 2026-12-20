@@ -11,7 +11,7 @@ function saeePlace(){
  return l?{n:'Saee (Safa to Marwa)',x:l.x+38,z:l.z}:null;
 }
 function placesNear(x,z){
- if(!placeBase){placeBase=fixedList().map(l=>({n:lmName(l),x:l.x,z:l.z})).concat([{n:'Lake',x:LAKE.x,z:LAKE.z},{n:'Open Air Prison',x:GZ.x,z:GZ.z}]);const s=saeePlace();if(s)placeBase.push(s)}
+ if(!placeBase){placeBase=fixedList().filter(l=>l.t!=='hiddenMosque').map(l=>({n:lmName(l),x:l.x,z:l.z})).concat([{n:'Lake',x:LAKE.x,z:LAKE.z},{n:'Open Air Prison',x:GZ.x,z:GZ.z}]);const s=saeePlace();if(s)placeBase.push(s)}
  const out=placeBase.slice(),rx=Math.floor(x/RG),rz=Math.floor(z/RG);
  for(let a=rx-2;a<=rx+2;a++)for(let b=rz-2;b<=rz+2;b++){const l=lmCell(a,b);if(l)out.push({n:lmName(l),x:l.x,z:l.z})}
  for(const p of out)p.d=Math.hypot(p.x-x,p.z-z);
@@ -104,7 +104,15 @@ const QUESTS=[
  {n:'Save the Muslims from Drone Attacks in the Open Air Prison',d:'Fly to the Open Air Prison, build a shelter with a roof and keep 5 people safe in a drone attack.',to:()=>[GZ.x+3.5,GZ.z+GZ.hz-8.5,0,-.15],done:()=>!!(S.gz.ms&1)},
  {n:'Garden Walk',d:'Walk among the four water channels of the Charbagh Garden.',to:()=>landNear(lmOf('charbagh')),done:()=>inType('charbagh')},
  {n:'Lake Swim',d:'Take a swim in the lake near the start.',to:()=>[LAKE.x+.5,LAKE.z+15.5,0,-.2],done:()=>player.water&&Math.hypot(player.x-LAKE.x,player.z-LAKE.z)<30},
- {n:'Caravanserai Visit',d:'Visit the caravanserai, the inn where desert travellers rested.',to:()=>landNear(lmOf('caravan')),done:()=>inType('caravan')}];
+ {n:'Caravanserai Visit',d:'Visit the caravanserai, the inn where desert travellers rested.',to:()=>landNear(lmOf('caravan')),done:()=>inType('caravan')},
+ {n:'Hidden Garden',clue:'Find a garden hidden far north of Abu Dhabi.',done:()=>{
+  const g=HIDDEN_GARDEN;
+  return Math.abs(player.x-g.x-.5)<g.r-1&&Math.abs(player.z-g.z-.5)<g.r-1&&Math.abs(player.y-g.y)<1;
+ }},
+ {n:'Hidden Mosque Visit',clue:'Find a small mosque in the far northwest.',done:()=>{
+  const m=HIDDEN_MOSQUE;
+  return Math.abs(player.x-m.x-.5)<3&&player.z>m.z-6&&player.z<m.z+1&&Math.abs(player.y-m.y)<1;
+ }}];
 let questT=0;
 function questTick(dt){
  questT-=dt;if(questT>0||FLY)return;questT=.5;
@@ -112,8 +120,9 @@ function questTick(dt){
   if(QUESTS[i].done()){S.q|=1<<i;S.stars+=2;updateHud();sfx.chime();confetti();toast(`Quest complete: ${QUESTS[i].n}! +2 stars`);queueSave()}}
 }
 function questPanel(){
- const n=QUESTS.filter((q,i)=>S.q&(1<<i)).length;
- modal(`<h2>Quests</h2><p>${n} of ${QUESTS.length} done. Tap a quest to fly there.</p><div class="qlist">${QUESTS.map((q,i)=>{const ok=S.q&(1<<i);
+ const publicQuests=QUESTS.filter(q=>!q.clue),n=publicQuests.filter((q,i)=>S.q&(1<<i)).length;
+ const clues=QUESTS.map((q,i)=>q.clue?'<p>'+(S.q&(1<<i)?'Secret quest completed: '+q.n+'.':'Secret quest: '+q.clue)+'</p>':'').join('');
+ modal(`<h2>Quests</h2><p>${n} of ${publicQuests.length} done. Tap a quest to fly there.</p>${clues}<div class="qlist">${QUESTS.map((q,i)=>{if(q.clue)return '';const ok=S.q&(1<<i);
   return`<button class="qitem${ok?' ok':''}" data-q="${i}"><b>${q.n}</b><span>${q.d}</span><em>${ok?'✓ Done · fly again':'Fly there'}</em></button>`}).join('')}</div>
   <div class="row"><button class="btn" data-a="ok">Close</button></div>`,p=>{
   p.querySelector('[data-a=ok]').onclick=closeModal;
@@ -138,4 +147,4 @@ function flyStep(dt){
 }
 /* test hooks */
 window.__signs=(x,z,r)=>{const out=[],gx=Math.floor(x/SG),gz=Math.floor(z/SG),R=r||1;for(let a=gx-R;a<=gx+R;a++)for(let b=gz-R;b<=gz+R;b++){const s=signCell(a,b);if(s)out.push({x:s.x,z:s.z,top:s.top,b:s.b,pl:(s.pl||placesNear(s.x,s.z)).map(p=>p.n)})}return out};
-window.__quests=()=>({done:S.q,fly:!!FLY,list:QUESTS.map((q,i)=>({n:q.n,to:q.to(),ok:!!(S.q&(1<<i))}))});
+window.__quests=()=>({done:S.q,fly:!!FLY,list:QUESTS.map((q,i)=>({n:q.n,to:q.to?q.to():null,ok:!!(S.q&(1<<i))}))});
