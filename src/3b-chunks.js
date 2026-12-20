@@ -87,6 +87,16 @@ function flowIntoOpening(x,y,z){
  if(!mass||FLOWQ.length>=FLOW_MAX)return;
  FLOWQ.push([x,y,z,0,Math.min(3,mass)]);
 }
+/* water the player places flows too: it falls first, then spreads by its own mass */
+function flowFromWater(x,y,z){
+ if(!chunkAt(x>>4,z>>4)||FLOWQ.length>=FLOW_MAX)return;
+ let mass=1;
+ for(let d=1;d<=4&&getB(x,y+d,z)===B.WATER;d++)mass++;
+ for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]])if(getB(x+dx,y,z+dz)===B.WATER)mass++;
+ const rad=Math.min(3,mass);
+ if(y>1&&getB(x,y-1,z)===B.AIR)FLOWQ.unshift([x,y-1,z,0,rad]);
+ for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]])if(getB(x+dx,y,z+dz)===B.AIR&&FLOWQ.length<FLOW_MAX)FLOWQ.push([x+dx,y,z+dz,1,rad]);
+}
 /* pixel height (0..16) of a water top: 14 when the water has air above (a lowered surface),
    16 when covered; a newly flowed cell rises from 0 to that height over FLOW_FILL ms */
 function flowHeight(x,y,z,drop){
@@ -141,6 +151,7 @@ function setBlock(x,y,z,b,who){
  checkJoin();
  netLocalEdit(x,y,z,b,who);
  if(opening)flowIntoOpening(x,y,z);
+ else if(who===0&&b===B.WATER)flowFromWater(x,y,z);
  return true;
 }
 function markDirty(c,x,z){

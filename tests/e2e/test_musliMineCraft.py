@@ -742,7 +742,7 @@ class TestControls:
           const put=(dx,dy,b)=>setBlock(x+dx,y+dy,z,b,0);
           const at=(dx,dy)=>getB(x+dx,y+dy,z);
           for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)setBlock(x+dx,y-2,z+dz,B.STONE,0);
-          put(0,0,B.STONE);put(-1,0,B.WATER);
+          put(0,0,B.STONE);setBlock(x-1,y,z,B.WATER,3);
           put(0,0,B.AIR);
           const immediate=at(0,0);
           tick(1);
@@ -771,11 +771,11 @@ class TestControls:
           const at=(ox,dx,dy,dz)=>getB(x+ox+dx,y+dy,z+dz);
           const floor=ox=>{for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)put(ox,dx,-1,dz,B.STONE)};
           floor(0);floor(10);floor(20);
-          put(0,0,0,0,B.WATER);put(0,1,0,0,B.WATER);put(0,0,0,0,B.AIR);
+          setBlock(x,y,z,B.WATER,3);setBlock(x,y+1,z,B.WATER,3);put(0,0,0,0,B.AIR);
           const besideNow=at(0,0,0,0);tick(1);const beside=at(0,0,0,0);tick(6);
-          put(10,0,2,0,B.WATER);put(10,0,1,0,B.WATER);put(10,0,1,0,B.AIR);
+          setBlock(x+10,y+2,z,B.WATER,3);setBlock(x+10,y+1,z,B.WATER,3);put(10,0,1,0,B.AIR);
           const aboveNow=at(10,0,1,0);tick(1);const above=at(10,0,1,0);tick(10);
-          put(20,0,0,0,B.WATER);put(20,0,0,0,B.AIR);tick(8);
+          setBlock(x+20,y,z,B.WATER,3);put(20,0,0,0,B.AIR);tick(8);
           return {besideNow,beside,aboveNow,above,lone:at(20,0,0,0)};
         })()""")
         B = loaded.ev("B.WATER")
@@ -790,9 +790,9 @@ class TestControls:
           const at=(ox,dx,dz)=>getB(x+ox+dx,y,z+dz);
           const floor=ox=>{for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++)put(ox,dx,-1,dz,B.STONE);};
           floor(0);floor(20);
-          put(0,-1,0,0,B.WATER);put(0,0,0,0,B.STONE);put(0,0,0,0,B.AIR);
+          setBlock(x-1,y,z,B.WATER,3);put(0,0,0,0,B.STONE);put(0,0,0,0,B.AIR);
           tick(1);const smallNow=at(0,1,0);tick(6);const small={near:at(0,1,0),far:at(0,2,0)};
-          put(20,0,1,0,B.WATER);put(20,0,2,0,B.WATER);put(20,0,3,0,B.WATER);put(20,0,4,0,B.WATER);
+          for(const dy of [1,2,3,4])setBlock(x+20,y+dy,z,B.WATER,3);
           put(20,0,0,0,B.STONE);put(20,0,0,0,B.AIR);
           tick(1);const bigNow=at(20,3,0);tick(60);const big={edge:at(20,3,0),corner:at(20,2,1),out:at(20,4,0)};
           return {smallNow,small,bigNow,big};
@@ -813,7 +813,7 @@ class TestControls:
             for(let dy=top;dy>=-14;dy--)put(0,dx,dy,dz,B.STONE);
             if(dz===-3||dz===3||dx===-2)for(let dy=top+1;dy<=2;dy++)put(0,dx,dy,dz,B.STONE);
           }
-          put(0,-1,0,0,B.WATER);
+          setBlock(x-1,y,z,B.WATER,3);
           put(0,0,0,0,B.STONE);put(0,0,0,0,B.AIR);
           tick(40);
           const past=(dx,dy,dz)=>getB(x+dx,y+dy,z+dz);
@@ -823,7 +823,7 @@ class TestControls:
           const ax=1070,az=1070;
           forceLoad(ax>>4,az>>4,1);
           for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)setBlock(ax+dx,y-1,az+dz,B.STONE,0);
-          setBlock(ax-1,y,az,B.WATER,0);setBlock(ax,y,az,B.STONE,0);setBlock(ax,y,az,B.AIR,0);
+          setBlock(ax-1,y,az,B.WATER,3);setBlock(ax,y,az,B.STONE,0);setBlock(ax,y,az,B.AIR,0);
           t+=1e5;flowTick(t);
           const h0=flowHeight(ax,y,az,false),anim0=FLOWAN.size;
           flowTick(t+=FLOW_FILL+1);
@@ -833,6 +833,23 @@ class TestControls:
         B = loaded.ev("B.WATER")
         assert r["path"] == {"open": B, "step1": B, "step3": B, "bottom": B, "high": 0}, r
         assert r["worm"] and r["h0"] == 0 and r["anim0"] >= 1 and r["h1"] == 16 and not r["stillAnim"], r
+
+    def test_water_placed_in_the_air_falls_and_spreads(self, loaded):
+        """A water block the player places starts the slow flow: it drops to the floor, then spreads by its mass."""
+        r = loaded.ev("""(()=>{
+          const x=1080,y=42,z=1080;
+          forceLoad(x>>4,z>>4,1);
+          let t=performance.now()+1e6;const tick=n=>{for(let i=0;i<n;i++)flowTick(t+=FLOW_T)};
+          const at=(dx,dy,dz)=>getB(x+dx,y+dy,z+dz);
+          for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)setBlock(x+dx,y-4,z+dz,B.STONE,0);
+          setBlock(x,y,z,B.WATER,0);
+          const placed=at(0,0,0);
+          tick(120);
+          let left=0;for(let i=0;i<20;i++){tick(1);left=FLOWQ.length;if(!left)break}
+          return {placed,src:at(0,0,0),drop:at(0,-1,0),rest:at(0,-3,0),side:at(1,-3,0),far:at(4,-3,0),left};
+        })()""")
+        B = loaded.ev("B.WATER")
+        assert r == {"placed": B, "src": B, "drop": B, "rest": B, "side": B, "far": 0, "left": 0}, r
 
     def test_wasd_keys_move_the_player_and_space_jumps_on_desktop(self, desktop):
         """On a desktop, W moves forward, S back, A/D sidestep, and Space makes the player jump."""
