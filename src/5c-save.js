@@ -2,7 +2,8 @@
 const JRN_KEY='musliMineCraft_jrn_v1',PROG_KEY='musliMineCraft_prog_v1',DB_NAME='musliMineCraft',SAVE_CAP=1500000;
 const SV={ready:false,has:false,pos:null,useLs:false,changed:false,acc:0,lastBot:-99999,lastFlv:-99999,lastLs:-99999,px:0,pz:0,sum:null,migrated:false,tries:0,ver:4,writer:null,importing:false,progOk:true,lockQ:[],release:null,bc:null,merge:false};
 function encMap(mp){const out=[];for(const[k,m]of mp){if(!m.size)continue;const a=[];for(const[li,b]of m)a.push(li*64+b);out.push([k,a])}return out}
-function countBlocks(){let n=0;for(const m of edits.values())for(const b of m.values())if(b)n++;return n}
+/* built blocks: water (placed or flowed) is not a building block and does not count */
+function countBlocks(){let n=0;for(const m of edits.values())for(const b of m.values())if(b&&b!==B.WATER)n++;return n}
 function queueSave(){if(netGuest())return;SV.changed=true;if(!saveTimer)saveTimer=setTimeout(saveNow,2000)}
 function progObj(){
  const blocks=countBlocks();
@@ -212,6 +213,8 @@ function storeInit(){
    const good=a.filter(e=>Array.isArray(e)&&Number.isInteger(e[0])&&Array.isArray(e[1]));
    for(const e of good){edits.delete(e[0]);PERSIST.dirty.add(e[0])}
    applyEdits(good,edits,false);worldDirty=true;for(const e of good)pend.add(e[0])}}}catch(e){}
+  /* the saved count may include water from older builds: recount from the loaded edits */
+  if(SV.sum&&edits.size)SV.sum.blocks=countBlocks();
   if(SV.migrated||(blob&&PERSIST.ok)||PERSIST.dirty.size){saveNow(true,()=>{if(blob&&PERSIST.ok&&!PERSIST.dirty.size&&!PERSIST.botDirty)try{localStorage.removeItem(SAVE_KEY)}catch(e){}})}
   if(SV.migrated&&!PERSIST.ok&&SV.writer===true){saveFallback(true);if(SV.progOk||saveProg()){try{localStorage.removeItem(OLD_KEY)}catch(e){}SV.migrated=false}}
  });

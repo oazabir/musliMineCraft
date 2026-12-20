@@ -840,6 +840,30 @@ class TestControls:
         assert r["shared"] == [8, 8] and r["covered"] == [16, 16], r
         assert r["done"] == [B, 0, 7], r
 
+    def test_flowing_water_does_not_count_as_built_blocks(self, loaded):
+        """countBlocks() counts buildings, not water: a source that spreads over dozens of cells adds no 'blocks built'."""
+        r = loaded.ev("""(()=>{
+          const x=1074,y=42,z=1074;
+          forceLoad(x>>4,z>>4,1);
+          let t=performance.now()+1e6;
+          for(let dx=-10;dx<=10;dx++)for(let dz=-10;dz<=10;dz++){
+            setBlock(x+dx,y-1,z+dz,B.STONE,3);
+            for(let dy=0;dy<=2;dy++)setBlock(x+dx,y+dy,z+dz,B.AIR,3);
+          }
+          for(let d=-11;d<=11;d++)for(const [ax,az] of [[d,-11],[d,11],[-11,d],[11,d]])for(let dy=-1;dy<=3;dy++)setBlock(x+ax,y+dy,z+az,B.STONE,3);
+          const c0=countBlocks();
+          setBlock(x,y,z,B.WATER,0);
+          for(let i=0;i<3000&&FLOWQ.length;i++)flowTick(t+=FLOW_T);
+          let wet=0;for(let dx=-11;dx<=11;dx++)for(let dz=-11;dz<=11;dz++)if(getB(x+dx,y,z+dz)===B.WATER)wet++;
+          const after=countBlocks(),src=flowLevel(x,y,z);
+          setBlock(x,y,z,B.AIR,0);
+          for(let i=0;i<3000&&FLOWQ.length;i++)flowTick(t+=FLOW_T);
+          return {c0,after,wet,src,dry:countBlocks(),left:FLOWQ.length};
+        })()""")
+        assert r["c0"] > 300, r
+        assert r["wet"] > 20 and r["src"] == 0 and r["left"] == 0, r
+        assert r["after"] == r["c0"] and r["dry"] == r["c0"], r
+
     def test_water_mesh_measures_world_heights_in_every_chunk(self, loaded):
         """The mesher reads water levels with world coordinates, so water in a far chunk is drawn at its level height, and the mesh is rebuilt once more when the rise ends."""
         r = loaded.ev("""(()=>{
