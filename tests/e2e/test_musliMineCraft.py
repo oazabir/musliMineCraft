@@ -738,51 +738,67 @@ class TestControls:
         r = loaded.ev("""(()=>{
           const x=1040,y=42,z=1040;
           forceLoad(x>>4,z>>4,1);
+          let t=performance.now()+1e6;const tick=n=>{for(let i=0;i<n;i++)flowTick(t+=FLOW_T)};
           const put=(dx,dy,b)=>setBlock(x+dx,y+dy,z,b,0);
           const at=(dx,dy)=>getB(x+dx,y+dy,z);
-          put(0,-2,B.STONE);put(0,0,B.STONE);put(-1,0,B.WATER);
+          for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)setBlock(x+dx,y-2,z+dz,B.STONE,0);
+          put(0,0,B.STONE);put(-1,0,B.WATER);
           put(0,0,B.AIR);
+          const immediate=at(0,0);
+          tick(1);
+          const opened=at(0,0),beforeDrop=at(0,-1);
+          tick(1);
           const flowed=at(0,0)===B.WATER&&at(0,-1)===B.WATER&&at(0,-2)===B.STONE;
+          tick(6);
           put(0,1,B.STONE);put(0,1,B.AIR);
+          const upward=at(0,1);
           put(0,0,B.AIR);
-          return {flowed,upward:at(0,1),removed:at(0,0),recorded:hasEdit(x,y-1,z)};
+          const removedNow=at(0,0);
+          tick(1);
+          const refilled=at(0,0);
+          return {immediate,opened,beforeDrop,flowed,upward,removedNow,refilled,recorded:hasEdit(x,y-1,z)};
         })()""")
-        assert r == {"flowed": True, "upward": 0, "removed": 0, "recorded": True}
+        B = loaded.ev("B.WATER")
+        assert r == {"immediate": 0, "opened": B, "beforeDrop": 0, "flowed": True, "upward": 0, "removedNow": 0, "refilled": B, "recorded": True}
 
-    def test_water_beside_water_stays_removed_when_broken(self, loaded):
-        """Break removes water itself and it stays open, even with water beside or above it."""
+    def test_broken_water_refills_slowly_from_its_neighbours(self, loaded):
+        """Break opens a water cell at once, then water beside or above it flows back in one step per FLOW_T."""
         r = loaded.ev("""(()=>{
           const x=1044,y=42,z=1044;
           forceLoad(x>>4,z>>4,1);
-          const put=(dx,dy,b)=>setBlock(x+dx,y+dy,z,b,0);
-          const at=(dx,dy)=>getB(x+dx,y+dy,z);
-          put(0,0,B.WATER);put(1,0,B.WATER);
-          put(0,0,B.AIR);
-          const beside=at(0,0);
-          put(0,2,B.WATER);put(0,1,B.WATER);
-          put(0,1,B.AIR);
-          const above=at(0,1);
-          return {beside,above};
+          let t=performance.now()+1e6;const tick=n=>{for(let i=0;i<n;i++)flowTick(t+=FLOW_T)};
+          const put=(ox,dx,dy,dz,b)=>setBlock(x+ox+dx,y+dy,z+dz,b,0);
+          const at=(ox,dx,dy,dz)=>getB(x+ox+dx,y+dy,z+dz);
+          const floor=ox=>{for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)put(ox,dx,-1,dz,B.STONE)};
+          floor(0);floor(10);floor(20);
+          put(0,0,0,0,B.WATER);put(0,1,0,0,B.WATER);put(0,0,0,0,B.AIR);
+          const besideNow=at(0,0,0,0);tick(1);const beside=at(0,0,0,0);tick(6);
+          put(10,0,2,0,B.WATER);put(10,0,1,0,B.WATER);put(10,0,1,0,B.AIR);
+          const aboveNow=at(10,0,1,0);tick(1);const above=at(10,0,1,0);tick(10);
+          put(20,0,0,0,B.WATER);put(20,0,0,0,B.AIR);tick(8);
+          return {besideNow,beside,aboveNow,above,lone:at(20,0,0,0)};
         })()""")
-        assert r == {"beside": 0, "above": 0}
+        B = loaded.ev("B.WATER")
+        assert r == {"besideNow": 0, "beside": B, "aboveNow": 0, "above": B, "lone": 0}
 
     def test_water_spreads_sideways_by_its_mass(self, loaded):
         r = loaded.ev("""(()=>{
           const x=1050,y=42,z=1050;
           forceLoad(x>>4,z>>4,1);forceLoad((x+20)>>4,z>>4,1);
+          let t=performance.now()+1e6;const tick=n=>{for(let i=0;i<n;i++)flowTick(t+=FLOW_T)};
           const put=(ox,dx,dy,dz,b)=>setBlock(x+ox+dx,y+dy,z+dz,b,0);
           const at=(ox,dx,dz)=>getB(x+ox+dx,y,z+dz);
           const floor=ox=>{for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++)put(ox,dx,-1,dz,B.STONE);};
           floor(0);floor(20);
           put(0,-1,0,0,B.WATER);put(0,0,0,0,B.STONE);put(0,0,0,0,B.AIR);
-          const small={near:at(0,1,0),far:at(0,2,0)};
+          tick(1);const smallNow=at(0,1,0);tick(6);const small={near:at(0,1,0),far:at(0,2,0)};
           put(20,0,1,0,B.WATER);put(20,0,2,0,B.WATER);put(20,0,3,0,B.WATER);put(20,0,4,0,B.WATER);
           put(20,0,0,0,B.STONE);put(20,0,0,0,B.AIR);
-          const big={edge:at(20,3,0),corner:at(20,2,1),out:at(20,4,0)};
-          return {small,big};
+          tick(1);const bigNow=at(20,3,0);tick(60);const big={edge:at(20,3,0),corner:at(20,2,1),out:at(20,4,0)};
+          return {smallNow,small,bigNow,big};
         })()""")
         B = loaded.ev("B.WATER")
-        assert r == {"small": {"near": B, "far": 0}, "big": {"edge": B, "corner": B, "out": 0}}
+        assert r == {"smallNow": 0, "small": {"near": B, "far": 0}, "bigNow": 0, "big": {"edge": B, "corner": B, "out": 0}}
 
     def test_wasd_keys_move_the_player_and_space_jumps_on_desktop(self, desktop):
         """On a desktop, W moves forward, S back, A/D sidestep, and Space makes the player jump."""

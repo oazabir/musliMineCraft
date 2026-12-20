@@ -2364,7 +2364,8 @@ SIL.n=o/7;SIL.dirty=true;return true;
 }
 const chunks=new Map(),loaded=[],vpool=[],dirtySet=new Set(),botLog=[],blc=new Map(),MAXC=330,BLOG_MAX=12000;
 const PERSIST={db:null,ok:false,dirty:new Set(),botDirty:false,cnt:0,clr:new Set()};
-let lck=-1,lcv=null,worldDirty=false,RAD=4,loadBoost=0;
+let lck=-1,lcv=null,worldDirty=false,RAD=4,loadBoost=0,flowT=0;
+const FLOWQ=[],FLOW_T=350,FLOW_MAX=400;
 function chunkAt(cx,cz){if(cx<0||cz<0||cx>=NC||cz>=NC)return null;const k=cx+cz*NC;if(k===lck)return lcv;lck=k;lcv=chunks.get(k)||null;return lcv}
 function getB(x,y,z){if(y<0||y>=H)return 0;const c=chunkAt(x>>4,z>>4);return c?c.v[(y<<8)|((z&15)<<4)|(x&15)]:0}
 function getAny(x,y,z){
@@ -2431,31 +2432,34 @@ const c=chunks.get(k);
 if(c){const nb=pristineChunk(x>>4,z>>4).v[li];if(c.v[li]!==nb){c.v[li]=nb;markDirty(c,x,z);beamsDirty=true}}
 worldDirty=true;queueSave();
 }
-function unloadAll(){while(loaded.length)unloadChunk(loaded[loaded.length-1]);qList.length=0;qPos=0;qCx=-9999}
+function unloadAll(){while(loaded.length)unloadChunk(loaded[loaded.length-1]);qList.length=0;qPos=0;qCx=-9999;FLOWQ.length=0}
 /* Water enters a new opening from above or beside it, drops to the floor, then spreads sideways:
-the more water feeds the opening (depth above plus wet sides), the wider it spreads. */
+the more water feeds the opening (depth above plus wet sides), the wider it spreads.
+One cell is placed per FLOW_T ms so the flow is a slow wave, not an instant refill. */
 function flowIntoOpening(x,y,z){
 let mass=0;
 for(let d=1;d<=4&&getB(x,y+d,z)===B.WATER;d++)mass++;
 for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]])if(getB(x+dx,y,z)===B.WATER)mass++;
-if(!mass)return;
-const rad=Math.min(3,mass),q=[[x,y,z,0]];let n=0;
-for(let qi=0;qi<q.length&&n<80;qi++){
-const cx=q[qi][0],cz=q[qi][2],cd=q[qi][3];let cy=q[qi][1],filled=false;
-for(;cy>0&&getB(cx,cy,cz)===B.AIR&&n<80;cy--){
-if(portalPad(cx,cz,0)||protectedLandmarkBlock(cx,cy,cz)||machinePostBlock(cx,cy,cz)||!setBlock(cx,cy,cz,B.WATER,3))break;
-n++;filled=true;
+if(!mass||FLOWQ.length>=FLOW_MAX)return;
+FLOWQ.push([x,y,z,0,Math.min(3,mass)]);
 }
-if(!filled||cd>=rad)continue;
-const ly=cy+1;
-for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]])if(getB(cx+dx,ly,cz+dz)===B.AIR)q.push([cx+dx,ly,cz+dz,cd+1]);
+function flowTick(now){
+if(!FLOWQ.length||now-flowT<FLOW_T)return;
+flowT=now;
+while(FLOWQ.length){
+const q=FLOWQ.shift(),x=q[0],y=q[1],z=q[2],d=q[3],rad=q[4];
+if(y<1||y>=H-1||!chunkAt(x>>4,z>>4)||getB(x,y,z)!==B.AIR)continue;
+if(portalPad(x,z,0)||protectedLandmarkBlock(x,y,z)||machinePostBlock(x,y,z)||!setBlock(x,y,z,B.WATER,3))continue;
+if(y>1&&getB(x,y-1,z)===B.AIR)FLOWQ.unshift([x,y-1,z,d,rad]);
+else if(d<rad&&FLOWQ.length<FLOW_MAX)for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]])if(getB(x+dx,y,z+dz)===B.AIR)FLOWQ.push([x+dx,y,z+dz,d+1,rad]);
+return;
 }
 }
 function setBlock(x,y,z,b,who){
 if(!inb(x,y,z)||y>=H-1||liftProtected(x,y,z))return false;
 if(b&&b!==B.WATER&&chestBeamCell(x,y,z))return false;
 const k=(x>>4)+(z>>4)*NC,li=(y<<8)|((z&15)<<4)|(x&15),bot=who===1;
-const c=chunks.get(k),opening=who===0&&b===B.AIR&&y>0&&c&&DEFS[c.v[li]].solid;
+const c=chunks.get(k),was=c?c.v[li]:0,opening=who===0&&b===B.AIR&&y>0&&c&&was&&(DEFS[was].solid||was===B.WATER);
 if(!bot){const bm=bedits.get(k);if(bm&&bm.has(li)){bm.delete(li);PERSIST.botDirty=true}}
 const mp=bot?bedits:edits;let m=mp.get(k);if(!m){m=new Map();mp.set(k,m)}m.set(li,b);if(!bot){PERSIST.dirty.add(k);PERSIST.cnt++}
 if(bot){blAdd(k,li);if(botLog.length>BLOG_MAX)trimBotLog();PERSIST.botDirty=true}
@@ -7510,7 +7514,7 @@ if(!LIFT_CABIN&&!HELI.on)liftBoardOnApproach();
 activeSec+=dt;if(activeSec>=BREAK_SECONDS&&!LIFT_RIDE){activeSec=0;breakReminder()}
 if(!TP&&!FLY&&!MG.on&&!LIFT_RIDE&&!LIFT_CABIN&&!HELI.on)prayerStep(elapsed);
 else{prayerHold=0;prayerAnchor=null}
-edgeHint-=dt;stepBots(dt);gzTick(dt);questTick(dt);if(!TP&&!MG.on&&!LIFT_RIDE&&!HELI.on)portalTick(dt);saveTick(dt);
+edgeHint-=dt;stepBots(dt);gzTick(dt);questTick(dt);if(!TP&&!MG.on&&!LIFT_RIDE&&!HELI.on)portalTick(dt);flowTick(now);saveTick(dt);
 }else if(glide)glideStep(dt);
 else if(!playing){if(W.on)welcomeCam(dt);else player.yaw+=dt*.08}
 if(curModal||mapDialog.open){prayerHold=0;prayerAnchor=null}

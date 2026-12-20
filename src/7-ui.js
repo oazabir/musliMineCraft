@@ -718,7 +718,7 @@ function frame(now){
   activeSec+=dt;if(activeSec>=BREAK_SECONDS&&!LIFT_RIDE){activeSec=0;breakReminder()}
   if(!TP&&!FLY&&!MG.on&&!LIFT_RIDE&&!LIFT_CABIN&&!HELI.on)prayerStep(elapsed);
   else{prayerHold=0;prayerAnchor=null}
-  edgeHint-=dt;stepBots(dt);gzTick(dt);questTick(dt);if(!TP&&!MG.on&&!LIFT_RIDE&&!HELI.on)portalTick(dt);saveTick(dt);
+  edgeHint-=dt;stepBots(dt);gzTick(dt);questTick(dt);if(!TP&&!MG.on&&!LIFT_RIDE&&!HELI.on)portalTick(dt);flowTick(now);saveTick(dt);
  }else if(glide)glideStep(dt);
  else if(!playing){if(W.on)welcomeCam(dt);else player.yaw+=dt*.08}
  if(curModal||mapDialog.open){prayerHold=0;prayerAnchor=null}
