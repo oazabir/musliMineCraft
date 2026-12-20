@@ -386,7 +386,7 @@ function act(px,py,button){
  if(!hit)return;
  if(hit.b===B.CHEST){openChest(hit.x,hit.y,hit.z);return}
  if(mode==='break'){
-  if(hit.ghost||hit.y===0)return;
+  if(hit.ghost||(hit.y===0&&hit.b!==B.WATER))return;
   if(protectedLandmarkBlock(hit.x,hit.y,hit.z)||portalPad(hit.x,hit.z,0)||machinePostBlock(hit.x,hit.y,hit.z)||liftProtected(hit.x,hit.y,hit.z)){toast('This landmark or post is protected.');return}
   setBlock(hit.x,hit.y,hit.z,0,0);sfx.brk();return;
  }

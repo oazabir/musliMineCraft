@@ -1,6 +1,6 @@
 /* ===== 7b. Save and resume: IndexedDB per-chunk edits + small localStorage progress record ===== */
 const JRN_KEY='musliMineCraft_jrn_v1',PROG_KEY='musliMineCraft_prog_v1',DB_NAME='musliMineCraft',SAVE_CAP=1500000;
-const SV={ready:false,has:false,pos:null,useLs:false,changed:false,acc:0,lastBot:-99999,lastLs:-99999,px:0,pz:0,sum:null,migrated:false,tries:0,ver:4,writer:null,importing:false,progOk:true,lockQ:[],release:null,bc:null,merge:false};
+const SV={ready:false,has:false,pos:null,useLs:false,changed:false,acc:0,lastBot:-99999,lastFlv:-99999,lastLs:-99999,px:0,pz:0,sum:null,migrated:false,tries:0,ver:4,writer:null,importing:false,progOk:true,lockQ:[],release:null,bc:null,merge:false};
 function encMap(mp){const out=[];for(const[k,m]of mp){if(!m.size)continue;const a=[];for(const[li,b]of m)a.push(li*64+b);out.push([k,a])}return out}
 function countBlocks(){let n=0;for(const m of edits.values())for(const b of m.values())if(b)n++;return n}
 function queueSave(){if(netGuest())return;SV.changed=true;if(!saveTimer)saveTimer=setTimeout(saveNow,2000)}
@@ -34,15 +34,15 @@ function saveFail(){
  if(!PERSIST.ok&&SV.useLs)return;
  PERSIST.ok=false;SV.useLs=true;
  for(const k of edits.keys())PERSIST.dirty.add(k);
- PERSIST.botDirty=true;saveFallback(true);
+ PERSIST.botDirty=true;PERSIST.flvDirty=true;saveFallback(true);
 }
 /* batched write of only the edited chunks (one transaction) */
 function flushStore(urgent,cb){
  const fin=()=>{if(cb)cb()};
  if(!PERSIST.ok||!PERSIST.db){fin();return}
- const now=performance.now(),doBot=PERSIST.botDirty&&(urgent||now-SV.lastBot>14000);
+ const now=performance.now(),doBot=PERSIST.botDirty&&(urgent||now-SV.lastBot>14000),doFlv=PERSIST.flvDirty&&(urgent||now-SV.lastFlv>14000);
  const migOk=()=>{if(SV.migrated&&SV.progOk){SV.migrated=false;try{localStorage.removeItem(OLD_KEY)}catch(e){}}};
- if(!PERSIST.dirty.size&&!doBot){migOk();notifySave();fin();return}
+ if(!PERSIST.dirty.size&&!doBot&&!doFlv){migOk();notifySave();fin();return}
  try{
   const keys=[...PERSIST.dirty];for(const k of keys)pend.add(k);jrnWrite();
   const tx=PERSIST.db.transaction(['c','m'],'readwrite'),c=tx.objectStore('c'),clr=PERSIST.clr;
@@ -59,6 +59,7 @@ function flushStore(urgent,cb){
   }
   PERSIST.dirty.clear();
   if(doBot){tx.objectStore('m').put(encMap(bedits),'bot');PERSIST.botDirty=false;SV.lastBot=now}
+  if(doFlv){tx.objectStore('m').put(encFlv(),'flv');PERSIST.flvDirty=false;SV.lastFlv=now}
   tx.onerror=tx.onabort=()=>{saveFail();fin()};
   tx.oncomplete=()=>{PERSIST.cnt=0;clr.clear();for(const k of keys)pend.delete(k);if(!pend.size&&!PERSIST.dirty.size)try{localStorage.removeItem(JRN_KEY)}catch(e){}else jrnWrite();migOk();notifySave();fin()};
  }catch(e){saveFail();fin()}
@@ -66,7 +67,7 @@ function flushStore(urgent,cb){
 /* the older compact scheme, used only when IndexedDB is unavailable or failed */
 function saveFallback(force){
  const now=performance.now();if(!force&&now-SV.lastLs<4000)return;SV.lastLs=now;
- const d={v:4,ed:encMap(edits),bed:encMap(bedits)};
+ const d={v:4,ed:encMap(edits),bed:encMap(bedits),flv:encFlv()};
  let str=JSON.stringify(d);
  while(str.length>SAVE_CAP&&botLog.length){
   const n=Math.min(botLog.length,Math.max(400,botLog.length>>2)&~1);
@@ -74,7 +75,7 @@ function saveFallback(force){
  }
  if(str.length>SAVE_CAP){if(!saveNotice){saveNotice=true;toast('World too big to save fully')}return}
  try{localStorage.setItem(SAVE_KEY,str)}catch(e){if(!saveNotice){saveNotice=true;toast('Could not save the world on this device')}}
- PERSIST.dirty.clear();PERSIST.botDirty=false;notifySave();
+ PERSIST.dirty.clear();PERSIST.botDirty=false;PERSIST.flvDirty=false;notifySave();
 }
 function saveNow(urgent,cb){
  saveTimer=0;SV.changed=false;SV.px=player.x;SV.pz=player.z;
@@ -147,7 +148,7 @@ function applyProg(d){
 function loadBlob(raw,mark){
  try{
   const d=JSON.parse(raw);if(!d||typeof d!=='object')return false;
-  applyEdits(d.ed,edits,false);applyEdits(d.bed,bedits,true);
+  applyEdits(d.ed,edits,false);applyEdits(d.bed,bedits,true);applyFlv(d.flv);
   if(mark){for(const k of edits.keys())PERSIST.dirty.add(k);PERSIST.botDirty=bedits.size>0}
   worldDirty=edits.size>0||bedits.size>0;return d;
  }catch(e){edits.clear();bedits.clear();blClear();return false}
@@ -166,7 +167,7 @@ function readStores(done){
     const tx=PERSIST.db.transaction(['c','m'],'readonly'),list=[];
     const cur=tx.objectStore('c').openCursor();
     cur.onsuccess=()=>{const c=cur.result;if(c){list.push([c.key,c.value]);c.continue()}};
-    const bq=tx.objectStore('m').get('bot');
+    const bq=tx.objectStore('m').get('bot'),fq=tx.objectStore('m').get('flv');
     tx.oncomplete=()=>{
      if(fin)return;
      try{
@@ -175,6 +176,7 @@ function readStores(done){
       for(const e of good)edits.delete(e[0]);
       applyEdits(good,edits,false);
       if(Array.isArray(bq.result)){bedits.clear();blClear();applyEdits(bq.result,bedits,true)}
+      applyFlv(fq.result);
       worldDirty=edits.size>0||bedits.size>0;
      }catch(e){}
      end(true);
@@ -235,7 +237,7 @@ function wipeStores(){
 }
 /* ---- embedding API ---- */
 function exportSave(){
- return new Promise(res=>{res(JSON.stringify({musliMineCraft:4,prog:progObj(),ed:encMap(edits),bed:encMap(bedits)}))});
+ return new Promise(res=>{res(JSON.stringify({musliMineCraft:4,prog:progObj(),ed:encMap(edits),bed:encMap(bedits),flv:encFlv()}))});
 }
 function importSave(json){
  return new Promise((res,rej)=>{
@@ -247,6 +249,7 @@ function importSave(json){
   const okCell=v=>Number.isSafeInteger(v)&&v>=0&&v<CV*64&&(v&63)<DEFS.length;
   const chk=l=>l.filter(e=>Array.isArray(e)&&Number.isInteger(e[0])&&e[0]>=0&&e[0]<NC*NC&&Array.isArray(e[1])).map(e=>[e[0],e[1].filter(okCell)]);
   const ed=chk(d.ed),bed=chk(d.bed);
+  const flv=Array.isArray(d.flv)?d.flv.filter(e=>Array.isArray(e)&&Number.isInteger(e[0])&&e[0]>=0&&e[0]<NC*NC&&Array.isArray(e[1])).map(e=>[e[0],e[1].filter(v=>Number.isSafeInteger(v)&&v>=0&&v<CV*16&&(v&15)<=8)]):[];
   if(!Number.isFinite(Number(d.prog.stars))||Math.abs(Number(d.prog.stars))>1e9){rej(new Error('Bad progress record'));return}
   const prog=JSON.stringify(d.prog);
   if(prog.length>200000){rej(new Error('Bad progress record'));return}
@@ -265,12 +268,12 @@ function importSave(json){
     const tx=PERSIST.db.transaction(['c','m'],'readwrite'),c=tx.objectStore('c'),m=tx.objectStore('m');
     c.clear();m.clear();
     for(const e of ed)if(e[1].length)c.put(e[1],e[0]);
-    m.put(bed,'bot');
+    m.put(bed,'bot');m.put(flv,'flv');
     tx.oncomplete=()=>{try{localStorage.removeItem(SAVE_KEY)}catch(e){}finish()};
     tx.onerror=tx.onabort=()=>fail(new Error('Could not store the save'));
    }catch(e){fail(e)}
   }else{
-   try{localStorage.setItem(SAVE_KEY,JSON.stringify({v:4,ed,bed}));finish()}catch(e){fail(e)}
+   try{localStorage.setItem(SAVE_KEY,JSON.stringify({v:4,ed,bed,flv}));finish()}catch(e){fail(e)}
   }
  });
 }

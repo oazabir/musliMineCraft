@@ -178,21 +178,22 @@ function worldInstall(id,data){
  };
  const ed=Array.isArray(data.ed)?data.ed.filter(e=>Array.isArray(e)&&Number.isInteger(e[0])&&Array.isArray(e[1])):[];
  const bed=Array.isArray(data.bed)?data.bed.filter(e=>Array.isArray(e)&&Number.isInteger(e[0])&&Array.isArray(e[1])):[];
+ const flv=Array.isArray(data.flv)?data.flv.filter(e=>Array.isArray(e)&&Number.isInteger(e[0])&&Array.isArray(e[1])):[];
  if(PERSIST.ok&&PERSIST.db){
   try{
    const tx=PERSIST.db.transaction(['c','m'],'readwrite'),c=tx.objectStore('c'),m=tx.objectStore('m');
    c.clear();m.clear();
    for(const e of ed)if(e[1].length)c.put(e[1],e[0]);
-   m.put(bed,'bot');
+   m.put(bed,'bot');m.put(flv,'flv');
    tx.oncomplete=fin;tx.onerror=tx.onabort=()=>toast('Could not open that world. Try again.');
    return;
   }catch(e){}
  }
- try{localStorage.setItem(SAVE_KEY,JSON.stringify({v:4,ed,bed}));fin()}catch(e){toast('Could not open that world. Try again.')}
+ try{localStorage.setItem(SAVE_KEY,JSON.stringify({v:4,ed,bed,flv}));fin()}catch(e){toast('Could not open that world. Try again.')}
 }
 /* a world is snapshotted from every stored chunk, not only the chunks that happen to be loaded */
 function worldSnapshot(cb){
- const out={prog:progObj(),ed:encMap(edits),bed:encMap(bedits)},have=new Set(out.ed.map(e=>e[0]));
+ const out={prog:progObj(),ed:encMap(edits),bed:encMap(bedits),flv:encFlv()},have=new Set(out.ed.map(e=>e[0]));
  let sent=false;const done=()=>{if(!sent){sent=true;cb(out)}};
  if(!(PERSIST.ok&&PERSIST.db)){done();return}
  try{
@@ -231,7 +232,7 @@ function worldNew(){
   const id='w'+Date.now().toString(36);
   WORLDS.push({id:id,name:'World '+n,ts:Date.now(),stars:0,mission:0,blocks:0});
   worldsSave();
-  worldInstall(id,{prog:{v:4},ed:[],bed:[]});
+  worldInstall(id,{prog:{v:4},ed:[],bed:[],flv:[]});
  }));
 }
 /* ---- the lobby: a browser-to-browser WebRTC link, no server. The host world is the real one ---- */

@@ -801,17 +801,16 @@ class TestControls:
           for(let dx=-9;dx<=9;dx++)for(let dz=-9;dz<=9;dz++)setBlock(x+dx,y-1,z+dz,B.STONE,0);
           setBlock(x-1,y,z,B.WATER,3);put(0,0,B.STONE);put(0,0,B.AIR);
           const openNow=at(0);
-          tick(1);const step1=at(0),step2a=at(1);
-          tick(1);const step2=at(1);
-          tick(300);
+          tick(1);const step1=at(0),step2=at(1);
+          for(let i=0;i<900&&FLOWQ.length;i++)flowTick(t+=FLOW_T);
           const srcLevel=flowLevel(x-1,y,z),far={d6:at(6),d7:at(7),lv6:flowLevel(x+6,y,z),lv7:flowLevel(x+7,y,z)};
           const h={src:flowHeight(x-1,y,z),lv1:flowHeight(x,y,z),lv3:flowHeight(x+2,y,z),lv7:flowHeight(x+6,y,z)};
-          return {tickMs:FLOW_T,reach:FLOW_REACH,openNow,step1,step2a,step2,srcLevel,far,h};
+          return {tickMs:FLOW_T,reach:FLOW_REACH,openNow,step1,step2,srcLevel,far,h,fallMs:FLOW_FALL_T};
         })()""")
         B = loaded.ev("B.WATER")
-        assert r["tickMs"] == 150 and r["reach"] == 7, r
-        assert r["openNow"] == 0 and r["step1"] == B and r["step2a"] == 0 and r["step2"] == B, r
-        assert r["srcLevel"] == 0 and r["far"] == {"d6": B, "d7": 0, "lv6": 7, "lv7": 0}, r
+        assert r["tickMs"] == 150 and r["reach"] == 7 and r["fallMs"] == 50, r
+        assert r["openNow"] == 0 and r["step1"] == B and r["step2"] == 0, r
+        assert r["srcLevel"] == 0 and r["far"] == {"d6": B, "d7": 0, "lv6": 7, "lv7": -1}, r
         assert r["h"] == {"src": 14, "lv1": 12, "lv3": 9, "lv7": 2}, r
 
     def test_water_surface_slopes_down_like_minecraft(self, loaded):
@@ -882,13 +881,168 @@ class TestControls:
           let t=performance.now()+1e6;const tick=n=>{for(let i=0;i<n;i++)flowTick(t+=FLOW_T)};
           const at=(dx,dy,dz)=>getB(x+dx,y+dy,z+dz);
           for(let dx=-10;dx<=10;dx++)for(let dz=-10;dz<=10;dz++)setBlock(x+dx,y-4,z+dz,B.STONE,0);
+          /* a stone rim keeps the test water away from any natural lake beside it */
+          for(let d=-11;d<=11;d++)for(const [dx,dz] of [[d,-11],[d,11],[-11,d],[11,d]])for(let dy=-4;dy<=2;dy++)setBlock(x+dx,y+dy,z+dz,B.STONE,0);
           setBlock(x,y,z,B.WATER,0);
           const placed=at(0,0,0);
-          for(let i=0;i<1200&&FLOWQ.length;i++)flowTick(t+=FLOW_T);
+          for(let i=0;i<2000&&FLOWQ.length;i++)flowTick(t+=FLOW_T);
           return {placed,src:at(0,0,0),drop:at(0,-1,0),rest:at(0,-3,0),side:at(1,-3,0),far:at(10,-3,0),left:FLOWQ.length};
         })()""")
         B = loaded.ev("B.WATER")
         assert r == {"placed": B, "src": B, "drop": B, "rest": B, "side": B, "far": 0, "left": 0}, r
+
+    def test_water_dries_up_when_its_source_is_removed(self, loaded):
+        """A source removed by the player lets its flowing water drain away again."""
+        r = loaded.ev("""(()=>{
+          const x=1052,y=42,z=1052;
+          forceLoad(x>>4,z>>4,1);
+          let t=performance.now()+1e6;const tick=n=>{for(let i=0;i<n;i++)flowTick(t+=FLOW_T)};
+          const drain=()=>{for(let i=0;i<3000&&FLOWQ.length;i++)flowTick(t+=FLOW_T)};
+          for(let dx=-3;dx<=9;dx++)for(let dz=-3;dz<=3;dz++)setBlock(x+dx,y-1,z+dz,B.STONE,0);
+          for(let dx=-3;dx<=9;dx++)for(const dz of [-3,3])for(const dy of [0,1])setBlock(x+dx,y+dy,z+dz,B.STONE,0);
+          for(let dz=-3;dz<=3;dz++)for(const dy of [0,1]){setBlock(x-3,y+dy,z+dz,B.STONE,0);setBlock(x+9,y+dy,z+dz,B.STONE,0)}
+          setBlock(x-1,y,z,B.WATER,3);
+          setBlock(x,y,z,B.STONE,0);setBlock(x,y,z,B.AIR,0);
+          drain();
+          const wet={open:getB(x,y,z),lv3:flowLevel(x+2,y,z),far:getB(x+6,y,z),left:FLOWQ.length};
+          setBlock(x-1,y,z,B.AIR,0);
+          drain();
+          const dry={open:getB(x,y,z),lv3:flowLevel(x+2,y,z),far:getB(x+6,y,z),side:getB(x+1,y,z+1),left:FLOWQ.length};
+          return {wet,dry};
+        })()""")
+        B = loaded.ev("B.WATER")
+        assert r["wet"] == {"open": B, "lv3": 3, "far": B, "left": 0}, r
+        assert r["dry"] == {"open": 0, "lv3": -1, "far": 0, "side": 0, "left": 0}, r
+
+    def test_two_sources_make_a_new_source(self, loaded):
+        """Two source blocks beside a gap with solid ground below turn the gap into a new source; one source only flows."""
+        r = loaded.ev("""(()=>{
+          const x=1056,y=42,z=1056;
+          forceLoad(x>>4,z>>4,1);
+          let t=performance.now()+1e6;const drain=()=>{for(let i=0;i<2000&&FLOWQ.length;i++)flowTick(t+=FLOW_T)};
+          for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)setBlock(x+dx,y-1,z+dz,B.STONE,0);
+          for(let dx=-4;dx<=4;dx++)for(const dz of [-4,4])for(const dy of [0,1])setBlock(x+dx,y+dy,z+dz,B.STONE,0);
+          for(let dz=-4;dz<=4;dz++)for(const dx of [-4,4])for(const dy of [0,1])setBlock(x+dx,y+dy,z+dz,B.STONE,0);
+          setBlock(x-1,y,z,B.WATER,3);setBlock(x,y,z,B.STONE,0);setBlock(x,y,z,B.AIR,0);
+          drain();
+          const one={b:getB(x,y,z),lv:flowLevel(x,y,z)};
+          setBlock(x+1,y,z,B.WATER,0);
+          drain();
+          const two={b:getB(x,y,z),lv:flowLevel(x,y,z),left:FLOWQ.length};
+          return {one,two};
+        })()""")
+        B = loaded.ev("B.WATER")
+        assert r["one"] == {"b": B, "lv": 1}, r
+        assert r["two"] == {"b": B, "lv": 0, "left": 0}, r
+
+    def test_flowing_water_washes_plants_away(self, loaded):
+        """Water flowing into a flower or reed cell replaces the plant with water."""
+        r = loaded.ev("""(()=>{
+          const x=1058,y=42,z=1058;
+          forceLoad(x>>4,z>>4,1);
+          let t=performance.now()+1e6;
+          for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)setBlock(x+dx,y-1,z+dz,B.STONE,0);
+          for(let dx=-3;dx<=3;dx++)for(const dz of [-3,3])for(const dy of [0,1])setBlock(x+dx,y+dy,z+dz,B.STONE,0);
+          for(let dz=-3;dz<=3;dz++)for(const dx of [-3,3])for(const dy of [0,1])setBlock(x+dx,y+dy,z+dz,B.STONE,0);
+          setBlock(x,y,z,B.FL0,0);setBlock(x,y,z+1,B.REED,0);
+          const before={flower:getB(x,y,z),reed:getB(x,y,z+1)};
+          setBlock(x-1,y,z,B.WATER,0);
+          for(let i=0;i<800&&FLOWQ.length;i++)flowTick(t+=FLOW_T);
+          return {before,flower:getB(x,y,z),flowerLv:flowLevel(x,y,z),reed:getB(x,y,z+1),reedLv:flowLevel(x,y,z+1),left:FLOWQ.length};
+        })()""")
+        B = loaded.ev("B.WATER")
+        assert r["before"] == {"flower": loaded.ev("B.FL0"), "reed": loaded.ev("B.REED")}, r
+        assert r["flower"] == B and r["flowerLv"] == 1 and r["reed"] == B and r["reedLv"] == 2 and r["left"] == 0, r
+
+    def test_water_falls_faster_than_it_spreads(self, loaded):
+        """A drop moves one block per FLOW_FALL_T (50 ms) while flat spread waits FLOW_T (150 ms)."""
+        r = loaded.ev("""(()=>{
+          const x=1066,y=42,z=1066;
+          forceLoad(x>>4,z>>4,1);
+          const at=(dx,dy,dz)=>getB(x+dx,y+dy,z+dz);
+          for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++)setBlock(x+dx,y-3,z+dz,B.STONE,0);
+          const t0=flowNow;
+          setBlock(x,y,z,B.WATER,0);
+          flowTick(t0+FLOW_FALL_T);
+          const a={below:at(0,-1,0),side:at(1,0,0)};
+          flowTick(t0+FLOW_FALL_T*2);
+          const b={below2:at(0,-2,0),side:at(1,0,0)};
+          for(let i=0;i<6&&!at(1,0,0);i++)flowTick(t0+FLOW_T);
+          const c={side:at(1,0,0),rest:at(0,-2,0)};
+          return {fallMs:FLOW_FALL_T,flatMs:FLOW_T,a,b,c,lv:flowLevel(x+1,y,z)};
+        })()""")
+        B = loaded.ev("B.WATER")
+        assert r["fallMs"] == 50 and r["flatMs"] == 150 and r["lv"] == 1, r
+        assert r["a"] == {"below": B, "side": 0} and r["b"] == {"below2": B, "side": 0}, r
+        assert r["c"] == {"side": B, "rest": B}, r
+
+    def test_water_at_the_bottom_layer_can_be_broken(self, started):
+        """Break removes a water block at y=0: the bottom layer used to be locked for every block."""
+        g = started
+        _flat_spot(g)
+        x0, z0 = 1048, 1027
+        g.ev("""(()=>{
+          const x=%d,z=%d;
+          for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)setBlock(x+dx,0,z+dz,B.STONE,0);
+          setBlock(x,0,z,B.WATER,3);
+          for(let y=1;y<=3;y++)for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)setBlock(x+dx,y,z+dz,B.AIR,0);
+          Object.assign(player,{x:x+1.5,y:1,z:z+0.5,yaw:Math.PI/2,pitch:-1.1,vy:0,ground:true,hold:false});
+          updateCamera();
+        })()""" % (x0, z0))
+        g.wait("!player.hold && player.ground", "the player to stand in the dug room", observe="[player.hold,player.ground,player.y]")
+        g.ev("updateCamera()")
+        mx, my = g.w / 2, g.h / 2
+        seen = g.ev("(a)=>{const r=playerRay(a[0],a[1]),h=cast(r.o,r.d,REACH,0,2);return h?[h.x,h.y,h.z,h.b]:null}", [mx, my])
+        assert seen == [x0, 0, z0, g.ev("B.WATER")], f"Expected the ray to hit the water at y=0, observed {seen}"
+        g.page.click("#btnMode")
+        assert g.ev("S.mode") == "break"
+        g.tap_until(lambda: [mx, my], f"getB({x0},0,{z0})===0", "the water at y=0 to be removed by a tap in Break mode",
+                    observe=f"getB({x0},0,{z0})")
+
+    def test_water_levels_survive_a_reload(self, game):
+        """Flowing water levels are saved with the world: after a reload the flow keeps its levels and its slope."""
+        g = game(PHONE)
+        g.start()
+        g.freeze_bots()
+        r = g.ev("""(()=>{
+          const x=1062,y=42,z=1062;
+          forceLoad(x>>4,z>>4,1);
+          let t=performance.now()+1e6;
+          for(let dx=-3;dx<=9;dx++)for(let dz=-3;dz<=3;dz++)setBlock(x+dx,y-1,z+dz,B.STONE,0);
+          for(let dx=-3;dx<=9;dx++)for(const dz of [-3,3])for(const dy of [0,1])setBlock(x+dx,y+dy,z+dz,B.STONE,0);
+          for(let dz=-3;dz<=3;dz++)for(const dy of [0,1]){setBlock(x-3,y+dy,z+dz,B.STONE,0);setBlock(x+9,y+dy,z+dz,B.STONE,0)}
+          setBlock(x-1,y,z,B.WATER,3);
+          setBlock(x,y,z,B.STONE,0);setBlock(x,y,z,B.AIR,0);
+          for(let i=0;i<2000&&FLOWQ.length;i++)flowTick(t+=FLOW_T);
+          return {lv3:flowLevel(x+2,y,z),far:flowLevel(x+6,y,z),left:FLOWQ.length,x,y,z};
+        })()""")
+        assert r["lv3"] == 3 and r["far"] == 7 and r["left"] == 0, r
+        g.ev("saveNow(true)")
+        g.wait("(async()=>{const q=await new Promise(r=>{const o=indexedDB.open('musliMineCraft');o.onsuccess=()=>r(o.result)});return await new Promise(r=>{const t=q.transaction('m').objectStore('m').get('flv');t.onsuccess=()=>r(!!t.result)})})()",
+               "the fluid levels to be stored", timeout=20000, observe="1")
+        g.page.reload(wait_until="commit")
+        g.ready()
+        g.play()
+        r2 = g.ev("""(a)=>{
+          forceLoad(a[0]>>4,a[2]>>4,1);
+          const [x,y,z]=a;
+          return {lv3:flowLevel(x+2,y,z),far:flowLevel(x+6,y,z),src:flowLevel(x-1,y,z),h:flowHeight(x+2,y,z),
+            west:waterCorner(x+2,y,z,-1,0),east:waterCorner(x+2,y,z,1,0)};
+        }""", [r["x"], r["y"], r["z"]])
+        assert r2["lv3"] == 3 and r2["far"] == 7 and r2["src"] == 0 and r2["h"] == 9, r2
+        assert r2["west"] > r2["east"], r2
+
+    def test_old_save_without_water_levels_loads_water_as_source(self, game):
+        """A save from before water levels existed (no flv field) still loads; its water becomes source water."""
+        g = game(PHONE)
+        g.start()
+        j = json.dumps({"musliMineCraft": 4, "prog": {"v": 4, "stars": 2}, "ed": [[8385, [((30 << 8) * 64 + 8)]]], "bed": []})
+        g.ev(f"window.__old=1;musliMineCraft.importSave({json.dumps(j)})")
+        g.wait("!window.__old&&typeof SV!=='undefined'&&SV.ready&&S.stars===2", "the old save to load", timeout=30000, observe="S.stars")
+        g.ready()
+        r = g.ev("(()=>{forceLoad(1040>>4,1040>>4,1);return {b:getB(1040,30,1040),lv:flowLevel(1040,30,1040)}})()")
+        B = g.ev("B.WATER")
+        assert r == {"b": B, "lv": 0}, r
 
     def test_wasd_keys_move_the_player_and_space_jumps_on_desktop(self, desktop):
         """On a desktop, W moves forward, S back, A/D sidestep, and Space makes the player jump."""

@@ -1,9 +1,7 @@
 /* ===== 4. Chunk manager, edits and mesher ===== */
 const chunks=new Map(),loaded=[],vpool=[],dirtySet=new Set(),botLog=[],blc=new Map(),MAXC=330,BLOG_MAX=12000;
-const PERSIST={db:null,ok:false,dirty:new Set(),botDirty:false,cnt:0,clr:new Set()};
-let lck=-1,lcv=null,worldDirty=false,RAD=4,loadBoost=0,flowT=0,flowNow=0;
-const FLOWQ=[],FLOW_T=150,FLOW_MAX=400,FLOW_FILL=400,FLOWAN=new Map(),FLOWLV=new Map();
-const FLOW_REACH=7,FLOW_H=[14,12,11,9,7,5,4,2],SIDES=[[-1,0],[1,0],[0,-1],[0,1]];
+const PERSIST={db:null,ok:false,dirty:new Set(),botDirty:false,flvDirty:false,cnt:0,clr:new Set()};
+let lck=-1,lcv=null,worldDirty=false,RAD=4,loadBoost=0,flowNow=0;
 function chunkAt(cx,cz){if(cx<0||cz<0||cx>=NC||cz>=NC)return null;const k=cx+cz*NC;if(k===lck)return lcv;lck=k;lcv=chunks.get(k)||null;return lcv}
 function getB(x,y,z){if(y<0||y>=H)return 0;const c=chunkAt(x>>4,z>>4);return c?c.v[(y<<8)|((z&15)<<4)|(x&15)]:0}
 /* block at a place whether or not its chunk is loaded (uses saved edits) */
@@ -75,40 +73,59 @@ function clearEdit(x,y,z){
  if(c){const nb=pristineChunk(x>>4,z>>4).v[li];if(c.v[li]!==nb){c.v[li]=nb;markDirty(c,x,z);beamsDirty=true}}
  worldDirty=true;queueSave();
 }
-function unloadAll(){while(loaded.length)unloadChunk(loaded[loaded.length-1]);qList.length=0;qPos=0;qCx=-9999;FLOWQ.length=0;FLOWAN.clear();FLOWLV.clear()}
-/* Water follows the Minecraft Wiki flow but a bit faster: FLOW_T 150 ms (was the Wiki's 250 ms,
-   so about 6.7 blocks a second instead of 4), reach FLOW_REACH 7 blocks on flat ground with one level per block, and the level sets the
-   surface height (FLOW_H: 14 px for a source down to 2 px at level 7; 16 px when water covers it).
-   A drop resets the level, so water runs down a slope and spreads again at the bottom. One cell is
-   placed per FLOW_T and each new cell rises over FLOW_FILL ms. */
-function flowLevel(x,y,z){const l=FLOWLV.get(x+','+y+','+z);return l===undefined?0:l}
-function flowIntoOpening(x,y,z){
- if(FLOWQ.length>=FLOW_MAX)return;
- let lev;
- if(getB(x,y+1,z)===B.WATER)lev=0;
- else{
-  lev=FLOW_REACH+1;
-  for(const [dx,dz] of SIDES)if(getB(x+dx,y,z+dz)===B.WATER)lev=Math.min(lev,flowLevel(x+dx,y,z+dz)+1);
+function unloadAll(){while(loaded.length)unloadChunk(loaded[loaded.length-1]);qList.length=0;qPos=0;qCx=-9999;FLOWQ.length=0;FLOWSET.clear();FLOWAN.clear();FLOWLV.clear()}
+/* Water is a small Minecraft-like fluid. Every water cell has a level kept in FLOWLV: 0 a source
+   (never dries; natural and player-placed water is a source), 1..7 flowing water (its distance from a
+   source, one higher per block) and 8 falling water. A cell with no water above takes the lowest level
+   its neighbours offer (a source or falling block feeds level 1). A cell with no neighbour that can
+   feed its own level dries up, so water recedes when its source is removed. Two source neighbours with
+   a solid block or a source below make a new source. FLOW_T is 150 ms per flat block (Minecraft's
+   5 game ticks are 250 ms), FLOW_FALL_T is 50 ms per block down so water falls faster than it spreads.
+   A cell waits in FLOWQ until its due time; a newly flowed cell rises over FLOW_FILL ms. */
+const FLOWQ=[],FLOWSET=new Set(),FLOWAN=new Map(),FLOWLV=new Map();
+const FLOW_T=150,FLOW_FALL_T=50,FLOW_FILL=400,FLOW_REACH=7,FLOW_H=[14,12,11,9,7,5,4,2],SIDES=[[-1,0],[1,0],[0,-1],[0,1]];
+function fkey(x,y,z){return x+','+y+','+z}
+/* water level: 0 source, 1..7 flowing, 8 falling; -1 when the cell is not water */
+function flowLevel(x,y,z){
+ if(getB(x,y,z)!==B.WATER)return -1;
+ const l=FLOWLV.get(fkey(x,y,z));return l===undefined?0:l;
+}
+function flvTouch(){if(!PERSIST.flvDirty){PERSIST.flvDirty=true;queueSave()}}
+function setFlowLevel(x,y,z,lev){const k=fkey(x,y,z);if(FLOWLV.get(k)===lev)return;FLOWLV.set(k,lev);flvTouch()}
+function delFlowLevel(x,y,z){if(FLOWLV.delete(fkey(x,y,z)))flvTouch()}
+/* saved as [[chunkKey,[li*16+level]],...] next to the block edits, so levels survive a reload */
+function encFlv(){
+ const g=new Map();
+ for(const [k,lev] of FLOWLV){
+  const p=k.split(','),x=+p[0],y=+p[1],z=+p[2],ck=(x>>4)+(z>>4)*NC,li=(y<<8)|((z&15)<<4)|(x&15);
+  let a=g.get(ck);if(!a){a=[];g.set(ck,a)}a.push(li*16+lev);
  }
- if(lev>FLOW_REACH)return;
- FLOWQ.push([x,y,z,lev]);
+ const out=[];for(const [ck,a] of g)out.push([ck,a]);return out;
 }
-/* water the player places flows too: it falls first, then spreads away by level */
-function flowFromWater(x,y,z){
- if(!chunkAt(x>>4,z>>4)||FLOWQ.length>=FLOW_MAX)return;
- if(y>1&&getB(x,y-1,z)===B.AIR)FLOWQ.unshift([x,y-1,z,0]);
- for(const [dx,dz] of SIDES)if(getB(x+dx,y,z+dz)===B.AIR&&FLOWQ.length<FLOW_MAX)FLOWQ.push([x+dx,y,z+dz,1]);
+function applyFlv(list){
+ FLOWLV.clear();
+ if(!Array.isArray(list))return;
+ for(const e of list){
+  if(!Array.isArray(e)||!Number.isInteger(e[0])||e[0]<0||e[0]>=NC*NC||!Array.isArray(e[1]))continue;
+  const ck=e[0],cx=ck%NC,cz=(ck-cx)/NC;
+  for(const v of e[1]){
+   if(!Number.isSafeInteger(v)||v<0)continue;
+   const li=v>>4,lev=v&15;if(lev>8||li>=CV)continue;
+   FLOWLV.set(fkey(cx*16+(li&15),li>>8,cz*16+((li>>4)&15)),lev);
+  }
+ }
 }
+function flowPX(x,y,z){const l=flowLevel(x,y,z);return l<0?-1:FLOW_H[l===8?0:l]}
 /* pixel top height (0..16) of one water cell, ignoring the slope to its neighbours; a newly flowed
    cell rises from 0 to that height over FLOW_FILL ms */
 function flowHeight(x,y,z){
- const full=getB(x,y+1,z)===B.WATER?16:FLOW_H[flowLevel(x,y,z)];let f=1;
- if(FLOWAN.size){const t=FLOWAN.get(x+','+y+','+z);if(t!==undefined)f=Math.max(0,Math.min(1,(flowNow-t)/FLOW_FILL))}
+ const full=getB(x,y+1,z)===B.WATER?16:Math.max(0,flowPX(x,y,z));let f=1;
+ if(FLOWAN.size){const t=FLOWAN.get(fkey(x,y,z));if(t!==undefined)f=Math.max(0,Math.min(1,(flowNow-t)/FLOW_FILL))}
  return f<1?Math.round(full*f):full;
 }
 function flowRise(x,y,z){
  if(!FLOWAN.size)return 1;
- const t=FLOWAN.get(x+','+y+','+z);return t===undefined?1:Math.max(0,Math.min(1,(flowNow-t)/FLOW_FILL));
+ const t=FLOWAN.get(fkey(x,y,z));return t===undefined?1:Math.max(0,Math.min(1,(flowNow-t)/FLOW_FILL));
 }
 /* corner height (pixels) of a water top at corner (sx,sz), as the Minecraft fluid renderer does it:
    average the water columns that touch the corner (the diagonal only when an edge column has water);
@@ -117,14 +134,70 @@ function flowRise(x,y,z){
    the same height, so their top faces meet and the surface looks like one slope. */
 function waterCorner(x,y,z,sx,sz){
  if(getB(x,y+1,z)===B.WATER)return 16;
- const smp=(cx,cz)=>getB(cx,y+1,cz)===B.WATER?16:getB(cx,y,cz)===B.WATER?FLOW_H[flowLevel(cx,y,cz)]:-1;
+ const own=flowPX(x,y,z);if(own<0)return 0;
+ const smp=(cx,cz)=>getB(cx,y+1,cz)===B.WATER?16:flowPX(cx,y,cz);
  const a=smp(x+sx,z),b=smp(x,z+sz);
  if(a===16||b===16)return 16;
  let s=0,w=0;
  const add=h=>{if(h<0)return;const k=h>=13?10:1;s+=h*k;w+=k};
- add(FLOW_H[flowLevel(x,y,z)]);add(a);add(b);
+ add(own);add(a);add(b);
  if(a>=0||b>=0){const c=smp(x+sx,z+sz);if(c===16)return 16;add(c)}
  return Math.round(s/w);
+}
+/* a water cell is fed when its level chain leads to a source or a falling block; the chain is shorter
+   than FLOW_REACH, so the check is cheap and cannot loop */
+function flowFed(x,y,z,depth){
+ const l=flowLevel(x,y,z);
+ if(l===0||l===8)return true;
+ if(l<1||depth>=FLOW_REACH)return false;
+ if(getB(x,y+1,z)===B.WATER)return true;
+ for(const [dx,dz] of SIDES){
+  const nl=flowLevel(x+dx,y,z+dz);
+  if((nl===0||nl===8||nl===l-1)&&flowFed(x+dx,y,z+dz,depth+1))return true;
+ }
+ return false;
+}
+/* level water would flow into the cell from its neighbours: 8 from water above, else the lowest
+   fed neighbour level + 1 (a source or falling block feeds level 1); -1 when no water reaches it */
+function flowIn(x,y,z){
+ if(getB(x,y+1,z)===B.WATER)return 8;
+ let m=9;
+ for(const [dx,dz] of SIDES){
+  const nx=x+dx,nz=z+dz,l=flowLevel(nx,y,nz);
+  if(l<0)continue;
+  const d=l===0||l===8?1:l+1;
+  if(d<m&&flowFed(nx,y,nz,0))m=d;
+ }
+ return m<=FLOW_REACH?m:-1;
+}
+/* a flowing cell beside two source blocks, with a solid block or a source below, becomes a source */
+function flowSpring(x,y,z){
+ let ok=y===0;
+ if(!ok){
+  const below=getB(x,y-1,z);
+  ok=below!==B.WATER?!!(below&&DEFS[below].solid):flowLevel(x,y-1,z)===0;
+ }
+ if(!ok)return false;
+ let n=0;
+ for(const [dx,dz] of SIDES)if(flowLevel(x+dx,y,z+dz)===0)n++;
+ return n>=2;
+}
+/* waiting cells are kept in due order, so a fast drop is never stuck behind a later flat step */
+function flowSchedule(x,y,z,due){
+ if(y<0||y>=H-1)return;
+ const k=fkey(x,y,z);if(FLOWSET.has(k))return;
+ FLOWSET.add(k);
+ const q=[x,y,z,due];let i=FLOWQ.length;FLOWQ.push(q);
+ while(i>0&&FLOWQ[i-1][3]>due){FLOWQ[i]=FLOWQ[i-1];i--}
+ FLOWQ[i]=q;
+}
+function flowSides(x,y,z,due){for(const [dx,dz] of SIDES)flowSchedule(x+dx,y,z+dz,due)}
+/* a water cell was placed or changed level: water falls when the cell below is open, and a flowing
+   cell that can fall (level above 0) does not spread sideways from there; a source spreads both ways */
+function flowSpread(x,y,z,l,now){
+ const bb=y>0?getB(x,y-1,z):0;
+ if(y>0&&(bb===B.AIR||(bb&&DEFS[bb].kind==='x'))){flowSchedule(x,y-1,z,now+FLOW_FALL_T);if(l>0)return}
+ flowSides(x,y,z,now+FLOW_T);
 }
 function flowAnim(now){
  flowNow=now;
@@ -136,46 +209,93 @@ function flowAnim(now){
   const c=chunkAt(x>>4,z>>4);if(c)markDirty(c,x,z);
  }
 }
-function flowTick(now){
- flowAnim(now);
- if(!FLOWQ.length||now-flowT<FLOW_T)return;
- flowT=now;
- while(FLOWQ.length){
-  const q=FLOWQ.shift(),x=q[0],y=q[1],z=q[2],lev=q[3];
-  if(y<1||y>=H-1||!chunkAt(x>>4,z>>4)||getB(x,y,z)!==B.AIR)continue;
-  if(portalPad(x,z,0)||protectedLandmarkBlock(x,y,z)||machinePostBlock(x,y,z)||!setBlock(x,y,z,B.WATER,3))continue;
-  FLOWLV.set(x+','+y+','+z,lev);
-  FLOWAN.set(x+','+y+','+z,now);
-  if(y>1&&getB(x,y-1,z)===B.AIR)FLOWQ.unshift([x,y-1,z,0]);
-  else if(lev<FLOW_REACH&&FLOWQ.length<FLOW_MAX){
-   const down=[],flat=[];
-   for(const [dx,dz] of SIDES)if(getB(x+dx,y,z+dz)===B.AIR){
-    (y>1&&getB(x+dx,y-1,z+dz)===B.AIR?down:flat).push([x+dx,y,z+dz,lev+1]);
-   }
-   for(const s of down)FLOWQ.push(s);
-   for(const s of flat)FLOWQ.push(s);
+function flowUpdate(x,y,z,now){
+ if(y<0||y>=H-1||!chunkAt(x>>4,z>>4))return;
+ const b=getB(x,y,z);
+ if(b!==B.AIR&&b!==B.WATER){
+  /* flowing water washes plants away */
+  if(DEFS[b].kind!=='x')return;
+  const nl=flowIn(x,y,z);if(nl<0)return;
+  if(portalPad(x,z,0)||protectedLandmarkBlock(x,y,z)||machinePostBlock(x,y,z))return;
+  if(!setBlock(x,y,z,B.WATER,3))return;
+  setFlowLevel(x,y,z,nl);FLOWAN.set(fkey(x,y,z),now);
+  flowSpread(x,y,z,nl,now);
+  return;
+ }
+ const l=b===B.WATER?flowLevel(x,y,z):-1;
+ if(l===0)return;
+ if(l>0){
+  if(getB(x,y+1,z)===B.WATER){
+   if(l!==8){setFlowLevel(x,y,z,8);flowSpread(x,y,z,8,now)}
+   return;
+  }
+  if(flowSpring(x,y,z)){setFlowLevel(x,y,z,0);flowSides(x,y,z,now+FLOW_T);return}
+  const nl=flowIn(x,y,z);
+  if(nl===8){setFlowLevel(x,y,z,8);flowSpread(x,y,z,8,now);return}
+  if(nl>=0&&nl<l){setFlowLevel(x,y,z,nl);flowSpread(x,y,z,nl,now);return}
+  if(nl<0||nl>l){
+   /* nothing feeds this cell any more: it drains away; the cell and its neighbours are checked again */
+   setBlock(x,y,z,B.AIR,3);delFlowLevel(x,y,z);
+   flowSides(x,y,z,now+FLOW_T);
+   if(y>0)flowSchedule(x,y-1,z,now+FLOW_FALL_T);
+   flowSchedule(x,y,z,now+FLOW_T);
+   return;
   }
   return;
  }
+ /* air: fill when water reaches it */
+ const nl=flowIn(x,y,z);
+ if(nl<0)return;
+ if(portalPad(x,z,0)||protectedLandmarkBlock(x,y,z)||machinePostBlock(x,y,z))return;
+ if(!setBlock(x,y,z,B.WATER,3))return;
+ setFlowLevel(x,y,z,nl);FLOWAN.set(fkey(x,y,z),now);
+ flowSpread(x,y,z,nl,now);
+}
+/* a block edited from outside the flow (player, bot, test) keeps FLOWLV in step; only a player edit
+   (who 0) starts or stops a flow, so bot water and natural water stay still sources */
+function flowEdit(x,y,z,was,b,who){
+ if(who===3)return;
+ const fk=fkey(x,y,z);FLOWAN.delete(fk);
+ if(b===B.WATER&&who===0)setFlowLevel(x,y,z,0);else delFlowLevel(x,y,z);
+ if(who!==0)return;
+ if(b===B.AIR){
+  /* the opened cell is checked first: if water flows in, its own spread orders the drop before the sides */
+  flowSchedule(x,y,z,flowNow+FLOW_T);
+  if(was===B.WATER){
+   /* a removed water cell also lets its neighbours dry up or fall */
+   flowSides(x,y,z,flowNow+FLOW_T);
+   if(y>0)flowSchedule(x,y-1,z,flowNow+FLOW_T);
+  }
+ }else if(was===B.WATER||b===B.WATER){
+  if(y>0)flowSchedule(x,y-1,z,flowNow+FLOW_FALL_T);
+  flowSides(x,y,z,flowNow+FLOW_T);
+  if(b!==B.WATER)flowSchedule(x,y,z,flowNow+FLOW_T);
+ }
+}
+/* one waiting cell per call; its due time keeps flat steps FLOW_T apart and drops FLOW_FALL_T apart */
+function flowTick(now){
+ flowAnim(now);
+ if(!FLOWQ.length)return;
+ const q=FLOWQ[0];if(now<q[3])return;
+ FLOWQ.shift();FLOWSET.delete(fkey(q[0],q[1],q[2]));
+ flowUpdate(q[0],q[1],q[2],now);
 }
 /* ---- edits ---- */
 function setBlock(x,y,z,b,who){
  if(!inb(x,y,z)||y>=H-1||liftProtected(x,y,z))return false;
  if(b&&b!==B.WATER&&chestBeamCell(x,y,z))return false;
  const k=(x>>4)+(z>>4)*NC,li=(y<<8)|((z&15)<<4)|(x&15),bot=who===1;
- const c=chunks.get(k),was=c?c.v[li]:0,opening=who===0&&b===B.AIR&&y>0&&c&&was&&(DEFS[was].solid||was===B.WATER);
+ const c=chunks.get(k),was=c?c.v[li]:0;
  if(!bot){const bm=bedits.get(k);if(bm&&bm.has(li)){bm.delete(li);PERSIST.botDirty=true}}
  const mp=bot?bedits:edits;let m=mp.get(k);if(!m){m=new Map();mp.set(k,m)}m.set(li,b);if(!bot){PERSIST.dirty.add(k);PERSIST.cnt++}
  if(bot){blAdd(k,li);if(botLog.length>BLOG_MAX)trimBotLog();PERSIST.botDirty=true}
  else if(JB&&who===0){const gk=gkey(x,y,z);if(b&&joinMap.get(gk)===b)JB.mine.add(gk);else JB.mine.delete(gk)}
- if(who===0){const fk=x+','+y+','+z;FLOWLV.delete(fk);FLOWAN.delete(fk)}
  if(c){c.v[li]=b;if(b&&y>c.my)c.my=y;markDirty(c,x,z);if(b===B.CHEST||c.chests.length)beamsDirty=true}
  worldDirty=true;queueSave();
  if(who===0)checkMission();
  checkJoin();
  netLocalEdit(x,y,z,b,who);
- if(opening)flowIntoOpening(x,y,z);
- else if(who===0&&b===B.WATER)flowFromWater(x,y,z);
+ flowEdit(x,y,z,was,b,who);
  return true;
 }
 function markDirty(c,x,z){
