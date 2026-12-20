@@ -840,6 +840,36 @@ class TestControls:
         assert r["shared"] == [8, 8] and r["covered"] == [16, 16], r
         assert r["done"] == [B, 0, 7], r
 
+    def test_water_mesh_measures_world_heights_in_every_chunk(self, loaded):
+        """The mesher reads water levels with world coordinates, so water in a far chunk is drawn at its level height, and the mesh is rebuilt once more when the rise ends."""
+        r = loaded.ev("""(()=>{
+          const x=1050,y=46,z=1050;
+          forceLoad(x>>4,z>>4,1);
+          const c=chunkAt(x>>4,z>>4),lx=x&15,lz=z&15;
+          for(let dx=-2;dx<=6;dx++)for(let dz=-2;dz<=2;dz++){
+            setBlock(x+dx,y-1,z+dz,B.STONE,3);
+            for(let dy=0;dy<=1;dy++)setBlock(x+dx,y+dy,z+dz,B.AIR,3);
+          }
+          setBlock(x,y,z,B.WATER,3);
+          setBlock(x+3,y,z,B.WATER,3);setFlowLevel(x+3,y,z,3);
+          setBlock(x+6,y,z,B.WATER,3);setFlowLevel(x+6,y,z,1);FLOWAN.set((x+6)+','+y+','+z,0);
+          meshChunk(c);
+          let src=0,lv3=0;
+          for(let i=0;i<nv[1];i++){
+            const j=i*6,X=S16[1][j],Y=S16[1][j+1],Z=S16[1][j+2];
+            if(Z<lz*16||Z>(lz+1)*16)continue;
+            if(X>=lx*16&&X<=(lx+1)*16)src=Math.max(src,Y);
+            if(X>=(lx+3)*16&&X<=(lx+4)*16)lv3=Math.max(lv3,Y);
+          }
+          dirtySet.delete(c.key);
+          flowAnim(FLOW_FILL+1);
+          const marked=dirtySet.has(c.key),gone=!FLOWAN.has((x+6)+','+y+','+z);
+          return {water:getB(x,y,z),src,lv3,want:[y*16+14,y*16+9],marked,gone,verts:nv[1]};
+        })()""")
+        assert r["water"] == loaded.ev("B.WATER") and r["verts"] > 0, r
+        assert [r["src"], r["lv3"]] == r["want"], r
+        assert r["marked"] and r["gone"], r
+
     def test_water_runs_down_a_staircase_and_rises_smoothly(self, loaded):
         """Water keeps its reach after each drop (so it runs downhill), and a new cell rises over FLOW_FILL; a broken cell beside a source is level 1 (12 px)."""
         r = loaded.ev("""(()=>{

@@ -203,10 +203,10 @@ function flowAnim(now){
  flowNow=now;
  if(!FLOWAN.size)return;
  for(const [k,t] of FLOWAN){
-  if(now-t>=FLOW_FILL){FLOWAN.delete(k);continue}
-  const p=k.split(','),x=+p[0],y=+p[1],z=+p[2];
+  const p=k.split(','),x=+p[0],y=+p[1],z=+p[2],c=chunkAt(x>>4,z>>4);
+  if(now-t>=FLOW_FILL){FLOWAN.delete(k);if(c)markDirty(c,x,z);continue}
   if(getB(x,y,z)!==B.WATER){FLOWAN.delete(k);continue}
-  const c=chunkAt(x>>4,z>>4);if(c)markDirty(c,x,z);
+  if(c)markDirty(c,x,z);
  }
 }
 function flowUpdate(x,y,z,now){
@@ -355,7 +355,7 @@ function meshChunk(c){
   let wc=null;
   if(b===B.WATER){
    wc=[16,16,16,16];
-   if(PAD[pi+324]!==B.WATER){const wr=flowRise(x,y,z);for(let i=0;i<4;i++)wc[i]=Math.round(waterCorner(x,y,z,(i&1)?1:-1,(i>>1)?1:-1)*wr)}
+   if(PAD[pi+324]!==B.WATER){const wx=c.cx*16+x,wz=c.cz*16+z,wr=flowRise(wx,y,wz);for(let i=0;i<4;i++)wc[i]=Math.round(waterCorner(wx,y,wz,(i&1)?1:-1,(i>>1)?1:-1)*wr)}
   }
   for(let f=0;f<6;f++){
    if(f===5&&y===0)continue;
