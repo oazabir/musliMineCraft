@@ -625,17 +625,20 @@ def _flat_spot(g, x=1048.5, z=1027.5):
 
 
 class TestControls:
-    def test_grass_dirt_and_water_top_textures_have_no_sharp_specks(self, loaded):
-        peaks = loaded.ev("""()=>[T.GTOP,T.DIRT,T.WATER].map(t=>{
+    def test_grass_dirt_and_water_use_visible_square_pixels(self, loaded):
+        tiles = loaded.ev("""()=>[T.GTOP,T.GSIDE,T.DIRT,T.WATER].map(t=>{
           const data=atlasCanvas.getContext('2d').getImageData((t&7)*ATS,(t>>3)*ATS,ATS,ATS).data;
-          const pixel=(x,y,c)=>data[(y*ATS+x)*4+c];let peak=0;
-          for(let y=0;y<ATS;y++)for(let x=0;x<ATS;x++)for(let c=0;c<3;c++){
-            const a=pixel(x,y,c);
-            peak=Math.max(peak,Math.abs(a-pixel((x+1)%ATS,y,c)),Math.abs(a-pixel(x,(y+1)%ATS,c)));
+          const offset=(x,y)=>(y*ATS+x)*4;
+          const colors=new Set();let squares=true,alpha=true;
+          for(let y=0;y<ATS;y++)for(let x=0;x<ATS;x++){
+            const i=offset(x,y),j=offset(x&~3,y&~3);
+            for(let c=0;c<3;c++)if(data[i+c]!==data[j+c])squares=false;
+            colors.add(data[i]*65536+data[i+1]*256+data[i+2]);
+            if(data[i+3] !== (t===T.WATER?170:255))alpha=false;
           }
-          return peak;
+          return {squares,alpha,colors:colors.size};
         })""")
-        assert all(0 < peak <= 14 for peak in peaks), peaks
+        assert all(t["squares"] and t["alpha"] and 3 <= t["colors"] <= 18 for t in tiles), tiles
 
     def test_sprinting_up_stairs_keeps_camera_above_treads(self, started):
         result = started.ev("""(()=>{
