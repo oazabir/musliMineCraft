@@ -1984,6 +1984,22 @@ for(const d of PCR.slice(0,4)){put(x+d[0]*2,ty,z+d[1]*2,B.LEAVES,1);put(x+d[0]*3
 put(x+d[0],ty-1,z+d[1],B.DATES,1);if(hv*7%1>.4)put(x+d[0],ty-2,z+d[1],B.DATES,1)}
 for(const d of PCR.slice(4)){put(x+d[0]*2,ty-1,z+d[1]*2,B.LEAVES,1);put(x+d[0]*3,ty-2,z+d[1]*3,B.LEAVES,1)}
 }
+const HIDDEN_GARDEN={x:972,y:21,z:385,r:6};
+function genHiddenGarden(x0,z0){
+const g=HIDDEN_GARDEN;
+for(let z=Math.max(z0,g.z-g.r);z<=Math.min(z0+15,g.z+g.r);z++)
+for(let x=Math.max(x0,g.x-g.r);x<=Math.min(x0+15,g.x+g.r);x++){
+const dx=x-g.x,dz=z-g.z,edge=Math.max(Math.abs(dx),Math.abs(dz));
+const path=Math.abs(dx)<=1||dz===0,pool=dx>=3&&dx<=4&&Math.abs(dz)<=2;
+for(let y=g.y-2;y<g.y;y++)put(x,y,z,pool?B.MARBLE:path?B.PATH:B.GRASS);
+for(let y=g.y;y<=gc.my;y++){
+if(gc.v[(y<<8)|((z-z0)<<4)|(x-x0)])put(x,y,z,0);
+}
+if(pool)put(x,g.y-1,z,B.WATER);
+if(!path&&edge===g.r){put(x,g.y,z,B.LEAVES);put(x,g.y+1,z,B.LEAVES)}
+else if(!pool&&!path&&hash2(x,z,173)>.55)put(x,g.y,z,B.FL0+Math.floor(hash2(x,z,174)*6));
+}
+}
 function genChunk(c){
 const cx=c.cx,cz=c.cz,x0=cx*16,z0=cz*16,v=c.v;gc=c;gx0=x0;gz0=z0;c.my=0;c.chests.length=0;
 gatherLms(x0-14,z0-14,x0+29,z0+29);
@@ -2051,7 +2067,7 @@ let ty=top;if(v[((top+1)<<8)|i])continue;
 const sb=v[(top<<8)|i];if(sb===B.LEAVES||sb===B.WOOD)continue;
 v[((ty+1)<<8)|i]=B.CHEST;if(ty+1>c.my)c.my=ty+1;
 }
-genSigns(x0,z0);genPortals(x0,z0);genMachinePost(x0,z0);
+genSigns(x0,z0);genPortals(x0,z0);genMachinePost(x0,z0);genHiddenGarden(x0,z0);
 if(!c.pure)for(const mp of [bedits.get(c.key),edits.get(c.key)])if(mp)for(const [i,b] of mp){
 const y=i>>8;if(liftProtected(x0+(i&15),y,z0+((i>>4)&15)))continue;
 v[i]=b;if(b&&y>c.my)c.my=y;
@@ -4448,7 +4464,7 @@ const prayer=d.prayer;
 S.prayer={time:validNum(prayer?.time,0,0,599.999),waqt:Math.floor(validNum(prayer?.waqt,0,0,4)),done:prayer?.done===true};
 S.title=!!d.title;S.playT=validNum(d.playT,0,0,1e9);SV.act=validNum(d.act,0,0,1e9);
 {const g=d.gz&&typeof d.gz==='object'?d.gz:{};S.gz={pts:validNum(g.pts,0,0,1e9),best:validNum(g.best,0,0,24),ms:validNum(g.ms,0,0,31),seen:!!g.seen}}
-S.q=validNum(d.q,0,0,63);
+S.q=validNum(d.q,0,0,(1<<QUESTS.length)-1);
 botLoadState(Array.isArray(d.bd)?d.bd:null);
 const p=d.pos;
 SV.hasP=Array.isArray(p)||d.stars>0||d.mission>0||!!(d.sum&&d.sum.blocks>0);
@@ -4910,7 +4926,11 @@ const QUESTS=[
 {n:'Save the Muslims from Drone Attacks in the Open Air Prison',d:'Fly to the Open Air Prison, build a shelter with a roof and keep 5 people safe in a drone attack.',to:()=>[GZ.x+3.5,GZ.z+GZ.hz-8.5,0,-.15],done:()=>!!(S.gz.ms&1)},
 {n:'Garden Walk',d:'Walk among the four water channels of the Charbagh Garden.',to:()=>landNear(lmOf('charbagh')),done:()=>inType('charbagh')},
 {n:'Lake Swim',d:'Take a swim in the lake near the start.',to:()=>[LAKE.x+.5,LAKE.z+15.5,0,-.2],done:()=>player.water&&Math.hypot(player.x-LAKE.x,player.z-LAKE.z)<30},
-{n:'Caravanserai Visit',d:'Visit the caravanserai, the inn where desert travellers rested.',to:()=>landNear(lmOf('caravan')),done:()=>inType('caravan')}];
+{n:'Caravanserai Visit',d:'Visit the caravanserai, the inn where desert travellers rested.',to:()=>landNear(lmOf('caravan')),done:()=>inType('caravan')},
+{n:'Hidden Garden',secret:true,done:()=>{
+const g=HIDDEN_GARDEN;
+return Math.abs(player.x-g.x-.5)<g.r-1&&Math.abs(player.z-g.z-.5)<g.r-1&&Math.abs(player.y-g.y)<1;
+}}];
 let questT=0;
 function questTick(dt){
 questT-=dt;if(questT>0||FLY)return;questT=.5;
@@ -4918,8 +4938,9 @@ for(let i=0;i<QUESTS.length;i++){if(S.q&(1<<i))continue;
 if(QUESTS[i].done()){S.q|=1<<i;S.stars+=2;updateHud();sfx.chime();confetti();toast(`Quest complete: ${QUESTS[i].n}! +2 stars`);queueSave()}}
 }
 function questPanel(){
-const n=QUESTS.filter((q,i)=>S.q&(1<<i)).length;
-modal(`<h2>Quests</h2><p>${n} of ${QUESTS.length} done. Tap a quest to fly there.</p><div class="qlist">${QUESTS.map((q,i)=>{const ok=S.q&(1<<i);
+const publicQuests=QUESTS.filter(q=>!q.secret),n=publicQuests.filter((q,i)=>S.q&(1<<i)).length;
+const found=QUESTS.some((q,i)=>q.secret&&(S.q&(1<<i)));
+modal(`<h2>Quests</h2><p>${n} of ${publicQuests.length} done. Tap a quest to fly there.</p><p>${found?'Secret quest completed: Hidden Garden.':'Secret quest: Find a garden hidden far north of Abu Dhabi.'}</p><div class="qlist">${QUESTS.map((q,i)=>{if(q.secret)return '';const ok=S.q&(1<<i);
 return`<button class="qitem${ok?' ok':''}" data-q="${i}"><b>${q.n}</b><span>${q.d}</span><em>${ok?'✓ Done · fly again':'Fly there'}</em></button>`}).join('')}</div>
 <div class="row"><button class="btn" data-a="ok">Close</button></div>`,p=>{
 p.querySelector('[data-a=ok]').onclick=closeModal;
@@ -4942,7 +4963,7 @@ player.vx=player.vy=player.vz=0;player.ground=false;
 if(k>=1){FLY=null;forceLoad(Math.floor(f.b[0]/16),Math.floor(f.b[2]/16),2);placeSafe(f.b[0],f.b[2],f.b[3],f.b[4]);if(f.name)toast(f.name)}
 }
 window.__signs=(x,z,r)=>{const out=[],gx=Math.floor(x/SG),gz=Math.floor(z/SG),R=r||1;for(let a=gx-R;a<=gx+R;a++)for(let b=gz-R;b<=gz+R;b++){const s=signCell(a,b);if(s)out.push({x:s.x,z:s.z,top:s.top,b:s.b,pl:(s.pl||placesNear(s.x,s.z)).map(p=>p.n)})}return out};
-window.__quests=()=>({done:S.q,fly:!!FLY,list:QUESTS.map((q,i)=>({n:q.n,to:q.to(),ok:!!(S.q&(1<<i))}))});
+window.__quests=()=>({done:S.q,fly:!!FLY,list:QUESTS.map((q,i)=>({n:q.n,to:q.to?q.to():null,ok:!!(S.q&(1<<i))}))});
 const PS=.43,PR=2.7*PS,PHR=PR-.5*PS,PGS=.6,PGY=.72,PGZ=.72;
 const PORT_ROWS=[[1,.76,.32],[1.32,1.08,.35],[1.67,1.27,2.4],[4.07,1.08,.34],[4.41,.76,.33]];
 let PORT=null;

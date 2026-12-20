@@ -823,6 +823,22 @@ function palm(x,z,top,hv){
   put(x+d[0],ty-1,z+d[1],B.DATES,1);if(hv*7%1>.4)put(x+d[0],ty-2,z+d[1],B.DATES,1)}
  for(const d of PCR.slice(4)){put(x+d[0]*2,ty-1,z+d[1]*2,B.LEAVES,1);put(x+d[0]*3,ty-2,z+d[1]*3,B.LEAVES,1)}
 }
+const HIDDEN_GARDEN={x:972,y:21,z:385,r:6};
+function genHiddenGarden(x0,z0){
+ const g=HIDDEN_GARDEN;
+ for(let z=Math.max(z0,g.z-g.r);z<=Math.min(z0+15,g.z+g.r);z++)
+ for(let x=Math.max(x0,g.x-g.r);x<=Math.min(x0+15,g.x+g.r);x++){
+  const dx=x-g.x,dz=z-g.z,edge=Math.max(Math.abs(dx),Math.abs(dz));
+  const path=Math.abs(dx)<=1||dz===0,pool=dx>=3&&dx<=4&&Math.abs(dz)<=2;
+  for(let y=g.y-2;y<g.y;y++)put(x,y,z,pool?B.MARBLE:path?B.PATH:B.GRASS);
+  for(let y=g.y;y<=gc.my;y++){
+   if(gc.v[(y<<8)|((z-z0)<<4)|(x-x0)])put(x,y,z,0);
+  }
+  if(pool)put(x,g.y-1,z,B.WATER);
+  if(!path&&edge===g.r){put(x,g.y,z,B.LEAVES);put(x,g.y+1,z,B.LEAVES)}
+  else if(!pool&&!path&&hash2(x,z,173)>.55)put(x,g.y,z,B.FL0+Math.floor(hash2(x,z,174)*6));
+ }
+}
 function genChunk(c){
  const cx=c.cx,cz=c.cz,x0=cx*16,z0=cz*16,v=c.v;gc=c;gx0=x0;gz0=z0;c.my=0;c.chests.length=0;
  gatherLms(x0-14,z0-14,x0+29,z0+29);
@@ -896,7 +912,7 @@ function genChunk(c){
   const sb=v[(top<<8)|i];if(sb===B.LEAVES||sb===B.WOOD)continue;
   v[((ty+1)<<8)|i]=B.CHEST;if(ty+1>c.my)c.my=ty+1;
  }
- genSigns(x0,z0);genPortals(x0,z0);genMachinePost(x0,z0);
+ genSigns(x0,z0);genPortals(x0,z0);genMachinePost(x0,z0);genHiddenGarden(x0,z0);
  /* player and bot edits */
  if(!c.pure)for(const mp of [bedits.get(c.key),edits.get(c.key)])if(mp)for(const [i,b] of mp){
   const y=i>>8;if(liftProtected(x0+(i&15),y,z0+((i>>4)&15)))continue;

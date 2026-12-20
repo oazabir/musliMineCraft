@@ -843,3 +843,8 @@ Future: Keep using the generation footprint if the wall dimensions change.
 Keywords: grass, dirt, water, textures, atlas, mottling, 2-core, visible_square_pixels
 Context: The reference shows finer grass pixels and deeper blue water than the previous eight-pixel tiles.
 Change: Paint original sixteen-pixel tiles with muted mottling and translucent blue water. Check pixel size, variation and alpha in the browser.
+
+## 2026-12-20: Add the Hidden Garden quest
+Keywords: secret quest, hidden garden, 972, 21, 385, genHiddenGarden, questTick, 3a-world, 5e-places
+Context: The player requested a secret mission at the coordinates shown in the screenshot.
+Change: Generate a small garden with hedges, flowers, water and a path. Give a clue in Quests without adding a flight button. Award two stars once on arrival and save the discovery in the existing quest flags.

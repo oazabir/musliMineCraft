@@ -3816,6 +3816,27 @@ class TestSignposts:
 
 
 class TestQuests:
+    def test_hidden_garden_rewards_discovery_and_saves_once(self, game):
+        g = game(PHONE)
+        g.start()
+        _hud_open(g, "#btnQuest", "#drQuest")
+        assert not g.page.locator(".qitem", has_text="Hidden Garden").count()
+        g.ev("closeModal()")
+        stars = g.stars()
+        tiles = g.ev("""()=>{
+          forceLoad(972>>4,385>>4,1);
+          return [getB(972,20,385),getB(972,21,385),getB(975,20,386)];
+        }""")
+        assert tiles == g.ev("[B.PATH,B.AIR,B.WATER]"), tiles
+        g.ev("Object.assign(player,{x:972.5,y:21,z:385.5,vy:0});questT=0;questTick(1)")
+        assert g.ev("S.q&64") == 64
+        assert g.stars() == stars + 2
+        g.ev("questT=0;questTick(1);saveNow(true)")
+        assert g.stars() == stars + 2
+        g.page.reload(wait_until="commit")
+        g.ready()
+        assert g.ev("S.q&64") == 64
+
     def test_quest_button_lists_the_quests(self, started):
         g = started
         _hud_open(g, "#btnQuest", "#drQuest")

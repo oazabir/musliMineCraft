@@ -136,7 +136,7 @@ function applyProg(d){
  S.prayer={time:validNum(prayer?.time,0,0,599.999),waqt:Math.floor(validNum(prayer?.waqt,0,0,4)),done:prayer?.done===true};
  S.title=!!d.title;S.playT=validNum(d.playT,0,0,1e9);SV.act=validNum(d.act,0,0,1e9);
  {const g=d.gz&&typeof d.gz==='object'?d.gz:{};S.gz={pts:validNum(g.pts,0,0,1e9),best:validNum(g.best,0,0,24),ms:validNum(g.ms,0,0,31),seen:!!g.seen}}
- S.q=validNum(d.q,0,0,63);
+ S.q=validNum(d.q,0,0,(1<<QUESTS.length)-1);
  botLoadState(Array.isArray(d.bd)?d.bd:null);
  const p=d.pos;
  SV.hasP=Array.isArray(p)||d.stars>0||d.mission>0||!!(d.sum&&d.sum.blocks>0);
