@@ -631,14 +631,14 @@ class TestControls:
           const offset=(x,y)=>(y*ATS+x)*4;
           const colors=new Set();let squares=true,alpha=true;
           for(let y=0;y<ATS;y++)for(let x=0;x<ATS;x++){
-            const i=offset(x,y),j=offset(x&~3,y&~3);
+            const i=offset(x,y),j=offset(x&~1,y&~1);
             for(let c=0;c<3;c++)if(data[i+c]!==data[j+c])squares=false;
             colors.add(data[i]*65536+data[i+1]*256+data[i+2]);
             if(data[i+3] !== (t===T.WATER?170:255))alpha=false;
           }
           return {squares,alpha,colors:colors.size};
         })""")
-        assert all(t["squares"] and t["alpha"] and 3 <= t["colors"] <= 18 for t in tiles), tiles
+        assert all(t["squares"] and t["alpha"] and t["colors"] >= 24 for t in tiles), tiles
 
     def test_sprinting_up_stairs_keeps_camera_above_treads(self, started):
         result = started.ev("""(()=>{
@@ -4141,17 +4141,19 @@ class TestOwnersPalace:
 
 
 class TestPortals:
-    def test_portals_protect_only_the_patterned_pad_surface(self, loaded):
+    def test_portals_protect_the_patterned_pad_and_limestone_wall(self, loaded):
         result = loaded.ev("""()=>{
           const p=PORT[0],x=Math.floor(p.x),z=Math.floor(p.z),y=p.base;
           const guard=(x,y,z)=>portalProtected(x,y,z)||protectedLandmarkBlock(x,y,z);
           return {
             marble:guard(x,y,z),border:guard(x+3,y,z),
             above:guard(x,y+2,z),foundation:guard(x,y-1,z),
-            wall:guard(x-1,y+2,z),outside:guard(x+5,y,z)
+            wall:guard(x-1,y+2,z),trim:guard(x-1,y+8,z),
+            aboveWall:guard(x-1,y+9,z),behindWall:guard(x-2,y+2,z),outside:guard(x+5,y,z)
           };
         }""")
-        assert result == dict(marble=True, border=True, above=False, foundation=False, wall=False, outside=False)
+        assert result == dict(marble=True, border=True, above=False, foundation=False, wall=True, trim=True,
+                              aboveWall=False, behindWall=False, outside=False)
 
     def test_portals_are_culled_by_height_above_the_gate(self, loaded):
         result = loaded.ev("""()=>{
