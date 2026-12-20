@@ -2,7 +2,7 @@
 const chunks=new Map(),loaded=[],vpool=[],dirtySet=new Set(),botLog=[],blc=new Map(),MAXC=330,BLOG_MAX=12000;
 const PERSIST={db:null,ok:false,dirty:new Set(),botDirty:false,cnt:0,clr:new Set()};
 let lck=-1,lcv=null,worldDirty=false,RAD=4,loadBoost=0,flowT=0,flowNow=0;
-const FLOWQ=[],FLOW_T=250,FLOW_MAX=400,FLOW_FILL=400,FLOWAN=new Map(),FLOWLV=new Map();
+const FLOWQ=[],FLOW_T=150,FLOW_MAX=400,FLOW_FILL=400,FLOWAN=new Map(),FLOWLV=new Map();
 const FLOW_REACH=7,FLOW_H=[14,12,11,9,7,5,4,2],SIDES=[[-1,0],[1,0],[0,-1],[0,1]];
 function chunkAt(cx,cz){if(cx<0||cz<0||cx>=NC||cz>=NC)return null;const k=cx+cz*NC;if(k===lck)return lcv;lck=k;lcv=chunks.get(k)||null;return lcv}
 function getB(x,y,z){if(y<0||y>=H)return 0;const c=chunkAt(x>>4,z>>4);return c?c.v[(y<<8)|((z&15)<<4)|(x&15)]:0}
@@ -76,8 +76,8 @@ function clearEdit(x,y,z){
  worldDirty=true;queueSave();
 }
 function unloadAll(){while(loaded.length)unloadChunk(loaded[loaded.length-1]);qList.length=0;qPos=0;qCx=-9999;FLOWQ.length=0;FLOWAN.clear();FLOWLV.clear()}
-/* Water follows the Minecraft Wiki flow: a block every 5 game ticks (FLOW_T 250 ms, so 4 blocks a
-   second), reach FLOW_REACH 7 blocks on flat ground with one level per block, and the level sets the
+/* Water follows the Minecraft Wiki flow but a bit faster: FLOW_T 150 ms (was the Wiki's 250 ms,
+   so about 6.7 blocks a second instead of 4), reach FLOW_REACH 7 blocks on flat ground with one level per block, and the level sets the
    surface height (FLOW_H: 14 px for a source down to 2 px at level 7; 16 px when water covers it).
    A drop resets the level, so water runs down a slope and spreads again at the bottom. One cell is
    placed per FLOW_T and each new cell rises over FLOW_FILL ms. */

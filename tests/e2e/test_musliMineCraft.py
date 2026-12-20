@@ -714,7 +714,7 @@ class TestControls:
         mx, my = g.w / 2, g.h / 2
         cell = g.ev("(a)=>__e2e.target(a[0],a[1])", [mx, my])
         assert cell, "Test set-up: expected the screen centre to point at the ground, but nothing was hit"
-        g.ev("(c)=>setBlock(c[0],c[1],c[2],B.WATER,0)", cell)  # a puddle in the cell the player is aiming at
+        g.ev("(c)=>setBlock(c[0],c[1],c[2],B.WATER,3)", cell)  # a still puddle in the cell the player is aiming at (who=3: it must not start a flow)
         assert g.ev("(c)=>getB(c[0],c[1],c[2])", cell) == g.ev("B.WATER"), f"Test set-up: no water at {cell}"
         g.page.click("#btnMode")
         assert g.ev("S.mode") == "break"
@@ -791,7 +791,7 @@ class TestControls:
         assert r == {"besideNow": 0, "beside": B, "aboveNow": 0, "above": B, "lone": 0}
 
     def test_water_spreads_seven_blocks_and_steps_down_by_level(self, loaded):
-        """Minecraft Wiki: water flows 1 block per 5 game ticks (FLOW_T 250 ms = 4 blocks/s), 7 blocks far on flat ground, one level per block; the height falls with the level."""
+        """Water flows a bit faster than the Minecraft Wiki's 5 ticks (FLOW_T 150 ms, about 6.7 blocks/s), 7 blocks far on flat ground, one level per block; the height falls with the level."""
         r = loaded.ev("""(()=>{
           const x=1050,y=42,z=1050;
           forceLoad(x>>4,z>>4,1);
@@ -809,7 +809,7 @@ class TestControls:
           return {tickMs:FLOW_T,reach:FLOW_REACH,openNow,step1,step2a,step2,srcLevel,far,h};
         })()""")
         B = loaded.ev("B.WATER")
-        assert r["tickMs"] == 250 and r["reach"] == 7, r
+        assert r["tickMs"] == 150 and r["reach"] == 7, r
         assert r["openNow"] == 0 and r["step1"] == B and r["step2a"] == 0 and r["step2"] == B, r
         assert r["srcLevel"] == 0 and r["far"] == {"d6": B, "d7": 0, "lv6": 7, "lv7": 0}, r
         assert r["h"] == {"src": 14, "lv1": 12, "lv3": 9, "lv7": 2}, r
