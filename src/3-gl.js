@@ -90,7 +90,7 @@ function updateCamera(){
  if(cockpit){e[0]=HELI.x+sy*.18;e[1]=HELI.y+1.06;e[2]=HELI.z+cy*.18}
  else{
   const bk=bobA,sw=Math.cos(bobT)*.028*bk;
-  e[0]=player.x+cy*sw;e[1]=player.y+1.62-player.stepOff+Math.sin(bobT*2)*.05*bk;e[2]=player.z-sy*sw;
+  e[0]=player.x+cy*sw;e[1]=player.y+Math.max(.62,1.62-player.stepOff+Math.sin(bobT*2)*.05*bk);e[2]=player.z-sy*sw;
  }
  w[0]=-sy*cp;w[1]=sp;w[2]=-cy*cp;r[0]=cy;r[1]=0;r[2]=-sy;u[0]=sy*sp;u[1]=cp;u[2]=cy*sp;
  /* walk bob tilts the view a little side to side */

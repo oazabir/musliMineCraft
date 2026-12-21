@@ -890,3 +890,8 @@ Future: The bob uses fixed constants; a reduced-motion or settings toggle could 
 Keywords: #69, salah, prayer, waqt, time of day, updateSky, 3-gl, TestPrayer
 Context: The ten-minute sky cycle drifted from the five ten-minute prayer windows.
 Change: Map saved prayer progress to the matching sky phase during play and show the same prayer name in both HUD strips. Verify all five phases in the browser.
+
+## 2026-12-21: Keep the sprint camera above stair treads
+Keywords: stairs, sprint, camera, stepoff, head bob, 3-gl, test_sprinting_up_stairs_keeps_camera_above_treads
+Context: Head bob compounded step smoothing and dipped below tread clearance.
+Change: Clamp the combined camera offset to preserve clearance while stepping.
