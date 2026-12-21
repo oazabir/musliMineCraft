@@ -2933,8 +2933,12 @@ cockpit=!!(HELI.on);
 const pt=player.pitch-(cockpit?HELI.tilt*.7:0),sp=Math.sin(pt),cp=Math.cos(pt);
 const e=cam.e,w=cam.fw,r=cam.rt,u=cam.up;
 if(cockpit){e[0]=HELI.x+sy*.18;e[1]=HELI.y+1.06;e[2]=HELI.z+cy*.18}
-else{e[0]=player.x;e[1]=player.y+1.62-player.stepOff;e[2]=player.z}
+else{
+const bk=bobA,sw=Math.cos(bobT)*.028*bk;
+e[0]=player.x+cy*sw;e[1]=player.y+1.62-player.stepOff+Math.sin(bobT*2)*.05*bk;e[2]=player.z-sy*sw;
+}
 w[0]=-sy*cp;w[1]=sp;w[2]=-cy*cp;r[0]=cy;r[1]=0;r[2]=-sy;u[0]=sy*sp;u[1]=cp;u[2]=cy*sp;
+if(!cockpit&&bobA>0){const rl=Math.sin(bobT)*.018*bobA,cr=Math.cos(rl),sr=Math.sin(rl);for(let i=0;i<3;i++){const a=r[i],b=u[i];r[i]=a*cr+b*sr;u[i]=b*cr-a*sr}}
 cam.ty=Math.tan(eyeFov()/2);cam.tx=cam.ty*aspect;
 VIEW[0]=r[0];VIEW[1]=u[0];VIEW[2]=-w[0];VIEW[3]=0;VIEW[4]=r[1];VIEW[5]=u[1];VIEW[6]=-w[1];VIEW[7]=0;
 VIEW[8]=r[2];VIEW[9]=u[2];VIEW[10]=-w[2];VIEW[11]=0;VIEW[12]=-dot(r,e);VIEW[13]=-dot(u,e);VIEW[14]=dot(w,e);VIEW[15]=1;
@@ -3253,7 +3257,7 @@ return false;
 }
 function rawTeleport(x,z,yaw,pitch){
 const gt=groundTop(Math.floor(x),Math.floor(z));
-Object.assign(player,{x:x,y:gt+2,z:z,vx:0,vy:0,vz:0,stepOff:0,hold:true});
+Object.assign(player,{x:x,y:gt+2,z:z,vx:0,vy:0,vz:0,stepOff:0,hold:true});bobT=bobA=0;
 if(yaw!==undefined){player.yaw=yaw;player.pitch=pitch===undefined?-.2:pitch}
 qCx=-9999;
 }
@@ -3300,7 +3304,7 @@ const tries=[[x,z,py],[START.x+.5,START.z+.5,undefined],[PLOT_X,PLOT_Z,undefined
 for(let i=0;i<tries.length;i++){
 const t=tries[i];forceLoad(Math.floor(t[0]/16),Math.floor(t[1]/16),3);
 if(findSafe(t[0],t[1],t[2],spotTmp,i?96:48)){
-Object.assign(player,{x:spotTmp[0],y:spotTmp[1],z:spotTmp[2],vx:0,vy:0,vz:0,stepOff:0,hold:false,ground:true,water:false,waterT:0,trapT:0});
+Object.assign(player,{x:spotTmp[0],y:spotTmp[1],z:spotTmp[2],vx:0,vy:0,vz:0,stepOff:0,hold:false,ground:true,water:false,waterT:0,trapT:0});bobT=bobA=0;
 if(yaw!==undefined){player.yaw=yaw;player.pitch=pitch===undefined?-.2:pitch}
 qCx=-9999;return true;
 }
@@ -3311,7 +3315,7 @@ function teleport(x,z,yaw,pitch,py){return placeSafe(x,z,yaw,pitch,py)}
 function bootSpawn(){rawTeleport(START.x+.5,START.z+.5,SPAWN_YAW,SPAWN_PITCH)}
 function spawnPlayer(){return placeSafe(START.x+.5,START.z+.5,SPAWN_YAW,SPAWN_PITCH)}
 const input={jx:0,jy:0,keys:new Set(),jump:false};
-let edgeHint=0,fallCd=0;
+let edgeHint=0,fallCd=0,bobT=0,bobA=0;
 function stepPlayer(dt){
 const c0=chunkAt(Math.floor(player.x)>>4,Math.floor(player.z)>>4);
 if(!c0||c0.st!==2){player.hold=true;return}
@@ -3323,6 +3327,9 @@ const str=clamp(input.jx+(input.keys.has('d')||input.keys.has('arrowright')?1:0)
 const l=Math.hypot(fwd,str),k=l>1?1/l:1,sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
 const sp=(player.water?2.6:4.4)*(input.keys.has('shift')?1.65:1)*k;
 player.vx=(-sy*fwd+cy*str)*sp;player.vz=(-cy*fwd-sy*str)*sp;
+const hsp=Math.hypot(player.vx,player.vz),bobGoal=player.ground&&!player.water?clamp(hsp/4.4,0,1.35):0;
+bobA+=(bobGoal-bobA)*Math.min(1,dt*6);if(bobA<.01)bobA=0;
+if(bobA>0)bobT+=dt*hsp*1.5;
 const wx=Math.floor(player.x),wz=Math.floor(player.z),wy=Math.floor(player.y+.4),wasW=player.water,jmp=input.jump||input.keys.has(' ');
 const stair=aquariumStairSurface(wx,player.y,wz);
 player.water=getB(wx,wy,wz)===B.WATER||stair!==null&&player.y<stair+.5;
@@ -7895,7 +7902,7 @@ window.__genHash=(cx,cz)=>{const c={key:cx+cz*NC,cx,cz,v:new Uint8Array(CV),ches
 window.__unload=(cx,cz)=>{const c=chunks.get(cx+cz*NC);if(c)unloadChunk(c);return!!c};
 window.__load=(cx,cz)=>{if(!chunks.has(cx+cz*NC))loadChunk(cx,cz);return true};
 window.__stepBots=(sec)=>{const s0=playing;for(let t=0;t<sec;t+=.1){streamWork(30,3,performance.now());stepBots(.1)}};
-window.__cam=(x,y,z,yaw,pitch)=>{forceLoad(Math.floor(x/16),Math.floor(z/16),3);qCx=-9999;Object.assign(player,{x,y:y-1.62,z,yaw,pitch,hold:false,vy:0});window.__fly=true};
+window.__cam=(x,y,z,yaw,pitch)=>{forceLoad(Math.floor(x/16),Math.floor(z/16),3);qCx=-9999;Object.assign(player,{x,y:y-1.62,z,yaw,pitch,hold:false,vy:0});bobT=bobA=0;window.__fly=true};
 window.__sil=()=>{silBuild(player.x,player.z);return{tris:SIL.n/3,drawCalls:1,list:SIL.list.map(e=>({id:e.l.id,t:e.l.t,v:e.l.v,o:e.l.o,x:e.l.x,z:e.l.z,y0:e.l.y0,ex:e.l.ex,ez:e.l.ez,a:e.a,tg:e.t,lod:e.lod,boxes:e.boxes,peaks:e.peaks,loaded:silLoaded(e.l)}))}};
 window.__wset=t=>{W.t=t;W.snap=1;welcomeCam(0);if(WM.ready)menuAnim()};
 window.__wm=()=>({period:WP,ready:WM.ready,t:W.t,on:W.on&&!playing,act:WM.act.map(a=>({i:a.i,x:a.x,y:a.y,z:a.z,work:a.work,k:a.k})),str:WM.st.map(s=>({x:s.x,y:s.y,z:s.z,n:s.n,N:s.N})),mq:{dome:[907,44.5,995],mins:[[900,53.5,984],[900,53.5,1006],[928,53.5,984],[928,53.5,1006]],mid:[910,28,995]}});

@@ -17,7 +17,7 @@ function collides(px,py,pz){
 /* raw placement, used only while booting and by the test hook: the player waits (hold) until the chunk below is built */
 function rawTeleport(x,z,yaw,pitch){
  const gt=groundTop(Math.floor(x),Math.floor(z));
- Object.assign(player,{x:x,y:gt+2,z:z,vx:0,vy:0,vz:0,stepOff:0,hold:true});
+ Object.assign(player,{x:x,y:gt+2,z:z,vx:0,vy:0,vz:0,stepOff:0,hold:true});bobT=bobA=0;
  if(yaw!==undefined){player.yaw=yaw;player.pitch=pitch===undefined?-.2:pitch}
  qCx=-9999;
 }
@@ -64,7 +64,7 @@ function placeSafe(x,z,yaw,pitch,py){
  for(let i=0;i<tries.length;i++){
   const t=tries[i];forceLoad(Math.floor(t[0]/16),Math.floor(t[1]/16),3);
   if(findSafe(t[0],t[1],t[2],spotTmp,i?96:48)){
-   Object.assign(player,{x:spotTmp[0],y:spotTmp[1],z:spotTmp[2],vx:0,vy:0,vz:0,stepOff:0,hold:false,ground:true,water:false,waterT:0,trapT:0});
+   Object.assign(player,{x:spotTmp[0],y:spotTmp[1],z:spotTmp[2],vx:0,vy:0,vz:0,stepOff:0,hold:false,ground:true,water:false,waterT:0,trapT:0});bobT=bobA=0;
    if(yaw!==undefined){player.yaw=yaw;player.pitch=pitch===undefined?-.2:pitch}
    qCx=-9999;return true;
   }
@@ -75,7 +75,7 @@ function teleport(x,z,yaw,pitch,py){return placeSafe(x,z,yaw,pitch,py)}
 function bootSpawn(){rawTeleport(START.x+.5,START.z+.5,SPAWN_YAW,SPAWN_PITCH)}
 function spawnPlayer(){return placeSafe(START.x+.5,START.z+.5,SPAWN_YAW,SPAWN_PITCH)}
 const input={jx:0,jy:0,keys:new Set(),jump:false};
-let edgeHint=0,fallCd=0;
+let edgeHint=0,fallCd=0,bobT=0,bobA=0;
 function stepPlayer(dt){
  const c0=chunkAt(Math.floor(player.x)>>4,Math.floor(player.z)>>4);
  if(!c0||c0.st!==2){player.hold=true;return}
@@ -87,6 +87,10 @@ function stepPlayer(dt){
  const l=Math.hypot(fwd,str),k=l>1?1/l:1,sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
  const sp=(player.water?2.6:4.4)*(input.keys.has('shift')?1.65:1)*k;
  player.vx=(-sy*fwd+cy*str)*sp;player.vz=(-cy*fwd-sy*str)*sp;
+ /* view bob: a stride cycle per ~1.5 rad, stronger when sprinting, eases out in the air or water */
+ const hsp=Math.hypot(player.vx,player.vz),bobGoal=player.ground&&!player.water?clamp(hsp/4.4,0,1.35):0;
+ bobA+=(bobGoal-bobA)*Math.min(1,dt*6);if(bobA<.01)bobA=0;
+ if(bobA>0)bobT+=dt*hsp*1.5;
  const wx=Math.floor(player.x),wz=Math.floor(player.z),wy=Math.floor(player.y+.4),wasW=player.water,jmp=input.jump||input.keys.has(' ');
  const stair=aquariumStairSurface(wx,player.y,wz);
  player.water=getB(wx,wy,wz)===B.WATER||stair!==null&&player.y<stair+.5;

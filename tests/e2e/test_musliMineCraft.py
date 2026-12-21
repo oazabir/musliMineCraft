@@ -767,6 +767,28 @@ class TestControls:
         })()""")
         assert result["rise"] >= 10 and result["minEye"] >= .6, result
 
+    def test_walking_and_sprinting_bob_the_camera(self, started):
+        """Walking bobs the camera, sprinting bobs it more, and standing still settles it."""
+        result = started.ev("""(()=>{
+          const x=1040,z=1040,y=40;forceLoad(x>>4,z>>4,2);
+          for(let i=0;i<26;i++)for(let j=-1;j<=1;j++)setBlock(x+i,y-1,z+j,B.MARBLE,'player');
+          const run=(sprint,steps)=>{
+            Object.assign(player,{x:x+1.5,y,z:z+.5,yaw:-Math.PI/2,pitch:0,vx:0,vy:0,vz:0,ground:true,hold:false,stepOff:0});
+            bobT=bobA=0;input.keys.clear();input.keys.add('w');if(sprint)input.keys.add('shift');
+            let amp=0;
+            try{for(let i=0;i<steps;i++){stepPlayer(1/60);updateCamera();amp=Math.max(amp,Math.abs(cam.e[1]-(player.y+1.62-player.stepOff)))}}finally{input.keys.clear()}
+            return {amp,bobA};
+          };
+          const walk=run(false,45),sprint=run(true,45);
+          bobA=1;
+          Object.assign(player,{x:x+1.5,y,z:z+.5,yaw:-Math.PI/2,ground:true,vx:0,vz:0});
+          for(let i=0;i<60;i++){stepPlayer(1/60);updateCamera()}
+          return {walk,sprint,still:bobA};
+        })()""")
+        assert result["walk"]["amp"] > 0.02 and result["walk"]["bobA"] > 0.5, result
+        assert result["sprint"]["amp"] > result["walk"]["amp"] * 1.15, result
+        assert result["still"] == 0, result
+
     def test_joystick_drag_moves_the_player_forward(self, started):
         """Dragging the on-screen joystick up walks the player in the direction they face, and releasing stops them."""
         g = started

@@ -88,8 +88,13 @@ function updateCamera(){
  const e=cam.e,w=cam.fw,r=cam.rt,u=cam.up;
  /* cockpit view: the eye sits inside the cabin, just behind the windscreen */
  if(cockpit){e[0]=HELI.x+sy*.18;e[1]=HELI.y+1.06;e[2]=HELI.z+cy*.18}
- else{e[0]=player.x;e[1]=player.y+1.62-player.stepOff;e[2]=player.z}
+ else{
+  const bk=bobA,sw=Math.cos(bobT)*.028*bk;
+  e[0]=player.x+cy*sw;e[1]=player.y+1.62-player.stepOff+Math.sin(bobT*2)*.05*bk;e[2]=player.z-sy*sw;
+ }
  w[0]=-sy*cp;w[1]=sp;w[2]=-cy*cp;r[0]=cy;r[1]=0;r[2]=-sy;u[0]=sy*sp;u[1]=cp;u[2]=cy*sp;
+ /* walk bob tilts the view a little side to side */
+ if(!cockpit&&bobA>0){const rl=Math.sin(bobT)*.018*bobA,cr=Math.cos(rl),sr=Math.sin(rl);for(let i=0;i<3;i++){const a=r[i],b=u[i];r[i]=a*cr+b*sr;u[i]=b*cr-a*sr}}
  cam.ty=Math.tan(eyeFov()/2);cam.tx=cam.ty*aspect;
  VIEW[0]=r[0];VIEW[1]=u[0];VIEW[2]=-w[0];VIEW[3]=0;VIEW[4]=r[1];VIEW[5]=u[1];VIEW[6]=-w[1];VIEW[7]=0;
  VIEW[8]=r[2];VIEW[9]=u[2];VIEW[10]=-w[2];VIEW[11]=0;VIEW[12]=-dot(r,e);VIEW[13]=-dot(u,e);VIEW[14]=dot(w,e);VIEW[15]=1;

@@ -801,7 +801,7 @@ window.__genHash=(cx,cz)=>{const c={key:cx+cz*NC,cx,cz,v:new Uint8Array(CV),ches
 window.__unload=(cx,cz)=>{const c=chunks.get(cx+cz*NC);if(c)unloadChunk(c);return!!c};
 window.__load=(cx,cz)=>{if(!chunks.has(cx+cz*NC))loadChunk(cx,cz);return true};
 window.__stepBots=(sec)=>{const s0=playing;for(let t=0;t<sec;t+=.1){streamWork(30,3,performance.now());stepBots(.1)}};
-window.__cam=(x,y,z,yaw,pitch)=>{forceLoad(Math.floor(x/16),Math.floor(z/16),3);qCx=-9999;Object.assign(player,{x,y:y-1.62,z,yaw,pitch,hold:false,vy:0});window.__fly=true};
+window.__cam=(x,y,z,yaw,pitch)=>{forceLoad(Math.floor(x/16),Math.floor(z/16),3);qCx=-9999;Object.assign(player,{x,y:y-1.62,z,yaw,pitch,hold:false,vy:0});bobT=bobA=0;window.__fly=true};
 window.__sil=()=>{silBuild(player.x,player.z);return{tris:SIL.n/3,drawCalls:1,list:SIL.list.map(e=>({id:e.l.id,t:e.l.t,v:e.l.v,o:e.l.o,x:e.l.x,z:e.l.z,y0:e.l.y0,ex:e.l.ex,ez:e.l.ez,a:e.a,tg:e.t,lod:e.lod,boxes:e.boxes,peaks:e.peaks,loaded:silLoaded(e.l)}))}};
 window.__wset=t=>{W.t=t;W.snap=1;welcomeCam(0);if(WM.ready)menuAnim()};
 window.__wm=()=>({period:WP,ready:WM.ready,t:W.t,on:W.on&&!playing,act:WM.act.map(a=>({i:a.i,x:a.x,y:a.y,z:a.z,work:a.work,k:a.k})),str:WM.st.map(s=>({x:s.x,y:s.y,z:s.z,n:s.n,N:s.N})),mq:{dome:[907,44.5,995],mins:[[900,53.5,984],[900,53.5,1006],[928,53.5,984],[928,53.5,1006]],mid:[910,28,995]}});
