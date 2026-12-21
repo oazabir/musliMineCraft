@@ -640,7 +640,7 @@ class TestControls:
         })""")
         assert all(t["squares"] and t["alpha"] and t["colors"] >= 24 for t in tiles), tiles
 
-    def test_standard_blocks_use_classic_pixel_art_and_unique_blocks_keep_theirs(self, loaded):
+    def test_classic_pixel_art_covers_every_block_and_unique_blocks_keep_their_look(self, loaded):
         r = loaded.ev("""()=>{
           const info=t=>{
             const data=atlasCanvas.getContext('2d').getImageData((t&7)*ATS,(t>>3)*ATS,ATS,ATS).data;
@@ -659,15 +659,44 @@ class TestControls:
           const out={};
           for(const k of ['SAND','STOP','SSIDE','STONE','DIRT','GTOP','GSIDE','WSIDE','WTOP','LEAF','WATER','MUD','GOLD','LANT','GLASS','SHELF','PLANK','TUFT','REED'])out[k]=info(T[k]);
           for(let i=0;i<6;i++)out['FL'+i]=info(T.FL0+i);
-          out.fullres=['MARBLE','BLUE','GREEN','TURQ','PATH','ARCH','LIME','LIMEP','GLOWG','KISWAH','KISWAHB'].filter(k=>info(T[k]).squares);
+          for(const k of ['MARBLE','BLUE','GREEN','TURQ','GLOWG','STAR','CARPET','LATTICE','CHEST','PATH','ARCH','LIME','LIMEP','RROCK','TRELLIS','ORANGE','POM','OLIVE','GRAPE','VINE','DATES','AWR','AWB','AWG','AWY','SIGN','PANEL','KISWAH','KISWAHB'])out[k]=info(T[k]);
+          const used=new Set();for(let b=1;b<DEFS.length;b++)if(DEFS[b])for(const t of DEFS[b].t)used.add(t);
+          out.unpainted=[...used].filter(t=>!info(t).squares);
           out.unique={kiswah:GHOST_COL[B.KISWAH].map(v=>Math.round(v*255)),marble:GHOST_COL[B.MARBLE].map(v=>Math.round(v*255)),tile:GHOST_COL[B.BLUE].map(v=>Math.round(v*255)),glow:GHOST_COL[B.GLOW].map(v=>Math.round(v*255))};
-          const fnv=t=>{const data=atlasCanvas.getContext('2d').getImageData((t&7)*ATS,(t>>3)*ATS,ATS,ATS).data;let h=2166136261;for(let i=0;i<data.length;i++){h^=data[i];h=Math.imul(h,16777619)>>>0}return h};
-          out.keep={};for(const k of ['MARBLE','BLUE','GREEN','TURQ','STAR','CARPET','LATTICE','CHEST','PATH','ARCH','RROCK','TRELLIS','ORANGE','POM','OLIVE','GRAPE','VINE','DATES','AWR','AWB','AWG','AWY','SIGN','LIME','LIMEP','GLOWG','PANEL','KISWAH','KISWAHB'])out.keep[k]=fnv(T[k]);
+          // the game's own blocks keep their colours and patterns in the same sixteen-pixel style
+          const count=(t,fn)=>{const data=atlasCanvas.getContext('2d').getImageData((t&7)*ATS,(t>>3)*ATS,ATS,ATS).data;let k=0;
+            for(let y=0;y<ATS;y++)for(let x=0;x<ATS;x++){const i=(y*ATS+x)*4;if(fn(data[i],data[i+1],data[i+2],data[i+3]))k++}return k>>2};
+          const gold=(r,g,b)=>r>215&&g>160&&b<140,leaf=(r,g,b,a)=>a===255&&g>r+25&&g>b+35;
+          out.patterns={
+            marbleVein:count(T.MARBLE,(r,g,b)=>r<200&&Math.abs(r-b)<25),
+            blueGold:count(T.BLUE,gold),greenGold:count(T.GREEN,gold),turqGold:count(T.TURQ,gold),glowGold:count(T.GLOWG,gold),
+            blueGrout:count(T.BLUE,(r,g,b)=>r>210&&g>210&&b>195&&Math.abs(r-b)<25),
+            starTeal:count(T.STAR,(r,g,b)=>r<90&&g>75&&b>75&&g>r+50),starGold:count(T.STAR,gold),starCream:count(T.STAR,(r,g,b)=>r>225&&g>215&&b>185&&r-b>15&&r-b<50),
+            carpetDark:count(T.CARPET,(r,g,b)=>r<135&&g<40&&b<50),carpetRed:count(T.CARPET,(r,g,b)=>r>140&&g<80&&b<80),carpetGold:count(T.CARPET,gold),
+            latticeHole:info(T.LATTICE).clear>>2,latticeBar:count(T.LATTICE,(r,g,b,a)=>a===255&&r>g&&g>b&&r-b>60),
+            chestTeal:count(T.CHEST,(r,g,b)=>b>r+50&&g>r+40),chestGold:count(T.CHEST,gold),chestDark:count(T.CHEST,(r,g,b)=>r<25&&g<85&&b<95),
+            pathJoint:count(T.PATH,(r,g,b)=>r<140&&g<130&&b<115&&Math.abs(r-b)<40),pathStone:count(T.PATH,(r,g,b)=>r>170&&r-b>20&&r-b<55),
+            archJoint:count(T.ARCH,(r,g,b)=>r>160&&r<195&&g>150&&g<185&&b>120&&b<155),limeJoint:count(T.LIME,(r,g,b)=>r<205&&g<190&&b<160),
+            carvedCut:count(T.LIMEP,(r,g,b)=>r>170&&r<205&&g>150&&g<190&&b>110&&b<155),limeAndArch:info(T.LIME).cols!==info(T.ARCH).cols,
+            rrockRed:count(T.RROCK,(r,g,b)=>r>140&&g<140&&b<90),rrockLight:count(T.RROCK,(r,g,b)=>r>185&&g>105),
+            trellisGap:count(T.TRELLIS,(r,g,b)=>r<95&&g<70&&b<45),trellisSlat:count(T.TRELLIS,(r,g,b)=>r>140&&g>100&&b>50),
+            orangeFruit:count(T.ORANGE,(r,g,b,a)=>a===255&&r>190&&g>90&&g<205&&b<100&&r>g+40),orangeLeaf:count(T.ORANGE,leaf),
+            pomFruit:count(T.POM,(r,g,b,a)=>a===255&&r>135&&g<115&&b<100&&r>g+100),pomLeaf:count(T.POM,leaf),
+            oliveFruit:count(T.OLIVE,(r,g,b,a)=>a===255&&b>r+15&&r<135&&g<120),oliveLeaf:count(T.OLIVE,(r,g,b,a)=>a===255&&g>b+15&&g>=r-5),
+            grapeFruit:count(T.GRAPE,(r,g,b,a)=>a===255&&b>g+40&&r>g+25),grapeLeaf:count(T.GRAPE,leaf),
+            vineLeaf:count(T.VINE,leaf),vineMaxRed:info(T.VINE).r,
+            datesFruit:count(T.DATES,(r,g,b,a)=>a===255&&r>140&&g>60&&g<160&&b<80&&r>g+40),datesLeaf:count(T.DATES,leaf),
+            awrRed:count(T.AWR,(r,g,b)=>r>170&&g<100&&b<100),awbBlue:count(T.AWB,(r,g,b)=>b>r+80&&b>140),
+            awgGreen:count(T.AWG,(r,g,b)=>g>r+60&&g>b+30),awyYellow:count(T.AWY,(r,g,b)=>r>210&&g>160&&b<120&&r-b>90),
+            signFrame:count(T.SIGN,(r,g,b)=>r<125&&r>85&&g<85&&b<55),signInk:count(T.SIGN,(r,g,b)=>r<80&&g<60&&b<40),signBoard:count(T.SIGN,(r,g,b)=>r>160&&g>120&&b>70),
+            panelFrame:count(T.PANEL,(r,g,b,a)=>a>150&&b>r),panelGlint:count(T.PANEL,(r,g,b,a)=>a>150&&r>240&&g>240&&b>240),
+            kbaseMortar:count(T.KISWAHB,(r,g,b)=>r<120&&g<90&&b<50),kbaseGold:count(T.KISWAHB,(r,g,b)=>r>220&&g>160&&b<130)
+          };
           return out;
         }""")
-        tiles = {k: v for k, v in r.items() if k not in ("fullres", "unique", "keep")}
+        tiles = {k: v for k, v in r.items() if k not in ("unique", "patterns", "unpainted")}
         assert all(t["squares"] for t in tiles.values()), [k for k, t in tiles.items() if not t["squares"]]
-        assert r["fullres"] == [], r["fullres"]
+        assert r["unpainted"] == [], r["unpainted"]
         for k in ("SAND", "STOP", "SSIDE", "STONE", "DIRT", "GTOP", "GSIDE", "WSIDE", "WTOP", "WATER", "MUD", "GOLD", "LANT", "SHELF", "PLANK"):
             assert tiles[k]["clear"] == 0 and tiles[k]["solid"] == 1024, (k, tiles[k])
         for k in ("LEAF", "GLASS", "TUFT", "REED", "FL0", "FL1", "FL2", "FL3", "FL4", "FL5"):
@@ -697,9 +726,32 @@ class TestControls:
         u = r["unique"]
         assert max(u["kiswah"]) < 30 and min(u["marble"]) > 200, u
         assert u["tile"][2] > u["tile"][0] + 30 and u["glow"][1] > u["glow"][0] + 20, u
-        # the unique blocks keep their own tiles pixel for pixel (FNV-1a over the RGBA tile)
-        keep = {'MARBLE': 1331926696, 'BLUE': 4071930826, 'GREEN': 2081419706, 'TURQ': 3465975876, 'STAR': 4167985093, 'CARPET': 1773706365, 'LATTICE': 2209833629, 'CHEST': 3217716805, 'PATH': 1346336549, 'ARCH': 2983714106, 'RROCK': 1098780341, 'TRELLIS': 3565318909, 'ORANGE': 1971727805, 'POM': 3452338429, 'OLIVE': 3220938285, 'GRAPE': 895000045, 'VINE': 2772093877, 'DATES': 365129269, 'AWR': 431791541, 'AWB': 501520709, 'AWG': 3407403541, 'AWY': 301830677, 'SIGN': 1216206925, 'LIME': 2005892543, 'LIMEP': 1836443261, 'GLOWG': 2081419706, 'PANEL': 1739064773, 'KISWAH': 2530886443, 'KISWAHB': 1997275507}
-        assert r["keep"] == keep, [k for k in keep if r["keep"].get(k) != keep[k]]
+        # the game's own blocks keep their identity: textures, patterns and colours
+        p = r["patterns"]
+        for k in ("blueGold", "greenGold", "turqGold", "glowGold"):
+            assert p[k] >= 12, (k, p[k])
+        assert p["blueGrout"] >= 40 and p["starGold"] >= 40 and p["starTeal"] >= 40 and p["starCream"] >= 40, p
+        assert p["marbleVein"] >= 8 and tiles["MARBLE"]["r"] > 215 and abs(tiles["MARBLE"]["r"] - tiles["MARBLE"]["b"]) < 12, (p["marbleVein"], tiles["MARBLE"])
+        assert p["carpetDark"] >= 40 and p["carpetRed"] >= 40 and p["carpetGold"] >= 50 and tiles["CARPET"]["r"] > tiles["CARPET"]["g"] + 60, (p, tiles["CARPET"])
+        assert p["latticeHole"] >= 120 and p["latticeBar"] >= 90, p
+        assert p["chestTeal"] >= 60 and p["chestGold"] >= 40 and p["chestDark"] >= 40, p
+        assert p["pathJoint"] >= 40 and p["pathStone"] >= 80, p
+        assert p["archJoint"] >= 40 and p["limeJoint"] >= 40 and p["carvedCut"] >= 30 and p["limeAndArch"], p
+        assert p["rrockRed"] >= 150 and p["rrockLight"] >= 30 and tiles["RROCK"]["r"] > tiles["RROCK"]["g"] + 60, (p, tiles["RROCK"])
+        assert p["trellisGap"] >= 50 and p["trellisSlat"] >= 35 and tiles["TRELLIS"]["r"] > tiles["TRELLIS"]["b"] + 50, (p, tiles["TRELLIS"])
+        assert p["orangeFruit"] >= 30 and p["orangeLeaf"] >= 40, p
+        assert p["pomFruit"] >= 25 and p["pomLeaf"] >= 60, p
+        assert p["oliveFruit"] >= 8 and p["oliveLeaf"] >= 60, p
+        assert p["grapeFruit"] >= 30 and p["grapeLeaf"] >= 80, p
+        assert p["vineLeaf"] >= 80 and p["vineMaxRed"] <= 130, (p, tiles["VINE"])
+        assert p["datesFruit"] >= 25 and p["datesLeaf"] >= 40, p
+        for k in ("ORANGE", "POM", "OLIVE", "GRAPE", "VINE", "DATES"):
+            assert tiles[k]["clear"] > 0, (k, tiles[k])
+        assert p["awrRed"] >= 40 and p["awbBlue"] >= 50 and p["awgGreen"] >= 50 and p["awyYellow"] >= 40, p
+        assert p["signFrame"] >= 40 and p["signInk"] >= 25 and p["signBoard"] >= 60, p
+        assert p["panelFrame"] >= 40 and p["panelGlint"] >= 4 and 700 <= tiles["PANEL"]["clear"] < 900, (p, tiles["PANEL"])
+        assert 6 <= tiles["KISWAH"]["cols"] <= 20, tiles["KISWAH"]
+        assert p["kbaseMortar"] >= 80 and p["kbaseGold"] >= 60 and tiles["KISWAHB"]["r"] > tiles["KISWAHB"]["b"] + 80, (p, tiles["KISWAHB"])
 
     def test_sprinting_up_stairs_keeps_camera_above_treads(self, started):
         result = started.ev("""(()=>{
