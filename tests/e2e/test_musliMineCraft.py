@@ -640,6 +640,67 @@ class TestControls:
         })""")
         assert all(t["squares"] and t["alpha"] and t["colors"] >= 24 for t in tiles), tiles
 
+    def test_standard_blocks_use_classic_pixel_art_and_unique_blocks_keep_theirs(self, loaded):
+        r = loaded.ev("""()=>{
+          const info=t=>{
+            const data=atlasCanvas.getContext('2d').getImageData((t&7)*ATS,(t>>3)*ATS,ATS,ATS).data;
+            const px=(x,y)=>{const i=(y*ATS+x)*4;return [data[i],data[i+1],data[i+2],data[i+3]]};
+            let squares=true,clear=0,solid=0,r=0,g=0,b=0,n=0,grn=0,br=0,bg=0,bb=0,bn=0;const cols=new Set(),sat=new Set();
+            for(let y=0;y<ATS;y++)for(let x=0;x<ATS;x++){
+              const p=px(x,y),q=px(x&~1,y&~1);
+              if(p[0]!==q[0]||p[1]!==q[1]||p[2]!==q[2])squares=false;
+              if(p[3]===0)clear++;else if(p[3]>=170){solid++;r+=p[0];g+=p[1];b+=p[2];n++;
+                if(p[1]>p[0]+25&&p[1]>p[2]+25)grn++;else{br+=p[0];bg+=p[1];bb+=p[2];bn++}
+                cols.add((p[0]<<16)|(p[1]<<8)|p[2]);
+                if(Math.max(p[0],p[1],p[2])-Math.min(p[0],p[1],p[2])>50)sat.add((p[0]<<16)|(p[1]<<8)|p[2])}
+            }
+            return {squares,clear,solid,r:Math.round(r/n),g:Math.round(g/n),b:Math.round(b/n),cols:cols.size,sat:sat.size,centre:px(16,16)[3],grn,br:bn?Math.round(br/bn):0,bg:bn?Math.round(bg/bn):0,bb:bn?Math.round(bb/bn):0};
+          };
+          const out={};
+          for(const k of ['SAND','STOP','SSIDE','STONE','DIRT','GTOP','GSIDE','WSIDE','WTOP','LEAF','WATER','MUD','GOLD','LANT','GLASS','SHELF','PLANK','TUFT','REED'])out[k]=info(T[k]);
+          for(let i=0;i<6;i++)out['FL'+i]=info(T.FL0+i);
+          out.fullres=['MARBLE','BLUE','GREEN','TURQ','PATH','ARCH','LIME','LIMEP','GLOWG','KISWAH','KISWAHB'].filter(k=>info(T[k]).squares);
+          out.unique={kiswah:GHOST_COL[B.KISWAH].map(v=>Math.round(v*255)),marble:GHOST_COL[B.MARBLE].map(v=>Math.round(v*255)),tile:GHOST_COL[B.BLUE].map(v=>Math.round(v*255)),glow:GHOST_COL[B.GLOW].map(v=>Math.round(v*255))};
+          const fnv=t=>{const data=atlasCanvas.getContext('2d').getImageData((t&7)*ATS,(t>>3)*ATS,ATS,ATS).data;let h=2166136261;for(let i=0;i<data.length;i++){h^=data[i];h=Math.imul(h,16777619)>>>0}return h};
+          out.keep={};for(const k of ['MARBLE','BLUE','GREEN','TURQ','STAR','CARPET','LATTICE','CHEST','PATH','ARCH','RROCK','TRELLIS','ORANGE','POM','OLIVE','GRAPE','VINE','DATES','AWR','AWB','AWG','AWY','SIGN','LIME','LIMEP','GLOWG','PANEL','KISWAH','KISWAHB'])out.keep[k]=fnv(T[k]);
+          return out;
+        }""")
+        tiles = {k: v for k, v in r.items() if k not in ("fullres", "unique", "keep")}
+        assert all(t["squares"] for t in tiles.values()), [k for k, t in tiles.items() if not t["squares"]]
+        assert r["fullres"] == [], r["fullres"]
+        for k in ("SAND", "STOP", "SSIDE", "STONE", "DIRT", "GTOP", "GSIDE", "WSIDE", "WTOP", "WATER", "MUD", "GOLD", "LANT", "SHELF", "PLANK"):
+            assert tiles[k]["clear"] == 0 and tiles[k]["solid"] == 1024, (k, tiles[k])
+        for k in ("LEAF", "GLASS", "TUFT", "REED", "FL0", "FL1", "FL2", "FL3", "FL4", "FL5"):
+            assert tiles[k]["clear"] > 0 and tiles[k]["solid"] > 0, (k, tiles[k])
+        sand, stone, dirt, top, side = tiles["SAND"], tiles["STONE"], tiles["DIRT"], tiles["GTOP"], tiles["GSIDE"]
+        assert sand["r"] > 210 and sand["g"] > 195 and sand["b"] > 140 and sand["r"] > sand["g"] > sand["b"], sand
+        assert stone["r"] == stone["g"] == stone["b"] and 110 < stone["g"] < 135, stone
+        assert dirt["r"] > dirt["g"] > dirt["b"] and 75 < dirt["g"] < 100, dirt
+        assert top["g"] > top["r"] + 30 and top["g"] > top["b"] + 70, top
+        assert side["r"] > side["g"] > side["b"], side
+        water, gold, glass, lant = tiles["WATER"], tiles["GOLD"], tiles["GLASS"], tiles["LANT"]
+        assert water["b"] > water["r"] + 100 and water["cols"] >= 24, water
+        assert gold["r"] > 225 and gold["g"] > 185 and gold["b"] < 100, gold
+        assert tiles["SHELF"]["sat"] >= 80, tiles["SHELF"]
+        assert tiles["WSIDE"]["r"] < tiles["WTOP"]["r"] and tiles["WTOP"]["cols"] >= 30, (tiles["WSIDE"], tiles["WTOP"])
+        assert glass["centre"] == 0 and 3 <= glass["cols"] <= 8, glass
+        assert lant["sat"] >= 25 and lant["r"] > 130, lant
+        f0, f1, f2, f3, f4, f5 = (tiles["FL%d" % i] for i in range(6))
+        fls = (f0, f1, f2, f3, f4, f5)
+        assert all(f["sat"] >= 4 and f["grn"] >= 100 for f in fls), fls
+        assert f0["br"] > f0["bg"] + 100 and f0["br"] > f0["bb"] + 100, f0
+        assert f1["br"] > 220 and f1["bg"] > 180 and f1["bb"] < 110, f1
+        assert f2["br"] > f2["bg"] + 30 and f2["bb"] > f2["bg"] + 60, f2
+        assert f3["br"] > 190 and f3["bg"] > 180 and f3["bb"] > 120, f3
+        assert f4["br"] > 200 and f4["br"] > f4["bg"] + 70 and f4["bb"] > f4["bg"] + 20, f4
+        assert f5["bb"] > f5["br"] + 100 and f5["bb"] > f5["bg"] + 70, f5
+        u = r["unique"]
+        assert max(u["kiswah"]) < 30 and min(u["marble"]) > 200, u
+        assert u["tile"][2] > u["tile"][0] + 30 and u["glow"][1] > u["glow"][0] + 20, u
+        # the unique blocks keep their own tiles pixel for pixel (FNV-1a over the RGBA tile)
+        keep = {'MARBLE': 1331926696, 'BLUE': 4071930826, 'GREEN': 2081419706, 'TURQ': 3465975876, 'STAR': 4167985093, 'CARPET': 1773706365, 'LATTICE': 2209833629, 'CHEST': 3217716805, 'PATH': 1346336549, 'ARCH': 2983714106, 'RROCK': 1098780341, 'TRELLIS': 3565318909, 'ORANGE': 1971727805, 'POM': 3452338429, 'OLIVE': 3220938285, 'GRAPE': 895000045, 'VINE': 2772093877, 'DATES': 365129269, 'AWR': 431791541, 'AWB': 501520709, 'AWG': 3407403541, 'AWY': 301830677, 'SIGN': 1216206925, 'LIME': 2005892543, 'LIMEP': 1836443261, 'GLOWG': 2081419706, 'PANEL': 1739064773, 'KISWAH': 2530886443, 'KISWAHB': 1997275507}
+        assert r["keep"] == keep, [k for k in keep if r["keep"].get(k) != keep[k]]
+
     def test_sprinting_up_stairs_keeps_camera_above_treads(self, started):
         result = started.ev("""(()=>{
           const x=1040,z=1040,y=35;forceLoad(x>>4,z>>4,2);

@@ -94,24 +94,13 @@ function buildAtlas(){
  const n=(t,x,y)=>hash2(x,y,t+7);
  const jit=(c,a,t,x,y)=>{const k=(n(t,x,y)-.5)*a;return[c[0]+k,c[1]+k,c[2]+k]};
  const shade=(c,k)=>[c[0]+k,c[1]+k,c[2]+k];
- paint(T.WSIDE,(x,y)=>jit(shade([112,78,46],x%4===0?-20:0),10,T.WSIDE,x,y));
- paint(T.WTOP,(x,y)=>{const r=Math.max(Math.abs(x-7.5),Math.abs(y-7.5));return r>6.5?jit([92,64,38],10,T.WTOP,x,y):jit(Math.floor(r)%2?[150,110,70]:[124,88,54],10,T.WTOP,x,y)});
- paint(T.LEAF,(x,y)=>{const c=jit([46,128,62],36,T.LEAF,x,y);c[3]=n(T.LEAF,x+31,y)>.78?0:255;return c});
  const star=(x,y)=>{const dx=x-7.5,dy=y-7.5;return(Math.abs(dx)<=5&&Math.abs(dy)<=5)||(Math.abs(dx+dy)<=7&&Math.abs(dx-dy)<=7)};
  paint(T.STAR,(x,y)=>{if(x===0||y===0||x===15||y===15)return[200,160,60];
   if(Math.abs(x-7.5)<2&&Math.abs(y-7.5)<2)return[226,178,60];return star(x,y)?[20,110,120]:jit([242,232,206],8,T.STAR,x,y)});
- paint(T.GOLD,(x,y)=>{const e=x===0||y===0||x===15||y===15;return jit(e?[178,134,30]:[232,184,48],12,T.GOLD,x,y).map((v,i)=>i<3&&(x+y)%9===0&&!e?v+28:v)});
- paint(T.LANT,(x,y)=>{if(x<2||x>13||y<2||y>13||((x===7||x===8)&&y%5===0))return[86,56,24];
-  const k=1-Math.hypot(x-7.5,y-7.5)/10;return[255,150+k*90,60+k*110]});
  paint(T.PANEL,()=>[214,241,250,22]);
- paint(T.GLASS,(x,y)=>x===0||y===0||x===15||y===15?[205,238,248,215]:(x+y===9||x+y===11)&&x>2&&x<8?[255,255,255,150]:[190,225,240,55]);
  paint(T.CARPET,(x,y)=>{const e=Math.min(x,y,15-x,15-y);if(e<=1)return[222,172,52];if(e===2)return[100,16,28];
   return(x+y)%4===0||(x-y+16)%4===0?[196,64,64]:jit([150,28,40],10,T.CARPET,x,y)});
  paint(T.LATTICE,(x,y)=>x%4===0||y%4===0?jit([152,102,58],14,T.LATTICE,x,y):[0,0,0,0]);
- const books=[[170,50,50],[40,110,150],[222,182,60],[60,140,90],[120,70,140]];
- paint(T.SHELF,(x,y)=>{const row=y<8?0:1;const yy=y-row*8;if(yy<1||yy>6||x<1||x>14)return jit([110,76,44],12,T.SHELF,x,y);
-  const bk=Math.floor(n(T.SHELF,x>>1,row)*5);return(x&1)?shade(books[bk],-26):books[bk]});
- paint(T.PLANK,(x,y)=>jit(shade([178,134,84],y%4===0?-26:0),12,T.PLANK,x,y));
  paint(T.CHEST,(x,y)=>{if(Math.min(x,y,15-x,15-y)<2)return[226,178,60];
   const dx=x-7.5,dy=y-7.5;return Math.abs(dx)+Math.abs(dy)<4?[250,220,110]:star(x,y)&&Math.abs(dx)+Math.abs(dy)<8?[30,130,140]:[18,92,102]});
  /* landscape tiles */
@@ -127,18 +116,11 @@ function buildAtlas(){
   if(x===7||x===8)return y<4?[90,60,30]:[0,0,0,0];const c=jit([46,128,62],30,T.DATES,x,y);c[3]=y<4&&n(T.DATES,x,y)>.3?255:0;return c});
  const awn=(t,c)=>paint(t,(x,y)=>(x>>2)%2?jit([238,230,208],10,t,x,y):jit(c,12,t,x,y));
  awn(T.AWR,[196,52,48]);awn(T.AWB,[40,92,170]);awn(T.AWG,[34,134,84]);awn(T.AWY,[232,180,40]);
- const fcol=[[214,46,52],[244,204,40],[146,74,178],[246,246,240],[240,122,166],[70,112,206]];
- for(let i=0;i<6;i++)paint(T.FL0+i,(x,y)=>{const c=fcol[i],dx=x-7.5;
-  if(i%2===0?(y>=2&&y<=6&&Math.abs(dx)<=2.3-(y===2?1:0)):Math.hypot(dx,y-4.5)<3.2){return i===3&&Math.hypot(dx,y-4.5)<1.2?[240,200,40]:c}
-  if(y>6&&(x===7||x===8))return[52,120,48];if(y>9&&Math.abs(dx+(y>11?2:-2))<1.2&&y<13)return[60,140,56];return[0,0,0,0]});
- paint(T.TUFT,(x,y)=>{const hh=4+Math.floor(n(T.TUFT,x,3)*10);return y>=16-hh&&n(T.TUFT,x,9)>.25?jit([84,152,60],34,T.TUFT,x,y):[0,0,0,0]});
- paint(T.REED,(x,y)=>{const s=x===3||x===7||x===11||x===13;if(!s)return[0,0,0,0];const top=x===7?0:x===3?3:x===11?5:7;
-  if(y<top)return[0,0,0,0];return y<top+4&&x!==13?[112,70,40]:jit([126,160,76],18,T.REED,x,y)});
  /* signpost board: a framed plank with an arrow and lines of writing */
  paint(T.SIGN,(x,y)=>{if(x===0||y===0||x===15||y===15)return[92,60,32];if(x===1||y===1||x===14||y===14)return[132,92,52];
   const ar=y>=3&&y<=6&&(x>=3&&x<=9&&(y===4||y===5)||x>=10&&x<=12&&Math.abs(y-4.5)<=12.5-x);if(ar)return[44,30,18];
   if((y===9||y===12)&&x>=3&&x<=12-(y===12?3:0))return[70,48,28];return jit(shade([196,152,96],x%5===0?-14:0),12,T.SIGN,x,y)});
- /* realistic ground, water, brick and masjid stone; every pattern wraps at ATS (the designs assume 32) so blocks tile seamlessly */
+ /* masjid and heritage stone; every pattern wraps at ATS (the designs assume 32) so blocks tile seamlessly */
  const pn=(x,y,f,s)=>{const X=x*f/ATS,Y=y*f/ATS,xi=Math.floor(X),yi=Math.floor(Y),u=smooth(X-xi),v=smooth(Y-yi),w=i=>(i%f+f)%f;
   return lerp(lerp(hash2(w(xi),w(yi),s),hash2(w(xi+1),w(yi),s),u),lerp(hash2(w(xi),w(yi+1),s),hash2(w(xi+1),w(yi+1),s),u),v)};
  const fbm=(x,y,s)=>.5*pn(x,y,4,s)+.3*pn(x,y,8,s+1)+.2*pn(x,y,16,s+2);
@@ -146,39 +128,79 @@ function buildAtlas(){
  const add=(c,k)=>[c[0]+k,c[1]+k,c[2]+k];
  const gr=(c,x,y,s,a)=>add(c,(hash2(x,y,s)-.5)*a);
  const P2=Math.PI*2/ATS;
- /* Fine pixel mottling over tileable patches, with no isolated bright flecks. */
- const grass=(x,y)=>add(mix([62,105,35],[92,139,52],pn(x*2,y*2,4,101)),(n(T.GTOP,x,y)-.5)*28);
- const dirt=(x,y)=>add(mix([83,56,37],[133,91,57],pn(x*2,y*2,4,111)),(n(T.DIRT,x,y)-.5)*28);
- paint(T.GTOP,grass);
- paint(T.DIRT,dirt);
- paint(T.GSIDE,(x,y)=>{
-  const edge=2+Math.floor(pn(x*2,0,8,141)*3);
-  if(y<edge)return add(grass(x,y),y===edge-1?-12:0);
-  return dirt(x,y);
- });
- paint(T.WATER,(x,y)=>{
-  const a=x*2*P2,b=y*2*P2,w=Math.sin(a+b+.5*Math.sin(a-b));
-  const blue=mix([26,54,108],[47,84,150],(w+1)/2);
-  return [...add(blue,(n(T.WATER,x,y)-.5)*18),170];
- });
- /* fired mud bricks in running bond: each brick its own tint, bevelled, set in pale mortar */
- paintHi(T.MUD,(x,y)=>{const row=y>>3,yy=y&7,off=row&1?8:0,xx=(x+off)&15,bi=((x+off)>>4)&1,id=hash2(bi,row,121);
-  if(yy===7||xx===15)return gr(mix([168,152,128],[140,124,102],pn(x,y,8,122)),x,y,123,16);
-  let c=mix([150,86,56],[190,122,78],id);c=mix(c,[112,62,42],pn(x,y,8,125)*.4);
-  if(yy===0||xx===0)c=add(c,16);else if(yy===6||xx===14)c=add(c,-18);
-  if(hash2(x,y,128)>.97)c=add(c,-30);
-  return gr(c,x,y,127,20)});
- /* stone: grey rock with cracks and a little lichen */
- paintHi(T.STONE,(x,y)=>{const f=fbm(x,y,131),cr=Math.abs(pn(x,y,4,133)-.5)+.5*Math.abs(pn(x,y,8,134)-.5);
-  let c=mix([100,102,106],[152,154,158],f);
-  if(cr<.045)c=add(c,-38);else if(cr<.07)c=add(c,-12);
-  if(pn(x,y,16,135)>.84)c=mix(c,[122,132,92],.4);
-  return gr(c,x,y,137,18)});
- /* sand and sandstone */
- paintHi(T.SAND,(x,y)=>{const r=Math.sin((y+2.5*Math.sin(x*P2*2))*P2*3);return gr(add(mix([210,182,128],[232,208,154],fbm(x,y,161)),r*6),x,y,163,20)});
- paintHi(T.STOP,(x,y)=>gr(mix([200,160,104],[226,190,130],fbm(x,y,165)),x,y,166,16));
- paintHi(T.SSIDE,(x,y)=>{const s=Math.floor((y+3*pn(x,y,4,167))/6),b=hash2(s,0,168);
-  let c=mix([188,146,92],[222,182,120],b);if(((y+3*pn(x,y,4,167))%6)<1)c=add(c,-20);return gr(c,x,y,169,14)});
+ /* Minecraft-style standard blocks: original sixteen-pixel art (each texel doubled by paint) in the classic block palette */
+ const art=(t,s,pal,j)=>paint(t,(x,y)=>{const c=pal[s[y*17+x]];if(!c)return[0,0,0,0];if(!j||c[3]===0)return c;const k=(n(t,x,y)-.5)*j;return[c[0]+k,c[1]+k,c[2]+k,c[3]]});
+ const gtone=r=>r<.2?[74,128,44]:r<.38?[88,144,52]:r<.56?[102,160,60]:r<.74?[114,172,68]:r<.88?[128,186,78]:r<.96?[142,198,88]:[158,210,98];
+ const brone=r=>r<.2?[86,58,38]:r<.36?[106,74,50]:r<.5?[121,85,58]:r<.66?[134,96,67]:r<.82?[150,108,74]:r<.94?[164,120,84]:[188,140,98];
+ paint(T.SAND,(x,y)=>{const r=n(T.SAND,x,y);return jit(r<.1?[203,184,134]:r<.3?[213,196,150]:r<.6?[219,207,163]:r<.84?[226,215,170]:[233,224,184],9,T.SAND,x,y)});
+ paint(T.STOP,(x,y)=>{const r=n(T.STOP,x,y);return jit(r<.06?[207,188,140]:r<.3?[216,202,154]:r<.72?[223,212,167]:r<.94?[230,221,178]:[236,228,190],8,T.STOP,x,y)});
+ art(T.SSIDE,'aabbbbbbabbbbbba/bbbbbcbbbbbbbcbb/bbabbbbbabbabbbb/cccccccccccccccc/dddddddddddddddd/dfaddfaddfaddfad/dbbddbbddbbddbbd/dbcddbcddbcddbcd/dbbddbbddbbddbbd/eeeeeeeeeeeeeeee/dddddddddddddddd/bbbbbbbbbbbbbbbb/bbbcbbbbbbabbcbb/babbbbbbcbbbbbba/bbbbbbbbbbbbbbbb/cccccccccccccccc',
+  {a:[236,227,188],b:[224,213,168],c:[213,196,150],d:[198,174,113],e:[176,148,92],f:[242,234,198]},7);
+ paint(T.STONE,(x,y)=>{const r=.55*n(T.STONE,x,y)+.45*vnoise(x*.62,y*.62,301);
+  return jit(r<.3?[102,102,102]:r<.45?[114,114,114]:r<.63?[127,127,127]:r<.8?[139,139,139]:r<.92?[148,148,148]:[158,158,158],8,T.STONE,x,y)});
+ paint(T.DIRT,(x,y)=>jit(brone(.6*n(T.DIRT,x,y)+.4*vnoise(x*.7,y*.7,311)),9,T.DIRT,x,y));
+ paint(T.GTOP,(x,y)=>jit(gtone(.55*n(T.GTOP,x,y)+.45*vnoise(x*.7,y*.7,321)),9,T.GTOP,x,y));
+ paint(T.GSIDE,(x,y)=>{const h=3+Math.floor(hash2(x>>1,0,331)*3);
+  if(y<h){const e=y===h-1;return jit(e?[64,114,40]:gtone(.5*n(T.GSIDE,x,y)+.5*vnoise(x*.8,y*.8,322)),e?5:9,T.GSIDE,x,y)}
+  return jit(brone(.6*n(T.GSIDE,x,y)+.4*vnoise(x*.7,y*.7,311)),9,T.GSIDE,x,y)});
+ paint(T.WSIDE,(x,y)=>{const s=.55*hash2(x>>1,0,401)+.45*hash2(x,0,402),r=n(T.WSIDE,x,y);
+  let c=s<.2?[74,58,36]:s<.42?[90,71,44]:s<.66?[105,82,50]:s<.86?[122,95,58]:[144,112,66];
+  if(r>.86)c=shade(c,-16);else if(r<.12)c=shade(c,12);
+  return jit(c,7,T.WSIDE,x,y)});
+ paint(T.WTOP,(x,y)=>{const r=Math.round(Math.max(Math.abs(x-7.5),Math.abs(y-7.5)));
+  if(r>=7)return jit(hash2(x>>1,y>>1,411)<.5?[92,72,42]:[112,88,53],8,T.WTOP,x,y);
+  let c=[[162,128,74],[178,144,90],[150,116,65],[186,150,94],[152,120,68],[112,86,52]][r-1];
+  const q=n(T.WTOP,x,y);if(q<.22)c=shade(c,-14);else if(q>.8)c=shade(c,10);return jit(c,7,T.WTOP,x,y)});
+ paint(T.LEAF,(x,y)=>{const hole=.7*hash2(x>>1,y>>1,431)+.3*hash2(x>>2,y>>2,432);
+  if(hole<.36||n(T.LEAF,x+19,y+7)>.93)return[0,0,0,0];
+  const r=.55*n(T.LEAF,x,y)+.45*vnoise(x*.75,y*.75,433);
+  return jit(r<.25?[44,84,34]:r<.45?[56,102,42]:r<.65?[70,120,48]:r<.82?[84,138,56]:r<.94?[100,156,64]:[116,174,74],8,T.LEAF,x,y)});
+ paint(T.WATER,(x,y)=>{const a=Math.sin((x+2*y)*P2*2+Math.sin(y*P2)*1.5),b=Math.sin((2*x-y)*P2+1.1),v=a*.65+b*.35;
+  return [...jit(v<-.5?[40,82,162]:v<-.15?[46,92,176]:v<.2?[54,104,194]:v<.55?[66,120,214]:v<.8?[80,136,228]:[98,152,238],8,T.WATER,x,y),170]});
+ art(T.MUD,'hbbbbbbmhbbbbbbm/bbbbbbbmbbbbbbbm/sbbbbbbmsbbbbbbm/mmmmmmmmmmmmmmmm/bbbmhbbbbbbmhbbb/bbbmbbbbbbbmbbbb/sbbmsbbbbbbmsbbb/mmmmmmmmmmmmmmmm/hbbbbbbmhbbbbbbm/bbbbbbbmbbbbbbbm/sbbbbbbmsbbbbbbm/mmmmmmmmmmmmmmmm/bbbmhbbbbbbmhbbb/bbbmbbbbbbbmbbbb/sbbmsbbbbbbmsbbb/mmmmmmmmmmmmmmmm',
+  {h:[174,136,100],b:[152,116,84],s:[134,101,75],m:[88,66,54]},6);
+ paint(T.GOLD,(x,y)=>{const e=Math.min(x,y,15-x,15-y);
+  if(e===0)return jit(y===0||x===0?[255,242,120]:y===15||x===15?[192,134,28]:[230,176,40],6,T.GOLD,x,y);
+  if(e===1)return jit(y<=1||x<=1?[255,232,92]:[220,162,34],6,T.GOLD,x,y);
+  const k=x+y;let c=k>21?[232,176,38]:[250,208,48];
+  if((k>=4&&k<=5)||(k>=10&&k<=11))c=[255,236,100];else if(k===16||k===17)c=[255,246,154];
+  return jit(c,7,T.GOLD,x,y)});
+ paint(T.LANT,(x,y)=>{const e=Math.min(x,y,15-x,15-y);
+  if(e===0)return jit([46,50,64],6,T.LANT,x,y);
+  if(y<3||y>12)return jit(y===2||y===13?[104,112,140]:[62,68,86],8,T.LANT,x,y);
+  if(x===1||x===14)return jit([72,78,100],6,T.LANT,x,y);
+  const d=Math.hypot(x-7.5,y-7.5)/7.6;
+  return jit(d<.2?[255,252,210]:d<.4?[255,232,136]:d<.6?[255,200,90]:d<.8?[248,162,62]:d<.95?[222,124,48]:[170,86,34],8,T.LANT,x,y)});
+ art(T.GLASS,'abbbbbbbbbbbbbba/b..............c/b....w.........c/b...w..........c/b..w...........c/b.w............c/b..............c/b..............c/b..............c/b..............c/b............w.c/b...........w..c/b..........w...c/b.........w....c/b..............c/bccccccccccccccd',
+  {a:[228,248,248],b:[192,228,236],c:[150,202,216],d:[112,166,180],w:[255,255,255]});
+ const bkc=[[172,52,48],[50,104,160],[220,182,66],[62,138,86],[126,74,146],[52,136,134],[196,110,52],[140,48,70]],bks=[[3,0,4,1,5,2,6,1],[2,5,0,6,3,7,1,4]];
+ paint(T.SHELF,(x,y)=>{if(y===1||y===8||y===15)return jit([122,90,54],8,T.SHELF,x,y);
+  if(y===0||y===7||y===14)return jit(shade([202,166,108],(hash2(x>>1,y,441)-.5)*16),7,T.SHELF,x,y);
+  const sh=y<8?0:1,yy=sh?y-9:y-2,k=x>>1;
+  if(yy===0&&hash2(k,sh,443)>.7)return jit([34,24,16],5,T.SHELF,x,y);
+  let c=bkc[bks[sh][k]];c=x&1?shade(c,-36):shade(c,12);
+  if(yy===0)c=shade(c,14);else if(yy===4)c=shade(c,-18);
+  return jit(c,7,T.SHELF,x,y)});
+ paint(T.PLANK,(x,y)=>{const row=y>>2,yy=y&3,jx=[3,11,6,14][row];
+  if(yy===3||x===jx)return jit([126,96,58],7,T.PLANK,x,y);
+  const g=.55*hash2(x>>1,row,421)+.45*n(T.PLANK,x,y);
+  let c=g<.18?[202,166,108]:g<.48?[184,148,92]:g<.76?[172,138,86]:[156,122,72];
+  if(yy===0)c=shade(c,8);else if(yy===2)c=shade(c,-8);
+  return jit(c,7,T.PLANK,x,y)});
+ const stem={s:[70,134,48],S:[48,100,36],l:[94,160,62],L:[126,188,82]};
+ const fl=(t,s,pal)=>art(t,s,Object.assign({},stem,pal),7);
+ fl(T.FL0,'................/................/......rrrr....../.....hrrrrh...../.....rrkkrr...../.....rkkkkr...../......RrrR....../.......sS......./.......sS......./.......sS......./..ll...sS......./.lLLl..sS...ll../..lll..sS..lLLl./.......sS...ll../.......sS......./.......sS.......',{r:[228,46,42],R:[176,28,32],h:[252,120,100],k:[54,26,22]});
+ fl(T.FL0+1,'................/................/.....hyyyyh...../....hyyyyyyh..../....yyhhyyyy..../....YyyyyyyY..../.....YyyyyY...../......oYYo....../.......sS......./.......sS......./.......sS...ll../..lll..sS..lLLl./.lLLLl.sS...ll../..lll..sS......./.......sS......./.......sS.......',{y:[250,212,50],Y:[208,158,28],h:[255,246,150],o:[244,184,40]});
+ fl(T.FL0+2,'................/......qqpp....../....qqpppppp..../...qppwppwppp.../...pPppppppPp.../....ppPppPpp..../.....ppPPpp...../......pPPp....../.......sS......./.......sS......./..lll..sS......./.lLLLl.sS..ll.../..lll..sS.lLLl../.......sS..ll.../.......sS......./.......sS.......',{p:[166,92,212],P:[122,58,166],q:[208,152,238],w:[234,204,248]});
+ fl(T.FL0+3,'................/................/......wwWW....../.....wwwwWW...../....wwyyyyWW..../....wyyyyyyW..../....WyyyyyyW..../.....WWyyWW...../......WWWW....../.......sS......./.......sS......./.......sS...ll../..lll..sS..lLLl./.lLLLl.sS...ll../..lll..sS......./.......sS.......',{w:[246,246,240],W:[198,204,210],y:[248,208,56],Y:[204,156,32]});
+ fl(T.FL0+4,'................/................/.....p.pq.p...../.....ppqppp...../....pppqpppp..../....qppqpppP..../....qpppppPP..../.....PpppPP...../......PppP....../.......sS......./..ll...sS......./.lLLl..sS...ll../..lll..sS..lLLl./.......sS...ll../.......sS......./.......sS.......',{p:[246,132,174],P:[204,82,128],q:[254,186,214]});
+ fl(T.FL0+5,'................/................/.....c.bb.c...../....ccbbbbcc..../....bcbddbcb..../....cbbddbbc..../.....bbccbb...../......BbbB....../.......sS......./.......sS......./.......sS...ll../..lll..sS..lLLl./.lLLLl.sS...ll../..lll..sS......./.......sS......./.......sS.......',{b:[68,112,224],B:[42,76,168],c:[122,160,244],d:[30,54,128]});
+ const tuftH=[0,9,7,11,5,8,0,10,6,12,7,9,5,11,8,0];
+ paint(T.TUFT,(x,y)=>{const top=tuftH[x];if(!top||y<top)return[0,0,0,0];
+  const k=hash2(x,1,451),c=k<.4?[58,120,44]:k<.75?[76,140,50]:[98,166,62];
+  return jit(y===top||y>14?shade(c,y===top?26:-14):c,8,T.TUFT,x,y)});
+ art(T.REED,'.bc..bc..bc..bc./.bc..aa..bc..bc./.bc..dd..bc..bc./.bc..bc..bc..aa./.aa..bc..bc..dd./.dd..bc..aa..bc./.bc..bc..dd..bc./.bc..bc..bc..bc./.bc..aa..bc..bc./.bc..dd..bc..aa./.bc..bc..bc..dd./.bc..bc..aa..bc./.aa..bc..dd..bc./.dd..bc..bc..bc./.bc..aa..bc..bc./.bc..dd..bc..bc.',
+  {a:[210,236,166],b:[172,216,122],c:[130,168,88],d:[96,132,62]},6);
  /* white marble slab with grey veins */
  paintHi(T.MARBLE,(x,y)=>{const f=fbm(x,y,171),v=Math.abs(Math.sin((x+y)*P2+6*f)),v2=Math.abs(Math.sin((2*x-y)*P2+5*fbm(x,y,173)));
   let c=mix([226,224,218],[248,247,242],pn(x,y,4,175));
