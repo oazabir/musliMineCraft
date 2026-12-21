@@ -625,6 +625,20 @@ def _flat_spot(g, x=1048.5, z=1027.5):
 
 
 class TestControls:
+    def test_new_building_blocks_are_available_in_existing_worlds(self, loaded):
+        assert loaded.ev("""()=>[B.BASALT,B.QUARTZ,B.TERRACOTTA].every(id=>
+          HOTBAR_IDS.includes(id)&&S.unlocked.includes(id)&&DEFS[id].solid
+        )""")
+
+    def test_original_water_frames_loop_and_keep_their_transparency(self, loaded):
+        frames = loaded.ev("""()=>({
+          count:waterFrames.length,
+          changes:waterFrames[0].some((v,i)=>v!==waterFrames[1][i]),
+          alpha:waterFrames.every(frame=>frame.every((v,i)=>i%4!==3||v===170)),
+          loops:waterPixel(3,4,0).every((v,i)=>Math.abs(v-waterPixel(3,4,WATER_ANIM.frames)[i])<1e-6)
+        })""")
+        assert frames == dict(count=12, changes=True, alpha=True, loops=True)
+
     def test_grass_dirt_and_water_use_visible_square_pixels(self, loaded):
         tiles = loaded.ev("""()=>[T.GTOP,T.GSIDE,T.DIRT,T.WATER].map(t=>{
           const data=atlasCanvas.getContext('2d').getImageData((t&7)*ATS,(t>>3)*ATS,ATS,ATS).data;

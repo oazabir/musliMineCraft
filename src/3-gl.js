@@ -14,7 +14,9 @@ function program(vs,fs,attrs){
  const u={};for(const n of ['u_vp','u_cam','u_tex','u_fog','u_amb','u_near','u_far','u_pass','u_a','u_fa','u_off','u_f','u_r','u_u','u_t','u_hz','u_zen','u_sun','u_ck'])u[n]=gl.getUniformLocation(p,n);
  return{p,u};
 }
+let waterFrame=-1;
 function initGL(){
+ waterFrame=-1;
  progT=program(`attribute vec4 a_p;attribute vec4 a_s;uniform mat4 u_vp;uniform vec3 u_cam;uniform vec2 u_off;varying vec2 v_uv;varying vec2 v_sh;varying float v_d;
 void main(){vec3 p=a_p.xyz*.0625+vec3(u_off.x,0.,u_off.y);float c=floor(a_p.w/64.);float t=a_p.w-c*64.;float cv=floor(c/2.);float cu=c-cv*2.;float tv=floor(t/8.);float tu=t-tv*8.;
 v_uv=vec2(tu+.02+.96*cu,tv+.02+.96*cv)*.125;v_sh=a_s.xy;v_d=distance(p,u_cam);gl_Position=u_vp*vec4(p,1.);}`,
@@ -358,6 +360,11 @@ function render(time){
  const nearU=farFog*.38+(78-farFog*.38)*menuK;
  gl.uniformMatrix4fv(u.u_vp,false,VP);gl.uniform3fv(u.u_cam,cam.e);gl.uniform3fv(u.u_fog,hzV);for(let c=0;c<3;c++)ambU[c]=sky.amb[c]+(1-sky.amb[c])*.8*museumLit;gl.uniform3fv(u.u_amb,ambU);
  gl.uniform1f(u.u_near,nearU);gl.uniform1f(u.u_far,farFog);gl.uniform2f(u.u_ck,ckT,menuK);gl.bindTexture(gl.TEXTURE_2D,atlasTex);gl.uniform1i(u.u_tex,0);
+ const frame=Math.floor(time/WATER_ANIM.frameMs)%waterFrames.length;
+ if(frame!==waterFrame){
+  gl.texSubImage2D(gl.TEXTURE_2D,0,(T.WATER&7)*ATS,(T.WATER>>3)*ATS,ATS,ATS,gl.RGBA,gl.UNSIGNED_BYTE,waterFrames[frame]);
+  waterFrame=frame;
+ }
  gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,idxBuf);
  /* frustum + distance culling, sorted far to near for the see-through pass */

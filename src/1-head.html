@@ -238,6 +238,13 @@ button:focus-visible{outline:3px solid #ffdd72;outline-offset:2px}
 .slot{border-radius:0;border:2px solid #241f1a;background:#625849;box-shadow:inset 2px 2px #342c24,inset -2px -2px #8a775d}
 .slot.sel{border-color:#ffe39a;background:#355b49;box-shadow:inset 2px 2px #20392c,inset -2px -2px #5d8f72}.slot.locked{background:#493f35}.slot canvas{width:32px;height:32px}
 #hotbar .slot{width:100%;height:auto;aspect-ratio:1;max-height:54px}#hotbar .slot canvas{max-width:75%;height:auto}#blockInventory{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:5px;margin:12px 0}#blockInventory .slot{width:100%;height:44px}.slot .no{font-family:monospace}.slot:focus-visible{outline-offset:-4px}#selName{bottom:calc(var(--sb) + 76px)}
+/* Recessed slots with a high-contrast selection frame and an offline typeface. */
+#hotbar{gap:2px;background:#203b36;border-color:#102420;box-shadow:inset 0 2px #567467,0 4px #102420b8}
+#hotbar .slot,#blockInventory .slot{background:#384742;border-color:#152520;box-shadow:inset 2px 2px #263631,inset -2px -2px #5f7168}
+#hotbar .slot.locked,#blockInventory .slot.locked{background:#303b38}
+#hotbar .slot.sel,#blockInventory .slot.sel{background:#526b55;border-color:#ffe39a;box-shadow:inset 0 0 0 2px #283f33}
+#hotbar .no,#selName,#panel:has(#blockInventory) h2,#panel:has(#blockInventory) .btn{font-family:ui-monospace,Consolas,monospace;font-weight:800}
+#blockInventory{padding:6px;background:#233a34;border:2px solid #152520}
 #panel{border-top:7px solid var(--ui-grout)}#panel h2,.wtag,#worldMap h2{font-family:Georgia,serif}#panel .row{gap:12px}
 #wbadge,#wfeat span{background:#2f3a34;border-color:#a88a53}#wfeat span{box-shadow:inset 0 1px #fff3}#wfill{border-radius:0}#wready .btn{font-weight:800}
 #worldMap{padding:12px;width:min(850px,calc(100% - var(--sl) - var(--sr) - 24px));max-height:calc(100% - var(--st) - var(--sb) - 24px);color:#302820;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}

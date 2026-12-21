@@ -42,9 +42,9 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random
 
 /* ===== 2. Blocks and texture atlas ===== */
 const B={AIR:0,SAND:1,SANDSTONE:2,STONE:3,DIRT:4,GRASS:5,WOOD:6,LEAVES:7,WATER:8,MUD:9,MARBLE:10,BLUE:11,GREEN:12,STAR:13,GOLD:14,LANTERN:15,GLASS:16,CARPET:17,LATTICE:18,SHELF:19,CHEST:20,
- PATH:21,ARCH:22,TURQ:23,RROCK:24,TRELLIS:25,ORANGE:26,POM:27,OLIVE:28,GRAPE:29,VINE:30,DATES:31,AWR:32,AWB:33,AWG:34,AWY:35,FL0:36,TUFT:42,REED:43,LIME:44,LIMEP:45,SIGN:46,PANEL_X:47,PANEL_Z:48,PANEL_Y:49,GLOW:50,KISWAH:51,KISWAHB:52};
+ PATH:21,ARCH:22,TURQ:23,RROCK:24,TRELLIS:25,ORANGE:26,POM:27,OLIVE:28,GRAPE:29,VINE:30,DATES:31,AWR:32,AWB:33,AWG:34,AWY:35,FL0:36,TUFT:42,REED:43,LIME:44,LIMEP:45,SIGN:46,PANEL_X:47,PANEL_Z:48,PANEL_Y:49,GLOW:50,KISWAH:51,KISWAHB:52,BASALT:53,QUARTZ:54,TERRACOTTA:55};
 const T={SAND:0,SSIDE:1,STOP:2,STONE:3,DIRT:4,GTOP:5,GSIDE:6,WSIDE:7,WTOP:8,LEAF:9,WATER:10,MUD:11,MARBLE:12,BLUE:13,GREEN:14,STAR:15,GOLD:16,LANT:17,GLASS:18,CARPET:19,LATTICE:20,SHELF:21,PLANK:22,CHEST:23,
- PATH:24,ARCH:25,TURQ:26,RROCK:27,TRELLIS:28,ORANGE:29,POM:30,OLIVE:31,GRAPE:32,VINE:33,DATES:34,AWR:35,AWB:36,AWG:37,AWY:38,FL0:39,TUFT:45,REED:46,LIME:47, LIMEP:48,SIGN:49,PANEL:50,GLOWG:51,KISWAH:52,KISWAHB:53};
+ PATH:24,ARCH:25,TURQ:26,RROCK:27,TRELLIS:28,ORANGE:29,POM:30,OLIVE:31,GRAPE:32,VINE:33,DATES:34,AWR:35,AWB:36,AWG:37,AWY:38,FL0:39,TUFT:45,REED:46,LIME:47, LIMEP:48,SIGN:49,PANEL:50,GLOWG:51,KISWAH:52,KISWAHB:53,BASALT:54,BASALTTOP:55,QUARTZ:56,TERRACOTTA:57};
 const DEFS=[];
 const OPQ=new Uint8Array(256);
 DEFS[0]={name:'Air',t:[0,0,0],kind:'a',trans:false,emis:false,solid:false,h:16};
@@ -76,13 +76,26 @@ def(B.SIGN,'Signpost',T.PLANK,T.PLANK,T.SIGN,'o');
 def(B.TUFT,'Grass tuft',T.TUFT,T.TUFT,T.TUFT,'x',9);def(B.REED,'Reeds',T.REED,T.REED,T.REED,'x',16);
 def(B.KISWAH,'Kaaba kiswah',T.KISWAH,T.KISWAH,T.KISWAH,'o');
 def(B.KISWAHB,'Kaaba base',T.KISWAHB,T.KISWAHB,T.KISWAHB,'o');
-const DECOR_IDS=[21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,8];
+def(B.BASALT,'Basalt',T.BASALTTOP,T.BASALTTOP,T.BASALT,'o');
+def(B.QUARTZ,'Cut quartz',T.QUARTZ,T.QUARTZ,T.QUARTZ,'o');
+def(B.TERRACOTTA,'Terracotta',T.TERRACOTTA,T.TERRACOTTA,T.TERRACOTTA,'o');
+const DECOR_IDS=[21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,8,B.BASALT,B.QUARTZ,B.TERRACOTTA];
 const HOTBAR_IDS=[1,2,3,4,5,6,7,9,10,11,12,13,14,15,16,17,18,19].concat(DECOR_IDS,[44,45]);
 const STARTER=[1,2,3,4,5,6,7,9].concat(DECOR_IDS);
 const GHOST_COL=[];
 /* texels per block face; the atlas is 8 x 8 tiles */
 const ATS=32;
 let atlasCanvas;
+const WATER_ANIM={frames:12,frameMs:150};
+const waterFrames=[];
+function waterPixel(x,y,frame){
+ const phase=frame*Math.PI*2/WATER_ANIM.frames;
+ const a=x*Math.PI/8,b=y*Math.PI/8;
+ const ripples=Math.sin(b*3+Math.sin(a*2+phase)*1.4-phase)
+  +.55*Math.sin(a*3+b*2+phase);
+ const shade=Math.round(ripples*4)+(hash2(x,y,381)-.5)*6;
+ return [32+shade,71+shade*1.5,141+shade*2,170];
+}
 
 function buildAtlas(){
  const W=ATS*8,cv=document.createElement('canvas');cv.width=W;cv.height=W;
@@ -93,7 +106,6 @@ function buildAtlas(){
  const n=(t,x,y)=>hash2(x,y,t+7);
  const jit=(c,a,t,x,y)=>{const k=(n(t,x,y)-.5)*a;return[c[0]+k,c[1]+k,c[2]+k]};
  const shade=(c,k)=>[c[0]+k,c[1]+k,c[2]+k];
- const P2=Math.PI*2/ATS;
  /* Minecraft-style standard blocks: original sixteen-pixel art (each texel doubled by paint) in the classic block palette */
  const art=(t,s,pal,j)=>paint(t,(x,y)=>{const c=pal[s[y*17+x]];if(!c)return[0,0,0,0];if(!j||c[3]===0)return c;const k=(n(t,x,y)-.5)*j;return[c[0]+k,c[1]+k,c[2]+k,c[3]]});
  const gtone=r=>r<.2?[74,128,44]:r<.38?[88,144,52]:r<.56?[102,160,60]:r<.74?[114,172,68]:r<.88?[128,186,78]:r<.96?[142,198,88]:[158,210,98];
@@ -122,8 +134,13 @@ function buildAtlas(){
  const leafc=(p,r)=>p[r<.25?0:r<.45?1:r<.65?2:r<.82?3:r<.94?4:5];
  paint(T.LEAF,(x,y)=>{if(leafHole(x,y,431)<.36||n(T.LEAF,x+19,y+7)>.93)return[0,0,0,0];
   return jit(leafc(leafStd,.55*n(T.LEAF,x,y)+.45*vnoise(x*.75,y*.75,433)),8,T.LEAF,x,y)});
- paint(T.WATER,(x,y)=>{const a=Math.sin((x+2*y)*P2*2+Math.sin(y*P2)*1.5),b=Math.sin((2*x-y)*P2+1.1),v=a*.65+b*.35;
-  return [...jit(v<-.5?[40,82,162]:v<-.15?[46,92,176]:v<.2?[54,104,194]:v<.55?[66,120,214]:v<.8?[80,136,228]:[98,152,238],8,T.WATER,x,y),170]});
+ paint(T.WATER,(x,y)=>waterPixel(x,y,0));
+ waterFrames.length=0;
+ for(let frame=0;frame<WATER_ANIM.frames;frame++){
+  const pixels=new Uint8ClampedArray(ATS*ATS*4);
+  for(let y=0;y<ATS;y++)for(let x=0;x<ATS;x++)pixels.set(waterPixel(x>>1,y>>1,frame),(y*ATS+x)*4);
+  waterFrames.push(new Uint8Array(pixels.buffer));
+ }
  art(T.MUD,'hbbbbbbmhbbbbbbm/bbbbbbbmbbbbbbbm/sbbbbbbmsbbbbbbm/mmmmmmmmmmmmmmmm/bbbmhbbbbbbmhbbb/bbbmbbbbbbbmbbbb/sbbmsbbbbbbmsbbb/mmmmmmmmmmmmmmmm/hbbbbbbmhbbbbbbm/bbbbbbbmbbbbbbbm/sbbbbbbmsbbbbbbm/mmmmmmmmmmmmmmmm/bbbmhbbbbbbmhbbb/bbbmbbbbbbbmbbbb/sbbmsbbbbbbmsbbb/mmmmmmmmmmmmmmmm',
   {h:[174,136,100],b:[152,116,84],s:[134,101,75],m:[88,66,54]},6);
  paint(T.GOLD,(x,y)=>{const e=Math.min(x,y,15-x,15-y);
@@ -291,6 +308,17 @@ function buildAtlas(){
   let c=id?[236,182,50]:[250,204,74];
   if(u===0||v===0)c=[255,226,122];else if(u===2||v===2)c=[194,140,32];
   return jit(c,5,T.KISWAHB,x,y)});
+ paint(T.BASALT,(x,y)=>{
+  const column=Math.floor(x/4),edge=x%4===0;
+  return jit(shade([77,75,83],(n(T.BASALT,column,0)-.5)*25+(edge?-17:0)),12,T.BASALT,x,y);
+ });
+ paint(T.BASALTTOP,(x,y)=>{
+  const cell=(x>>2)+((y>>2)<<2),groove=(x+(y>>2))%4===0||y%4===0;
+  return jit(shade([91,88,95],(n(T.BASALTTOP,cell,0)-.5)*32+(groove?-22:0)),10,T.BASALTTOP,x,y);
+ });
+ paint(T.QUARTZ,(x,y)=>jit(x===0||y===0?[248,245,232]:x===15||y===15?[185,177,159]:
+  (x-y+16)%13===0?[222,211,192]:[235,229,213],8,T.QUARTZ,x,y));
+ paint(T.TERRACOTTA,(x,y)=>jit(shade([171,96,70],(n(T.TERRACOTTA,x>>2,y>>1)-.5)*22),9,T.TERRACOTTA,x,y));
  g.putImageData(img,0,0);
  for(let b=1;b<DEFS.length;b++){if(!DEFS[b])continue;const t=DEFS[b].t[2];let r=0,gg=0,bb=0,c=0;
   for(let y=0;y<ATS;y++)for(let x=0;x<ATS;x++){const o=(((t>>3)*ATS+y)*W+(t&7)*ATS+x)*4;if(d[o+3]>100){r+=d[o];gg+=d[o+1];bb+=d[o+2];c++}}
