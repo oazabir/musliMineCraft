@@ -118,17 +118,21 @@ const KEYS=[
  {p:.96,hz:[38,48,92],zen:[10,16,46],amb:[.38,.42,.66]},{p:1,hz:[240,170,140],zen:[70,80,140],amb:[.66,.6,.8]}];
 /* sun rises at .08, peaks at .44 and sets at .8 */
 const SUN_RISE=.08,SUN_SET=.8,LABELS=[[SUN_RISE,'Fajr'],[.44,'Morning'],[.62,'Dhuhr'],[SUN_SET,'Asr'],[.88,'Maghrib'],[1.01,'Isha']];
+const SALAH_SKY_PHASES=[0,.44,.62,SUN_SET,.88,1];
 let dayT=.2;
 const sky={hz:[0,0,0],zen:[0,0,0],amb:[1,1,1],sun:[0,1,0]},WARM=[1,.8,.6];let menuK=0,ckT=0;const MENU={hz:[200,218,228],zen:[34,104,208],amb:[1,.97,.88],sun:[.34,.24,-.91]};
 function updateSky(){
- let i=0;while(KEYS[i+1].p<dayT)i++;
- const a=KEYS[i],b=KEYS[i+1],t=(dayT-a.p)/(b.p-a.p);
+ const prayer=playing?S.prayer:null;
+ const phase=prayer?lerp(SALAH_SKY_PHASES[prayer.waqt],SALAH_SKY_PHASES[prayer.waqt+1],clamp(prayer.time/WAQT_SECONDS,0,1)):dayT;
+ let i=0;while(KEYS[i+1].p<phase)i++;
+ const a=KEYS[i],b=KEYS[i+1],t=(phase-a.p)/(b.p-a.p);
  for(let c=0;c<3;c++){sky.hz[c]=lerp(a.hz[c],b.hz[c],t);sky.zen[c]=lerp(a.zen[c],b.zen[c],t);sky.amb[c]=lerp(a.amb[c],b.amb[c],t)}
- const ang=Math.PI*(dayT-SUN_RISE)/(SUN_SET-SUN_RISE),l=Math.hypot(Math.cos(ang),Math.sin(ang),.3);
+ const ang=Math.PI*(phase-SUN_RISE)/(SUN_SET-SUN_RISE),l=Math.hypot(Math.cos(ang),Math.sin(ang),.3);
  sky.sun[0]=Math.cos(ang)/l;sky.sun[1]=Math.sin(ang)/l;sky.sun[2]=.3/l;
  const warm=clamp(1-Math.abs(sky.sun[1])/.45,0,1)*(sky.sun[1]>-.3?1:0)*.4;
  for(let c=0;c<3;c++){sky.amb[c]=lerp(sky.amb[c],WARM[c]*sky.amb[c],warm);sky.hz[c]=lerp(sky.hz[c],sky.hz[c]*.5+[255,170,110][c]*.5,warm*.35)}
  if(menuK>0){const pu=.5+.5*Math.sin(ckT*.6),m=menuK;for(let c=0;c<3;c++){sky.hz[c]=lerp(sky.hz[c],MENU.hz[c]+(c===0?12*pu:0),m);sky.zen[c]=lerp(sky.zen[c],MENU.zen[c],m);sky.amb[c]=lerp(sky.amb[c],MENU.amb[c]*(.94+.06*pu),m);sky.sun[c]=lerp(sky.sun[c],MENU.sun[c],m)}}
+ if(prayer)return WAQT_NAMES[prayer.waqt];
  for(let k=0;k<LABELS.length;k++)if(dayT<LABELS[k][0])return LABELS[k][1];
  return'Isha';
 }

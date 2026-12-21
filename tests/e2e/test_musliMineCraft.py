@@ -4601,6 +4601,24 @@ class TestTowerElevators:
 
 
 class TestPrayer:
+    def test_salah_and_sky_follow_the_same_cycle(self, started):
+        result = started.ev("""()=>{
+          const old=S.prayer,oldDay=dayT;
+          try{
+            dayT=.99;
+            return WAQT_NAMES.map((name,waqt)=>{
+              S.prayer={time:WAQT_SECONDS/2,waqt,done:false};
+              const label=updateSky();
+              showPrayer();
+              return {label,matches:prayerStatus.textContent.startsWith(label+' '),sun:sky.sun[1]};
+            });
+          }finally{S.prayer=old;dayT=oldDay}
+        }""")
+        assert [r["label"] for r in result] == ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"]
+        assert all(r["matches"] for r in result), result
+        sun = [r["sun"] for r in result]
+        assert sun[1] > sun[2] > 0 > sun[3] > sun[4], sun
+
     def test_prayer_survives_a_ground_contact_flicker(self, started):
         result = started.ev("""(()=>{
           if(!moveToNearestMasjid())return {arrived:false};

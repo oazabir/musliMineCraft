@@ -885,3 +885,8 @@ Keywords: camera, view bob, head bob, walking, sprinting, bobT, bobA, updateCame
 Context: Issue #73 asked for Minecraft-like camera shake while walking and running so movement feels more realistic.
 Change: `4-play.js` tracks a stride phase and amplitude (`bobT`, `bobA`) that rise with ground speed, go higher when sprinting, ease out in the air or water, and reset on teleport. `3-gl.js` `updateCamera` moves the standing eye a few centimetres up and down and side to side and adds a small roll; the cockpit view is unchanged. New e2e test `test_walking_and_sprinting_bob_the_camera` checks walking bobs, sprinting bobs more, and standing still settles to zero.
 Future: The bob uses fixed constants; a reduced-motion or settings toggle could disable it for players who feel motion sickness.
+
+## 2026-12-21: Sync salah with the sky and clock
+Keywords: #69, salah, prayer, waqt, time of day, updateSky, 3-gl, TestPrayer
+Context: The ten-minute sky cycle drifted from the five ten-minute prayer windows.
+Change: Map saved prayer progress to the matching sky phase during play and show the same prayer name in both HUD strips. Verify all five phases in the browser.
