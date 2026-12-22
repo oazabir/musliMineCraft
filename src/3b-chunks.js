@@ -352,9 +352,10 @@ function meshChunk(c){
    continue;
   }
   const pass=df.trans?1:0,aoOn=df.kind==='o';
-  let wc=null;
+  let wc=null,flowing=false;
   if(b===B.WATER){
    wc=[16,16,16,16];
+   flowing=flowLevel(c.cx*16+x,y,c.cz*16+z)>0;
    if(PAD[pi+324]!==B.WATER){const wx=c.cx*16+x,wz=c.cz*16+z,wr=flowRise(wx,y,wz);for(let i=0;i<4;i++)wc[i]=Math.round(waterCorner(wx,y,wz,(i&1)?1:-1,(i>>1)?1:-1)*wr)}
   }
   for(let f=0;f<6;f++){
@@ -362,7 +363,7 @@ function meshChunk(c){
    const nb=PAD[pi+FND[f]];
    if(OPQ[nb]||(df.trans&&nb===b)||(b===B.WATER&&DEFS[nb].panel===(f&~1)))continue;
    if(nv[pass]>MV-8)break;
-   const fa=FACES[f],t=df.t[fa.k],px=FPX[f],fo=FAO[f];
+   const fa=FACES[f],t=flowing&&fa.k===0?T.WATER_FLOW:df.t[fa.k],px=FPX[f],fo=FAO[f];
    for(let c4=0;c4<4;c4++){
     let o=3;
     if(aoOn){const q=fo[c4],s1=OPQ[PAD[pi+q[0]]],s2=OPQ[PAD[pi+q[1]]],cr=OPQ[PAD[pi+q[2]]];o=s1&&s2?0:3-(s1+s2+cr)}

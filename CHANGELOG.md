@@ -900,3 +900,8 @@ Change: Clamp the combined camera offset to preserve clearance while stepping.
 Keywords: water, animation, waterFrames, texture atlas, inventory, hotbar, 2-core, 3-gl, 1-head
 Context: The water needed animated pixel ripples and the inventory and hotbar needed clearer slot styling.
 Change: Generate twelve original translucent water frames and upload only the changed atlas tile. Style recessed green slots with a gold selection border and use system monospace text where space permits. Add basalt, cut quartz and terracotta to the starter inventory with original textures.
+
+## 2026-12-22: Distinguish still and flowing water
+Keywords: water, water_flow, water_still, flowWaterFrames, atlas, mesher, 2-core, 3b-chunks, 3-gl
+Context: One ripple tile was shared by calm pools, flowing surfaces and exposed sides.
+Change: Add an original streak animation on water sides and flowing tops. Keep the gentle ripple on calm surfaces and preserve translucency.

@@ -633,11 +633,12 @@ class TestControls:
     def test_original_water_frames_loop_and_keep_their_transparency(self, loaded):
         frames = loaded.ev("""()=>({
           count:waterFrames.length,
+          flow:flowWaterFrames.length===waterFrames.length&&flowWaterFrames[0].some((v,i)=>v!==waterFrames[0][i])&&flowWaterFrames[0].some((v,i)=>v!==flowWaterFrames[1][i]),
           changes:waterFrames[0].some((v,i)=>v!==waterFrames[1][i]),
-          alpha:waterFrames.every(frame=>frame.every((v,i)=>i%4!==3||v===170)),
+          alpha:[...waterFrames,...flowWaterFrames].every(frame=>frame.every((v,i)=>i%4!==3||v===170)),
           loops:waterPixel(3,4,0).every((v,i)=>Math.abs(v-waterPixel(3,4,WATER_ANIM.frames)[i])<1e-6)
         })""")
-        assert frames == dict(count=12, changes=True, alpha=True, loops=True)
+        assert frames == dict(count=12, flow=True, changes=True, alpha=True, loops=True)
 
     def test_grass_dirt_and_water_use_visible_square_pixels(self, loaded):
         tiles = loaded.ev("""()=>[T.GTOP,T.GSIDE,T.DIRT,T.WATER].map(t=>{

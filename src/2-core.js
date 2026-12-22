@@ -44,7 +44,7 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random
 const B={AIR:0,SAND:1,SANDSTONE:2,STONE:3,DIRT:4,GRASS:5,WOOD:6,LEAVES:7,WATER:8,MUD:9,MARBLE:10,BLUE:11,GREEN:12,STAR:13,GOLD:14,LANTERN:15,GLASS:16,CARPET:17,LATTICE:18,SHELF:19,CHEST:20,
  PATH:21,ARCH:22,TURQ:23,RROCK:24,TRELLIS:25,ORANGE:26,POM:27,OLIVE:28,GRAPE:29,VINE:30,DATES:31,AWR:32,AWB:33,AWG:34,AWY:35,FL0:36,TUFT:42,REED:43,LIME:44,LIMEP:45,SIGN:46,PANEL_X:47,PANEL_Z:48,PANEL_Y:49,GLOW:50,KISWAH:51,KISWAHB:52,BASALT:53,QUARTZ:54,TERRACOTTA:55};
 const T={SAND:0,SSIDE:1,STOP:2,STONE:3,DIRT:4,GTOP:5,GSIDE:6,WSIDE:7,WTOP:8,LEAF:9,WATER:10,MUD:11,MARBLE:12,BLUE:13,GREEN:14,STAR:15,GOLD:16,LANT:17,GLASS:18,CARPET:19,LATTICE:20,SHELF:21,PLANK:22,CHEST:23,
- PATH:24,ARCH:25,TURQ:26,RROCK:27,TRELLIS:28,ORANGE:29,POM:30,OLIVE:31,GRAPE:32,VINE:33,DATES:34,AWR:35,AWB:36,AWG:37,AWY:38,FL0:39,TUFT:45,REED:46,LIME:47, LIMEP:48,SIGN:49,PANEL:50,GLOWG:51,KISWAH:52,KISWAHB:53,BASALT:54,BASALTTOP:55,QUARTZ:56,TERRACOTTA:57};
+ PATH:24,ARCH:25,TURQ:26,RROCK:27,TRELLIS:28,ORANGE:29,POM:30,OLIVE:31,GRAPE:32,VINE:33,DATES:34,AWR:35,AWB:36,AWG:37,AWY:38,FL0:39,TUFT:45,REED:46,LIME:47, LIMEP:48,SIGN:49,PANEL:50,GLOWG:51,KISWAH:52,KISWAHB:53,BASALT:54,BASALTTOP:55,QUARTZ:56,TERRACOTTA:57,WATER_FLOW:58};
 const DEFS=[];
 const OPQ=new Uint8Array(256);
 DEFS[0]={name:'Air',t:[0,0,0],kind:'a',trans:false,emis:false,solid:false,h:16};
@@ -52,7 +52,7 @@ function def(id,name,top,bot,side,kind,h){DEFS[id]={name,t:[top,bot,side],kind,t
 def(B.SAND,'Sand',T.SAND,T.SAND,T.SAND,'o');def(B.SANDSTONE,'Sandstone',T.STOP,T.STOP,T.SSIDE,'o');
 def(B.STONE,'Stone',T.STONE,T.STONE,T.STONE,'o');def(B.DIRT,'Dirt',T.DIRT,T.DIRT,T.DIRT,'o');
 def(B.GRASS,'Grass',T.GTOP,T.DIRT,T.GSIDE,'o');def(B.WOOD,'Palm wood',T.WTOP,T.WTOP,T.WSIDE,'o');
-def(B.LEAVES,'Palm leaves',T.LEAF,T.LEAF,T.LEAF,'c');def(B.WATER,'Water',T.WATER,T.WATER,T.WATER,'t');
+def(B.LEAVES,'Palm leaves',T.LEAF,T.LEAF,T.LEAF,'c');def(B.WATER,'Water',T.WATER,T.WATER,T.WATER_FLOW,'t');
 def(B.MUD,'Mud brick',T.MUD,T.MUD,T.MUD,'o');def(B.MARBLE,'White marble',T.MARBLE,T.MARBLE,T.MARBLE,'o');
 def(B.BLUE,'Blue tile',T.BLUE,T.BLUE,T.BLUE,'o');def(B.GREEN,'Green tile',T.GREEN,T.GREEN,T.GREEN,'o');
 def(B.GLOW,'Green light',T.GLOWG,T.GLOWG,T.GLOWG,'e');
@@ -87,7 +87,7 @@ const GHOST_COL=[];
 const ATS=32;
 let atlasCanvas;
 const WATER_ANIM={frames:12,frameMs:150};
-const waterFrames=[];
+const waterFrames=[],flowWaterFrames=[];
 function waterPixel(x,y,frame){
  const phase=frame*Math.PI*2/WATER_ANIM.frames;
  const a=x*Math.PI/8,b=y*Math.PI/8;
@@ -97,6 +97,13 @@ function waterPixel(x,y,frame){
  return [32+shade,71+shade*1.5,141+shade*2,170];
 }
 
+function flowingWaterPixel(x,y,frame){
+ const phase=frame*Math.PI*2/WATER_ANIM.frames;
+ const a=x*Math.PI/8,b=y*Math.PI/8;
+ const streak=Math.sin(a*3+.62*Math.sin(b*2-phase))+.4*Math.sin(b*3-phase+a);
+ const shade=Math.round(streak*7)+(hash2(x,y,382)-.5)*7;
+ return [29+shade*.8,67+shade,136+shade*1.6,170];
+}
 function buildAtlas(){
  const W=ATS*8,cv=document.createElement('canvas');cv.width=W;cv.height=W;
  const g=cv.getContext('2d'),img=g.createImageData(W,W),d=img.data;
@@ -134,12 +141,14 @@ function buildAtlas(){
  const leafc=(p,r)=>p[r<.25?0:r<.45?1:r<.65?2:r<.82?3:r<.94?4:5];
  paint(T.LEAF,(x,y)=>{if(leafHole(x,y,431)<.36||n(T.LEAF,x+19,y+7)>.93)return[0,0,0,0];
   return jit(leafc(leafStd,.55*n(T.LEAF,x,y)+.45*vnoise(x*.75,y*.75,433)),8,T.LEAF,x,y)});
- paint(T.WATER,(x,y)=>waterPixel(x,y,0));
- waterFrames.length=0;
- for(let frame=0;frame<WATER_ANIM.frames;frame++){
-  const pixels=new Uint8ClampedArray(ATS*ATS*4);
-  for(let y=0;y<ATS;y++)for(let x=0;x<ATS;x++)pixels.set(waterPixel(x>>1,y>>1,frame),(y*ATS+x)*4);
-  waterFrames.push(new Uint8Array(pixels.buffer));
+ for(const [tile,pixel,frames] of [[T.WATER,waterPixel,waterFrames],[T.WATER_FLOW,flowingWaterPixel,flowWaterFrames]]){
+  paint(tile,(x,y)=>pixel(x,y,0));
+  frames.length=0;
+  for(let frame=0;frame<WATER_ANIM.frames;frame++){
+   const pixels=new Uint8ClampedArray(ATS*ATS*4);
+   for(let y=0;y<ATS;y++)for(let x=0;x<ATS;x++)pixels.set(pixel(x>>1,y>>1,frame),(y*ATS+x)*4);
+   frames.push(new Uint8Array(pixels.buffer));
+  }
  }
  art(T.MUD,'hbbbbbbmhbbbbbbm/bbbbbbbmbbbbbbbm/sbbbbbbmsbbbbbbm/mmmmmmmmmmmmmmmm/bbbmhbbbbbbmhbbb/bbbmbbbbbbbmbbbb/sbbmsbbbbbbmsbbb/mmmmmmmmmmmmmmmm/hbbbbbbmhbbbbbbm/bbbbbbbmbbbbbbbm/sbbbbbbmsbbbbbbm/mmmmmmmmmmmmmmmm/bbbmhbbbbbbmhbbb/bbbmbbbbbbbmbbbb/sbbmsbbbbbbmsbbb/mmmmmmmmmmmmmmmm',
   {h:[174,136,100],b:[152,116,84],s:[134,101,75],m:[88,66,54]},6);

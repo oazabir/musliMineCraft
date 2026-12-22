@@ -363,6 +363,7 @@ function render(time){
  const frame=Math.floor(time/WATER_ANIM.frameMs)%waterFrames.length;
  if(frame!==waterFrame){
   gl.texSubImage2D(gl.TEXTURE_2D,0,(T.WATER&7)*ATS,(T.WATER>>3)*ATS,ATS,ATS,gl.RGBA,gl.UNSIGNED_BYTE,waterFrames[frame]);
+  gl.texSubImage2D(gl.TEXTURE_2D,0,(T.WATER_FLOW&7)*ATS,(T.WATER_FLOW>>3)*ATS,ATS,ATS,gl.RGBA,gl.UNSIGNED_BYTE,flowWaterFrames[frame]);
   waterFrame=frame;
  }
  gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);
