@@ -915,3 +915,8 @@ Change: Sample sixteen equal pixel cells across each block face and sample their
 Keywords: hotbar, inventory, loading, raising the buildings, progress, pixel font, MusliBlock, 1-head
 Context: The hotbar did not match the limestone and gold controls, and loading labels used the standard typeface.
 Change: Use the shared interface colors for the hotbar and inventory and embed a compact pixel font based on the game’s existing lettering for the loading label and percentage.
+
+## 2026-12-22: Give menu buttons and loading bar a square pixel style
+Keywords: buttons, widgets, progress bar, loading, wtrack, wfill, 1-head
+Context: The menu needed buttons and a progress bar inspired by the GUI sprite catalogue.
+Change: Draw beveled buttons and a notched green loading bar in original CSS. Preserve the pixel font and the existing loading progress behavior.
