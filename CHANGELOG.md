@@ -910,3 +910,8 @@ Change: Add an original streak animation on water sides and flowing tops. Keep t
 Keywords: block pixels, grass, atlas, BLOCK_PIXELS, v_uv, 2-core, 3-gl
 Context: Grass sets the reference size for drawn pixels on block faces.
 Change: Sample sixteen equal pixel cells across each block face and sample their centers inside the atlas. Check both color and transparency on every block texture.
+
+## 2026-12-22: Give the hotbar and loader matching block styling
+Keywords: hotbar, inventory, loading, raising the buildings, progress, pixel font, MusliBlock, 1-head
+Context: The hotbar did not match the limestone and gold controls, and loading labels used the standard typeface.
+Change: Use the shared interface colors for the hotbar and inventory and embed a compact pixel font based on the game’s existing lettering for the loading label and percentage.
