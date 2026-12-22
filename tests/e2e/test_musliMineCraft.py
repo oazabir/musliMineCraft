@@ -626,7 +626,7 @@ def _flat_spot(g, x=1048.5, z=1027.5):
 
 class TestControls:
     def test_new_building_blocks_are_available_in_existing_worlds(self, loaded):
-        assert loaded.ev("""()=>[B.BASALT,B.QUARTZ,B.TERRACOTTA].every(id=>
+        assert loaded.ev("""()=>[B.BASALT,B.QUARTZ,B.TERRACOTTA,B.COPPER,B.PRISMARINE,B.TUFF,B.PACKED_ICE,B.BLACKSTONE_BRICK].every(id=>
           HOTBAR_IDS.includes(id)&&S.unlocked.includes(id)&&DEFS[id].solid
         )""")
 
