@@ -625,6 +625,21 @@ def _flat_spot(g, x=1048.5, z=1027.5):
 
 
 class TestControls:
+    def test_new_building_blocks_are_available_in_existing_worlds(self, loaded):
+        assert loaded.ev("""()=>[B.BASALT,B.QUARTZ,B.TERRACOTTA].every(id=>
+          HOTBAR_IDS.includes(id)&&S.unlocked.includes(id)&&DEFS[id].solid
+        )""")
+
+    def test_original_water_frames_loop_and_keep_their_transparency(self, loaded):
+        frames = loaded.ev("""()=>({
+          count:waterFrames.length,
+          flow:flowWaterFrames.length===waterFrames.length&&flowWaterFrames[0].some((v,i)=>v!==waterFrames[0][i])&&flowWaterFrames[0].some((v,i)=>v!==flowWaterFrames[1][i]),
+          changes:waterFrames[0].some((v,i)=>v!==waterFrames[1][i]),
+          alpha:[...waterFrames,...flowWaterFrames].every(frame=>frame.every((v,i)=>i%4!==3||v===170)),
+          loops:waterPixel(3,4,0).every((v,i)=>Math.abs(v-waterPixel(3,4,WATER_ANIM.frames)[i])<1e-6)
+        })""")
+        assert frames == dict(count=12, flow=True, changes=True, alpha=True, loops=True)
+
     def test_grass_dirt_and_water_use_visible_square_pixels(self, loaded):
         tiles = loaded.ev("""()=>[T.GTOP,T.GSIDE,T.DIRT,T.WATER].map(t=>{
           const data=atlasCanvas.getContext('2d').getImageData((t&7)*ATS,(t>>3)*ATS,ATS,ATS).data;
@@ -648,7 +663,7 @@ class TestControls:
             let squares=true,clear=0,solid=0,r=0,g=0,b=0,n=0,grn=0,br=0,bg=0,bb=0,bn=0;const cols=new Set(),sat=new Set();
             for(let y=0;y<ATS;y++)for(let x=0;x<ATS;x++){
               const p=px(x,y),q=px(x&~1,y&~1);
-              if(p[0]!==q[0]||p[1]!==q[1]||p[2]!==q[2])squares=false;
+              if(p.some((v,i)=>v!==q[i]))squares=false;
               if(p[3]===0)clear++;else if(p[3]>=170){solid++;r+=p[0];g+=p[1];b+=p[2];n++;
                 if(p[1]>p[0]+25&&p[1]>p[2]+25)grn++;else{br+=p[0];bg+=p[1];bb+=p[2];bn++}
                 cols.add((p[0]<<16)|(p[1]<<8)|p[2]);

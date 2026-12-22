@@ -895,3 +895,18 @@ Change: Map saved prayer progress to the matching sky phase during play and show
 Keywords: stairs, sprint, camera, stepoff, head bob, 3-gl, test_sprinting_up_stairs_keeps_camera_above_treads
 Context: Head bob compounded step smoothing and dipped below tread clearance.
 Change: Clamp the combined camera offset to preserve clearance while stepping.
+
+## 2026-12-21: Animate water and refresh the block slots
+Keywords: water, animation, waterFrames, texture atlas, inventory, hotbar, 2-core, 3-gl, 1-head
+Context: The water needed animated pixel ripples and the inventory and hotbar needed clearer slot styling.
+Change: Generate twelve original translucent water frames and upload only the changed atlas tile. Style recessed green slots with a gold selection border and use system monospace text where space permits. Add basalt, cut quartz and terracotta to the starter inventory with original textures.
+
+## 2026-12-22: Distinguish still and flowing water
+Keywords: water, water_flow, water_still, flowWaterFrames, atlas, mesher, 2-core, 3b-chunks, 3-gl
+Context: One ripple tile was shared by calm pools, flowing surfaces and exposed sides.
+Change: Add an original streak animation on water sides and flowing tops. Keep the gentle ripple on calm surfaces and preserve translucency.
+
+## 2026-12-22: Match every block face to the grass pixel grid
+Keywords: block pixels, grass, atlas, BLOCK_PIXELS, v_uv, 2-core, 3-gl
+Context: Grass sets the reference size for drawn pixels on block faces.
+Change: Sample sixteen equal pixel cells across each block face and sample their centers inside the atlas. Check both color and transparency on every block texture.
