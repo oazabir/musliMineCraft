@@ -905,3 +905,8 @@ Change: Generate twelve original translucent water frames and upload only the ch
 Keywords: water, water_flow, water_still, flowWaterFrames, atlas, mesher, 2-core, 3b-chunks, 3-gl
 Context: One ripple tile was shared by calm pools, flowing surfaces and exposed sides.
 Change: Add an original streak animation on water sides and flowing tops. Keep the gentle ripple on calm surfaces and preserve translucency.
+
+## 2026-12-22: Match every block face to the grass pixel grid
+Keywords: block pixels, grass, atlas, BLOCK_PIXELS, v_uv, 2-core, 3-gl
+Context: Grass sets the reference size for drawn pixels on block faces.
+Change: Sample sixteen equal pixel cells across each block face and sample their centers inside the atlas. Check both color and transparency on every block texture.

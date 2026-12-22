@@ -84,7 +84,7 @@ const HOTBAR_IDS=[1,2,3,4,5,6,7,9,10,11,12,13,14,15,16,17,18,19].concat(DECOR_ID
 const STARTER=[1,2,3,4,5,6,7,9].concat(DECOR_IDS);
 const GHOST_COL=[];
 /* texels per block face; the atlas is 8 x 8 tiles */
-const ATS=32;
+const BLOCK_PIXELS=16,ATS=BLOCK_PIXELS*2;
 let atlasCanvas;
 const WATER_ANIM={frames:12,frameMs:150};
 const waterFrames=[],flowWaterFrames=[];

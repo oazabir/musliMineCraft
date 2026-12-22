@@ -17,11 +17,14 @@ function program(vs,fs,attrs){
 let waterFrame=-1;
 function initGL(){
  waterFrame=-1;
- progT=program(`attribute vec4 a_p;attribute vec4 a_s;uniform mat4 u_vp;uniform vec3 u_cam;uniform vec2 u_off;varying vec2 v_uv;varying vec2 v_sh;varying float v_d;
+ progT=program(`attribute vec4 a_p;attribute vec4 a_s;uniform mat4 u_vp;uniform vec3 u_cam;uniform vec2 u_off;varying vec2 v_uv;varying vec2 v_tile;varying vec2 v_sh;varying float v_d;
 void main(){vec3 p=a_p.xyz*.0625+vec3(u_off.x,0.,u_off.y);float c=floor(a_p.w/64.);float t=a_p.w-c*64.;float cv=floor(c/2.);float cu=c-cv*2.;float tv=floor(t/8.);float tu=t-tv*8.;
-v_uv=vec2(tu+.02+.96*cu,tv+.02+.96*cv)*.125;v_sh=a_s.xy;v_d=distance(p,u_cam);gl_Position=u_vp*vec4(p,1.);}`,
-`precision mediump float;uniform sampler2D u_tex;uniform vec3 u_fog;uniform vec3 u_amb;uniform float u_near,u_far,u_pass;uniform vec2 u_ck;varying vec2 v_uv;varying vec2 v_sh;varying float v_d;
-void main(){vec4 t=texture2D(u_tex,v_uv);if(u_pass<.5&&t.a<.5)discard;
+v_uv=vec2(cu,cv);v_tile=vec2(tu,tv);v_sh=a_s.xy;v_d=distance(p,u_cam);gl_Position=u_vp*vec4(p,1.);}`,
+`precision mediump float;uniform sampler2D u_tex;uniform vec3 u_fog;uniform vec3 u_amb;uniform float u_near,u_far,u_pass;uniform vec2 u_ck;varying vec2 v_uv;varying vec2 v_tile;varying vec2 v_sh;varying float v_d;
+void main(){
+float pixels=${BLOCK_PIXELS}.;
+vec2 pixel=clamp(floor(v_uv*pixels),vec2(0.),vec2(pixels-1.));
+vec4 t=texture2D(u_tex,(v_tile+(pixel+.5)/pixels)*.125);if(u_pass<.5&&t.a<.5)discard;
 vec3 l=mix(v_sh.x*u_amb,vec3(1.15),v_sh.y);vec3 c=mix(t.rgb*l,u_fog,clamp((v_d-u_near)/(u_far-u_near),0.,1.));
 gl_FragColor=vec4(c,u_pass<.5?1.:t.a);}`,['a_p','a_s']);
  /* Negative alpha marks opaque decals and encodes their depth bias layer. */

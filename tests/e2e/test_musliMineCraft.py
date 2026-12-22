@@ -663,7 +663,7 @@ class TestControls:
             let squares=true,clear=0,solid=0,r=0,g=0,b=0,n=0,grn=0,br=0,bg=0,bb=0,bn=0;const cols=new Set(),sat=new Set();
             for(let y=0;y<ATS;y++)for(let x=0;x<ATS;x++){
               const p=px(x,y),q=px(x&~1,y&~1);
-              if(p[0]!==q[0]||p[1]!==q[1]||p[2]!==q[2])squares=false;
+              if(p.some((v,i)=>v!==q[i]))squares=false;
               if(p[3]===0)clear++;else if(p[3]>=170){solid++;r+=p[0];g+=p[1];b+=p[2];n++;
                 if(p[1]>p[0]+25&&p[1]>p[2]+25)grn++;else{br+=p[0];bg+=p[1];bb+=p[2];bn++}
                 cols.add((p[0]<<16)|(p[1]<<8)|p[2]);
