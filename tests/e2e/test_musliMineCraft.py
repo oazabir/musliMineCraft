@@ -4261,7 +4261,11 @@ class TestActionSounds:
             S.settings.sound=false;contexts.push(actx=new OfflineAudioContext(1,4000,22050));
             for(const key of ['place','brk','whistle','boom'])sfx[key](1);
           }finally{actx=old;S.settings.sound=sound}
-          const peaks=[];for(const ctx of contexts)peaks.push((await ctx.startRendering()).getChannelData(0).reduce((p,x)=>Math.max(p,Math.abs(x)),0));
+          const peaks=[];for(let i=0;i<contexts.length;i++){
+            const ctx=contexts[i],samples=(await ctx.startRendering()).getChannelData(0);
+            const audible=i<2?samples.subarray(0,Math.ceil(ctx.sampleRate*.05)):samples;
+            peaks.push(audible.reduce((p,x)=>Math.max(p,Math.abs(x)),0));
+          }
           return peaks;
         }""")
         assert all(.01 < p < 1 for p in peaks[:4]), peaks

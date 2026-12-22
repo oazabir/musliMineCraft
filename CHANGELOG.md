@@ -920,3 +920,8 @@ Change: Use the shared interface colors for the hotbar and inventory and embed a
 Keywords: buttons, widgets, progress bar, loading, wtrack, wfill, 1-head
 Context: The menu needed buttons and a progress bar inspired by the GUI sprite catalogue.
 Change: Draw beveled buttons and a notched green loading bar in original CSS. Preserve the pixel font and the existing loading progress behavior.
+
+## 2026-12-22: Play block sounds at the moment of editing
+Keywords: #76, block audio, placement, breaking, wood effect, clip onset, 5-game, TestActionSounds
+Context: The wood clip had about 735 milliseconds of quiet lead-in, and clicks before decoding finished also queued late playback.
+Change: Find the clip onset once at decode time and start just before it. Use the immediate synthesized effect while decoding. Check audible output within 50 milliseconds in the audio regression test.
